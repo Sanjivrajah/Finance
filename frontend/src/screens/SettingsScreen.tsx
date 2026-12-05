@@ -616,7 +616,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
                     onChange={(e) => setField('openai_reasoning_effort', e.target.value)}
                   >
                     {data.options.reasoning_efforts.map((o) => (
-                      <option key={o.value || 'default'} value={o.value}>
+                      <option key={o.value} value={o.value}>
                         {o.label}
                       </option>
                     ))}
@@ -698,7 +698,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
                     onChange={(e) => setField('openai_voice_reasoning_effort', e.target.value)}
                   >
                     {data.options.reasoning_efforts.map((o) => (
-                      <option key={o.value || 'default'} value={o.value}>
+                      <option key={o.value} value={o.value}>
                         {o.label}
                       </option>
                     ))}
@@ -734,7 +734,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
                     onChange={(e) => setField('openai_live_backend_reasoning_effort', e.target.value)}
                   >
                     {data.options.reasoning_efforts.map((o) => (
-                      <option key={o.value || 'default'} value={o.value}>
+                      <option key={o.value} value={o.value}>
                         {o.label}
                       </option>
                     ))}
@@ -750,7 +750,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
                     onChange={(e) => setField('openai_live_service_tier', e.target.value)}
                   >
                     {data.options.service_tiers.map((o) => (
-                      <option key={o.value || 'default'} value={o.value}>
+                      <option key={o.value} value={o.value}>
                         {o.label}
                       </option>
                     ))}
