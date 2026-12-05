@@ -69,6 +69,12 @@ The default database is the local Compose service. To use another database, expo
 (cd frontend && npm run lint && npm run build)
 ```
 
+## Hosted backend
+
+The demo API runs as a FastAPI project on Vercel. Set the project root to `backend` and include source files outside the root so Vercel can access the shared `uv.lock`.
+
+Set `DATABASE_URL` as a Vercel secret for the deployment environment. Use the Supabase session pooler on port `5432` with the `postgresql+asyncpg` driver and `ssl=require`. The deployed `/api/health` endpoint should return HTTP 200 with `status: ok` and `database: ready`.
+
 ## Contributing
 
 Track work in Jira project `OH` on [Jira board 35](https://forge-testing-jt.atlassian.net/jira/software/projects/OH/boards/35). Branch from `main` using `<type>/OH-<number>`, with the number from your assigned ticket. For example, use `feature/OH-123` for a feature or `bugfix/OH-124` for a fix. Link the ticket in your pull request and include what you verified. See [AGENTS.md](AGENTS.md) for branch types, coding conventions, and verification commands.
