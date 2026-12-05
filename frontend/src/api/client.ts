@@ -80,6 +80,8 @@ export interface Approval {
   alternatives_sen: number[]
   duplicate_of: { record_code: string; transaction_id: number; reason: string } | null
   document_warning: string | null
+  original_text?: string | null
+  currency?: string | null
   transcript: string | null
   document: DocumentRef | null
   rule: { id: number | null; name: string; order_index: number | null; tier: Tier }

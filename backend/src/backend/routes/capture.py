@@ -110,7 +110,9 @@ async def capture_text(
     session: AsyncSession = Depends(get_session),
     orchestrator: Any = Depends(get_orchestrator),
 ) -> dict[str, Any]:
-    run = await _run(orchestrator.capture_text(session, sender=await workspace_owner(session), text=body.text.strip()))
+    if len(body.text.strip()) < 2:
+        raise HTTPException(status_code=422, detail="Enter a note with at least two characters.")
+    run = await _run(orchestrator.capture_text(session, sender=await workspace_owner(session), text=body.text))
     return await _capture_response(session, run)
 
 
