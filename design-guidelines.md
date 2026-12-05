@@ -4,8 +4,8 @@ Susun AI helps business owners track what needs their attention, what customers 
 
 ## Design references
 
-- `Logo Row.png` defines the logo and its light and dark variants.
-- `Components · Ramp-style kit (v2 + v3).png` defines the visual treatment for the app shell and components. The **App shell** illustration at the bottom shows the current sidebar order, labels, and badges.
+- The [logo reference](.agents/skills/susunai-web/assets/logo-reference.png) defines the logo and its light and dark variants.
+- The [V2 + V3 component kit](.agents/skills/susunai-web/assets/component-kit-v2-v3.png) defines the visual treatment for the app shell and components. The **App shell** illustration at the bottom shows the current sidebar order, labels, and badges.
 
 ## Logo
 
