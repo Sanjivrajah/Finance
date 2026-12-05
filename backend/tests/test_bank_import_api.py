@@ -209,7 +209,9 @@ async def test_a_second_payment_of_the_same_invoice_is_held_not_recorded_quietly
 
 async def test_reset_wipes_bank_data_too(client: httpx.AsyncClient, session) -> None:
     await _import(client, statement_csv())
-    res = (await client.post("/api/demo/reset")).json()
+    from backend.seed import reset_demo
+
+    res = await reset_demo(session)
     assert (res["bank_lines"], res["ledger_docs"]) == (18, 13)
     session.expire_all()
     assert (await session.execute(select(func.count()).select_from(BankLine))).scalar_one() == 18

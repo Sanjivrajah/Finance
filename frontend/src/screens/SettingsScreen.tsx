@@ -15,7 +15,6 @@ import {
   type SettingsPatchPayload,
   type StaffChatEntry,
 } from '../api/client.ts'
-import { receiptApiEnabled } from '../api/receiptTransport'
 import { TelegramIntake } from './TelegramIntake.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { TabUnderline } from '../components/MotionPrimitives.tsx'
@@ -471,7 +470,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
   }
 
   const companyLabel = data.workspace.company_name || 'Kopi & Co'
-  const localTelegram = receiptApiEnabled && tab === 'telegram'
+  const localTelegram = tab === 'telegram'
 
   return (
     <div className="screen settings-screen">

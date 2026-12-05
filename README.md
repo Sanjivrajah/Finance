@@ -4,7 +4,7 @@
 
 ## Project status
 
-The React preview covers the Finance web workspace with synthetic data. It runs with the API and Postgres stopped. Local development also runs receipt capture, approvals, the audit trail, Follow-ups, and Inbox against FastAPI and Postgres.
+The transaction ledger uses FastAPI and Postgres. Receipt extraction requires an OpenAI project key and a vision-capable model available to that project.
 
 ## Build roadmap
 
@@ -23,17 +23,11 @@ Each milestone should leave behind a runnable demo. Bring the database migration
 
 Track ledger editing, UI refinements, and runtime configuration as separate Jira tickets.
 
-## Run the web preview
-
-From the repository root, install dependencies and start Vite.
-
-```bash
-(cd frontend && npm ci && npm run dev)
-```
-
-Open [Finance](http://localhost:5173). Use the sidebar to navigate, **Add something** to capture evidence, and **Ask Finance** to open Voice CFO. Actions affect synthetic data in the current browser session and reset on reload. Voice CFO accepts typed questions in preview mode.
-
 ## Local development
+
+Place the server configuration in `backend/.env` using `backend/.env.example`. Use `MODEL_PROVIDER=openai`, set `OPENAI_API_KEY`, and point `DATABASE_URL` at the Finance Postgres database. Set `OPENAI_MODEL_DEFAULT` if your project uses a different vision-capable model. Restart the API after changing settings. Shell environment variables override dotenv files. If started from the repository root, a root `.env` overrides matching values in `backend/.env`.
+
+A fresh migrated database starts with a workspace and policy rules. Existing records are preserved. Open the Ledger to review transactions or choose Capture to upload a receipt. Missing capture configuration appears in the app.
 
 Install Docker with the Compose plugin, Python 3.12+, `uv`, and Node.js 22.12 or newer. Run the following commands from the repository root.
 
@@ -48,38 +42,30 @@ uv sync --locked --all-packages
 In one terminal, start the API on port 8000.
 
 ```bash
-(cd backend && AUTO_SEED_DEMO=true MODEL_PROVIDER=fake uv run uvicorn backend.app:app --reload)
+(cd backend && uv run uvicorn backend.app:app --reload)
 ```
 
 In a second terminal, start the web app on port 5173.
 
 ```bash
-(cd frontend && npm ci && VITE_RECEIPT_API=true npm run dev)
+(cd frontend && npm ci && npm run dev)
 ```
 
 Open [the web app](http://localhost:5173). Under **Settings → Local services**, select **Check local services**. The API and Postgres should show **Connected**. The [health endpoint](http://localhost:8000/api/health) returns HTTP 503 with a database status of `unavailable` if Postgres cannot be reached.
 
-Use **Capture** to upload the PDFs in [`samples/`](samples/). The 99 Speed Mart receipt auto-posts, the faded Econsave receipt asks you to pick an amount, and the seeded Syarikat Maju duplicate is blocked. **Open** shows the decision and original document in Approvals. **Audit trail** shows the recorded steps. A repeat upload reuses the stored file and records a separate duplicate hold.
-
-`AUTO_SEED_DEMO=true` seeds an empty migrated database with synthetic workspace data. Keep the same `UPLOAD_DIR` (default `backend/uploads/` when starting the API from `backend/`) to retain the original files. With `VITE_RECEIPT_API=true`, Capture, Approvals, Audit & Policy, Follow-ups, and Inbox use the database. Other screens use preview data.
+Keep the same `UPLOAD_DIR` across restarts to retain uploaded documents.
 
 The default database is the local Compose service. To use another database, export `DATABASE_URL` before running the API and Alembic. Use `backend/.env.example` as a reference for the connection format.
 
 ### Follow-ups and Inbox
 
-With the default fake mail and Telegram providers, open **Follow-ups → Kedai Maju** to edit and approve a reminder. Select **Undo** within eight seconds to restore the draft. Approve again and let the window expire to see the fake delivery in the conversation and Audit trail.
-
-Start the API with `MAIL_SIMULATOR_ENABLED=true` to use **Inbox → Simulate incoming → Supplier invoice**. The incoming thread shows the attachment and captured record. Select **Ask AI to reply** to draft an editable response. Sending from Inbox uses the same eight-second Undo window. The API process runs the delivery dispatcher and any configured inbound pollers.
+Follow-ups and Inbox use the API delivery dispatcher and configured inbound pollers.
 
 ### Telegram capture
-
-For a local demo, add `TELEGRAM_SIMULATOR_ENABLED=true` to the API startup command and keep `TELEGRAM_PROVIDER=fake`. In the live web app, open **Settings → Telegram → Simulate Telegram receipt**. The synthetic Lim Chong receipt goes through capture, and **Open audit trail** opens the saved record and its source.
 
 For a local Bot API connection, set `TELEGRAM_PROVIDER=telegram`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID`, and `TELEGRAM_STAFF_CHAT_IDS` (comma-separated `chat_id:Name` entries) before starting the API. One API process polls for the bot. The allow-listed chats can send photos, supported documents, and voice notes. Keep the fake simulator on localhost.
 
 ### Email and bank statement intake
-
-For a local email demo, add `MAIL_SIMULATOR_ENABLED=true` to the API startup command. With the default fake inbound provider, open **Capture → Simulate invoice email** and follow **Open audit trail** to the filed record.
 
 For a configured inbox, set `MAIL_INBOUND_PROVIDER=imap`, `IMAP_HOST`, `IMAP_USER`, and `IMAP_PASSWORD` before starting the local API. The worker checks the inbox, and **Capture → Check inbox** runs a check on demand. Receipts and invoices use the shared capture rules. Bank statement attachments go to reconciliation.
 

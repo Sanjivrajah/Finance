@@ -12,7 +12,6 @@ import {
   type CaptureResult,
   type MailStatus,
 } from '../api/client.ts'
-import { receiptApiEnabled } from '../api/receiptTransport'
 import { CapturePolicyVisual, type CaptureGatePhase } from './CapturePolicyVisual.tsx'
 import { Icon } from './Icon.tsx'
 import { VoiceRecorderOrb } from './RiveExtras.tsx'
@@ -69,7 +68,7 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
 
   useEffect(() => {
     let cancelled = false
-    fetchMailStatus(receiptApiEnabled)
+    fetchMailStatus()
       .then((st) => !cancelled && setMailStatus(st))
       .catch(() => {})
     return () => {
@@ -82,7 +81,7 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
     setBankError(null)
     setBankResult(null)
     try {
-      const res = await importBankCsv(file, receiptApiEnabled)
+      const res = await importBankCsv(file)
       setBankResult(res)
       onCaptured()
     } catch (err) {
@@ -311,10 +310,10 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
                       setMailBusy(true)
                       setMailNotice(null)
                       setMailRecord(null)
-                      pollMailNow(receiptApiEnabled)
+                      pollMailNow()
                         .then((r) => {
                           const filed = r.results.filter((x) => x.kind === 'intake' || x.kind === 'reply')
-                          if (receiptApiEnabled) setMailRecord(filed.flatMap((x) => x.captured_records ?? [])[0] ?? null)
+                          setMailRecord(filed.flatMap((x) => x.captured_records ?? [])[0] ?? null)
                           setMailNotice(
                             filed.length
                               ? `Processed ${filed.length} new email${filed.length === 1 ? '' : 's'} — screens updated.`
@@ -337,14 +336,14 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
                       setMailBusy(true)
                       setMailNotice(null)
                       setMailRecord(null)
-                      simulateInboundEmail('supplier_invoice', receiptApiEnabled)
+                      simulateInboundEmail('supplier_invoice')
                         .then((r) => {
                           if (!r.ok) {
                             setMailNotice(r.reason ?? 'Could not process the simulated email.')
                             return
                           }
                           const rec = r.captured_records?.[0]
-                          if (receiptApiEnabled) setMailRecord(rec ?? null)
+                          setMailRecord(rec ?? null)
                           setMailNotice(rec ? `Filed emailed invoice as ${rec}.` : 'Simulated email processed.')
                           onCaptured()
                         })

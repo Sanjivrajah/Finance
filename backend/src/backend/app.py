@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Literal
@@ -12,7 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from backend.db import close_database, create_database_engine, set_database_engine
 from backend.email_intake import email_intake_lifespan, register_email_intake
 from backend.follow_up_runtime import follow_up_lifespan
-from backend.receipt_capture import register_capture_routes, seed_capture_demo
+from backend.receipt_capture import initialize_workspace, register_capture_routes
 from backend.routes import follow_ups
 from backend.telegram_intake import register_telegram_routes, telegram_lifespan
 
@@ -28,7 +29,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.database = engine
     set_database_engine(engine)
     try:
-        await seed_capture_demo()
+        try:
+            await initialize_workspace()
+        except (SQLAlchemyError, PostgresError, OSError) as exc:
+            logging.getLogger(__name__).warning("Workspace initialization failed: %s", type(exc).__name__)
         async with follow_up_lifespan(), telegram_lifespan(), email_intake_lifespan():
             yield
     finally:

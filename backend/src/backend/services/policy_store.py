@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import random
 from datetime import datetime, timezone
-from functools import lru_cache
 from typing import Any
 
 from sqlalchemy import func, select
@@ -66,39 +64,23 @@ async def rule_counts_this_month(
     return {rule_id: count for rule_id, count in (await session.execute(stmt)).all()}
 
 
-@lru_cache(maxsize=1)
-def last_month_sample() -> tuple[PolicyFacts, ...]:
-    """Deterministic stand-in for last month's 462 captured items at Kopi & Co.
-
-    Re-evaluated live against the *current* rules, so toggles and threshold edits change the bar.
-    Under the default rules it lands at 412 automatic · 41 waits for you · 9 held back.
-    """
-    rng = random.Random(20261101)
-    facts: list[PolicyFacts] = []
-    # 6 duplicates + 3 three-way mismatches (held back)
-    facts += [PolicyFacts(amount_sen=rng.randint(30_000, 450_000), confidence=0.95, is_duplicate=True) for _ in range(6)]
-    facts += [
-        PolicyFacts(amount_sen=rng.randint(80_000, 300_000), confidence=0.94, three_way_diff_sen=rng.randint(500, 30_000))
-        for _ in range(3)
-    ]
-    # 14 big amounts, 12 outbound messages, 4 price creep, 11 fallback (waits for you)
-    facts += [PolicyFacts(amount_sen=rng.randint(205_000, 900_000), confidence=0.96) for _ in range(14)]
-    facts += [
-        PolicyFacts(amount_sen=rng.randint(50_000, 450_000), confidence=0.99, is_external_message=True) for _ in range(12)
-    ]
-    facts += [
-        PolicyFacts(amount_sen=rng.randint(30_000, 190_000), confidence=0.95, unit_price_variance_pct=rng.uniform(11, 25))
-        for _ in range(4)
-    ]
-    facts += [PolicyFacts(amount_sen=rng.randint(20_000, 60_000), confidence=0.97) for _ in range(6)]
-    facts += [PolicyFacts(amount_sen=rng.randint(1_500, 18_000), confidence=rng.uniform(0.55, 0.88)) for _ in range(5)]
-    # 412 confident & small receipts (automatic)
-    facts += [PolicyFacts(amount_sen=rng.randint(450, 19_900), confidence=rng.uniform(0.92, 0.995)) for _ in range(412)]
-    return tuple(facts)
+async def workspace_owner(session: AsyncSession) -> str:
+    workspace = await get_workspace(session)
+    if workspace is None:
+        raise ValueError("Finance workspace is not initialized")
+    return workspace.owner_name
 
 
-def simulate(specs: list[RuleSpec]) -> dict[str, Any]:
-    sample = last_month_sample()
+async def simulate_history(session: AsyncSession, specs: list[RuleSpec]) -> dict[str, Any]:
+    statement = select(Approval.payload_json["facts"]).where(
+        Approval.workspace_id == DEFAULT_WORKSPACE_ID,
+        Approval.payload_json.has_key("facts"),
+    )
+    sample = [PolicyFacts.from_dict(row) for row in await session.scalars(statement) if isinstance(row, dict)]
+    return simulate(specs, sample)
+
+
+def simulate(specs: list[RuleSpec], sample: list[PolicyFacts]) -> dict[str, Any]:
     counts = {"green": 0, "amber": 0, "red": 0}
     for facts in sample:
         counts[evaluate_policy(facts, rules=specs).tier] += 1
@@ -109,9 +91,9 @@ def simulate(specs: list[RuleSpec]) -> dict[str, Any]:
         "automatic": counts["green"],
         "waits_for_you": counts["amber"],
         "held_back": counts["red"],
-        "automatic_pct": round(counts["green"] / total * 100),
-        "waits_for_you_pct": round(counts["amber"] / total * 100),
-        "held_back_pct": round(counts["red"] / total * 100),
+        "automatic_pct": round(counts["green"] / total * 100) if total else 0,
+        "waits_for_you_pct": round(counts["amber"] / total * 100) if total else 0,
+        "held_back_pct": round(counts["red"] / total * 100) if total else 0,
         "hours_saved": round(hours, 1),
         "summary": f"About {hours:.1f} hours of your time saved, {counts['amber']} quick approvals.",
     }

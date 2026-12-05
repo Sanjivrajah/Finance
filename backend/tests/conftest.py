@@ -14,11 +14,10 @@ from collections.abc import AsyncIterator  # noqa: E402
 
 import httpx  # noqa: E402
 import pytest  # noqa: E402
-from fastapi import Depends  # noqa: E402
-from sqlalchemy.ext.asyncio import AsyncSession  # noqa: E402
 
 from backend.app import create_app  # noqa: E402
-from backend.db import get_session, get_session_factory  # noqa: E402
+from backend.db import get_session_factory  # noqa: E402
+from backend.receipt_capture import require_live_provider  # noqa: E402
 from backend.seed import reset_demo  # noqa: E402
 from telegram_reference_views import router as telegram_reference_router  # noqa: E402
 
@@ -29,7 +28,6 @@ _PREPARED = False
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     # Keep the reference suite intact. These cases require other Finance slices' HTTP routes.
     deferred_views = {
-        "test_credit_note_requested_from_the_ledger_joins_the_dispute": "Ledger mutation routes",
         "test_dashboard_summary_numbers": "Mission Control summary route",
     }
     for item in items:
@@ -58,12 +56,8 @@ async def seeded(migrated_db: None) -> dict[str, int]:
 @pytest.fixture
 async def client(seeded: dict[str, int]) -> AsyncIterator[httpx.AsyncClient]:
     app = create_app()
+    app.dependency_overrides[require_live_provider] = lambda: None
     app.include_router(telegram_reference_router, prefix="/api")
-
-    # The copied seed-idempotence test exercises reset over HTTP.
-    @app.post("/api/demo/reset")
-    async def demo_reset(session: AsyncSession = Depends(get_session)) -> dict[str, int]:
-        return await reset_demo(session)
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
         yield c

@@ -1,1 +1,1 @@
-"""Finance API and domain services."""
+"""SusunAI2 backend package."""

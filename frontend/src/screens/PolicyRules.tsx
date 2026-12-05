@@ -241,7 +241,7 @@ export function PolicyRules({ refreshKey, onToast }: Props) {
               blockPct={sim.held_back_pct}
             />
             <div className="side-label-row" style={{ flex: 1, marginBottom: 0 }}>
-              <div className="side-label">If these rules ran last month</div>
+              <div className="side-label">If these rules ran on recorded captures</div>
               <AnimatePresence>
                 {simPulse && (
                   <motion.span

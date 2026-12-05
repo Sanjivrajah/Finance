@@ -24,7 +24,7 @@ export function TelegramIntake({ onOpenAudit }: Props) {
     setError(null)
     setRecordCode(null)
     try {
-      const { result, bot_replies } = await simulateTelegramReceipt(true)
+      const { result, bot_replies } = await simulateTelegramReceipt()
       if (!result.ok || !result.record_code) {
         setError(bot_replies[0]?.text ?? 'Could not capture the sample receipt.')
         return
