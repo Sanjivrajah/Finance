@@ -71,8 +71,8 @@ async def test_reimporting_the_same_csv_never_duplicates_lines(client: httpx.Asy
     assert second["audit"]["matched"] == 0 and second["audit"]["created"] == 0 and second["audit"]["evaluated"] == []
     session.expire_all()
     assert (await session.execute(select(func.count()).select_from(BankLine))).scalar_one() == lines_after_first
-    # only the "Imported a bank statement" workspace step was added — no matching noise
-    assert (await session.execute(select(func.count()).select_from(AuditEvent))).scalar_one() == audit_after_first + 1
+    # Re-import records the import and its empty investigation run.
+    assert (await session.execute(select(func.count()).select_from(AuditEvent))).scalar_one() == audit_after_first + 2
     # an overlapping, differently-named export dedupes line by line
     overlap = "\n".join(csv_text.splitlines()[:9]) + "\n"
     third = (await _import(client, overlap, "nov-part.csv")).json()

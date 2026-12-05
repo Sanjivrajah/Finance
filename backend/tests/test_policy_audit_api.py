@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import csv
+import io
+import json
+
 import httpx
 import pytest
 from sqlalchemy import text
@@ -95,7 +99,9 @@ async def test_audit_trail_records_and_filters(client: httpx.AsyncClient) -> Non
     assert {"Collector", "Auditor"} <= set(body["actors"])
 
     week = (await client.get("/api/audit")).json()["records"]
-    assert "SA-0395" not in [r["record_code"] for r in week]  # 20 days old
+    week_codes = {r["record_code"] for r in week}
+    assert "SA-0415" not in week_codes  # old record with no recent activity
+    assert "SA-0395" in week_codes  # older record with a recent audit step
 
     red = (await client.get("/api/audit", params={"tier": "red", "days": 0})).json()["records"]
     assert [r["record_code"] for r in red] == ["SA-0412", "SA-0414"]  # duplicate INV-204 + Ayam Segar price hold
@@ -129,3 +135,41 @@ async def test_audit_events_are_append_only(session) -> None:
 
 async def test_demo_reset_is_unavailable(client: httpx.AsyncClient) -> None:
     assert (await client.post("/api/demo/reset")).status_code == 404
+
+
+async def test_capture_decision_is_searchable_and_exportable(client: httpx.AsyncClient) -> None:
+    name, data, media = sample_pdf("aircond")
+    capture = (await client.post("/api/capture/file", files={"file": (name, data, media)})).json()
+    code = capture["record_code"]
+    run_id = capture["auditor"]["run_id"]
+    run = (await client.get(f"/api/audit/{run_id}")).json()["steps"][0]["details"]
+    assert run["trigger"] == "capture" and code in run["record_codes"]
+    decided = await client.post(f"/api/approvals/{capture['approval']['id']}/decide", json={"decision": "approve"})
+    assert decided.status_code == 200
+    records = (await client.get("/api/audit", params={"q": code, "agent": "Collector", "tier": "amber"})).json()["records"]
+    assert [record["record_code"] for record in records] == [code]
+    steps = records[0]["steps"]
+    assert any(step["actor_type"] == "policy" and "2,000" in step["summary"] for step in steps)
+    assert any(step["actor_name"] == "Chuan Zhe" and step["actor_type"] == "human" for step in steps)
+    export = await client.get(f"/api/audit/{code}/export.csv")
+    assert export.status_code == 200
+    rows = list(csv.DictReader(io.StringIO(export.text)))
+    assert [row["step"] for row in rows] == [step["step_title"] for step in steps]
+    assert [json.loads(row["details"]) for row in rows] == [step["details"] for step in steps]
+
+
+async def test_bank_import_run_without_findings_can_be_traced(client: httpx.AsyncClient) -> None:
+    files = {"file": ("bank.csv", "Date,Description,Reference,Debit,Credit\n01/12/2026,Deposit,REF-OH8,,7.12\n", "text/csv")}
+    first = (await client.post("/api/bank/import", files=files)).json()["audit"]
+    second = (await client.post("/api/bank/import", files=files)).json()["audit"]
+    assert first["run_id"] != second["run_id"]
+    params = {"q": second["run_id"], "agent": "Auditor", "days": 0, "include_runs": True}
+    records = (await client.get("/api/audit", params=params)).json()["records"]
+    assert len(records) == 1
+    run = records[0]
+    assert (await client.get(f"/api/audit/{run['record_code']}")).json() == run
+    details = run["steps"][0]["details"]
+    assert details["run_id"] == second["run_id"]
+    assert details["investigation_id"] == "bank-reconciliation"
+    assert details["version"] == 1 and details["trigger"] == "bank_import"
+    assert details["outcome"] == "completed" and details["finding_count"] == 0
