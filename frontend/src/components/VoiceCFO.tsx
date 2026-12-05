@@ -1,4 +1,4 @@
-import { invoiceApiEnabled, decideInvoiceVoice, invoicePdfUrl, startInvoiceVoice, turnInvoiceVoice } from '../api/liveInvoices.ts'
+import { invoiceApiEnabled, decideInvoiceVoice, endInvoiceVoice, invoicePdfUrl, startInvoiceVoice, turnInvoiceVoice } from '../api/liveInvoices.ts'
 import {
   useCallback,
   useEffect,
@@ -436,7 +436,7 @@ export function VoiceCFO(props: Props) {
   const [dockGaze, setDockGaze] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
 
   const propsRef = useRef(props)
-  const sessionRef = useRef<VoiceSession | null>(null)
+  const sessionRef = useRef<Pick<VoiceSession, 'session_id'> | null>(null)
   const callRef = useRef<RealtimeCall | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
@@ -512,7 +512,6 @@ export function VoiceCFO(props: Props) {
     onStatus({ open, phase, activity })
   }, [open, phase, activity, onStatus])
 
-  const invoiceVoiceSession = useRef<string | null>(null)
   const lastInvoiceSend = useRef(false)
   const invoicePreviewId = useRef<number | null>(null)
   // Audio analyser setup for live voice waveform & Kira lip-sync
@@ -878,8 +877,8 @@ export function VoiceCFO(props: Props) {
     const invoiceDecision = current?.kind === 'invoice' && (CONFIRM_INVOICE.test(text) || DECLINE_INVOICE.test(text))
     const invoiceUndo = /^undo[.!]?$/i.test(text) && lastInvoiceSend.current
     if (!invoiceCommand && !invoiceDecision && !invoiceUndo) return false
-    const sid = invoiceVoiceSession.current ?? (await startInvoiceVoice()).session_id
-    invoiceVoiceSession.current = sid
+    const sid = sessionRef.current?.session_id
+    if (!sid) return false
     const result = await turnInvoiceVoice(sid, text)
     for (const tool of result.results) applyResult(tool)
     if (!result.results.length && result.reply) setAnswer({ kind: 'text', title: 'Finance', body: result.reply })
@@ -1077,7 +1076,8 @@ export function VoiceCFO(props: Props) {
         const u: Record<string, number> = live ? { ...liveUsage.current } : { ...usage.current }
         const hasUsage = Object.values(u).some((v) => v > 0)
         try {
-          await endVoiceSession(sid, duration, hasUsage ? u : null)
+          if (invoiceApiEnabled) await endInvoiceVoice(sid, duration)
+          else await endVoiceSession(sid, duration, hasUsage ? u : null)
         } catch {
           // ignore
         }
@@ -1113,9 +1113,10 @@ export function VoiceCFO(props: Props) {
     sessionRef.current = null
     setPhase('connecting')
     setActivity('connecting')
-    let s: VoiceSession
+    let s: VoiceSession | Awaited<ReturnType<typeof startInvoiceVoice>>
     try {
-      s = await startVoiceSession()
+      s = invoiceApiEnabled ? await startInvoiceVoice() : await startVoiceSession()
+      lastInvoiceSend.current = false
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not start session.')
       setPhase('ended')
@@ -1123,14 +1124,14 @@ export function VoiceCFO(props: Props) {
       return
     }
     if (!openRef.current) {
-      void endVoiceSession(s.session_id, 0, null).catch(() => undefined)
+      void (invoiceApiEnabled ? endInvoiceVoice(s.session_id, 0) : endVoiceSession(s.session_id, 0, null)).catch(() => undefined)
       return
     }
     sessionRef.current = s
     startedAt.current = Date.now()
 
     const isLive = s.provider === 'live'
-    if ((isLive || (s.provider === 'openai' && s.client_secret)) && audioRef.current) {
+    if ('client_secret' in s && (isLive || (s.provider === 'openai' && s.client_secret)) && audioRef.current) {
       let started: Promise<void> = Promise.resolve()
       if (isLive) {
         liveRef.current = true
@@ -1329,10 +1330,10 @@ export function VoiceCFO(props: Props) {
     const s = sessionRef.current
     const c = card
     if (!s || !c || c.state !== 'pending' || busy) return
-    if (c.kind === 'invoice' && invoiceVoiceSession.current) {
+    if (c.kind === 'invoice' && invoiceApiEnabled) {
       setBusy(true)
       try {
-        applyResult(await decideInvoiceVoice(invoiceVoiceSession.current, c.id, decision))
+        applyResult(await decideInvoiceVoice(s.session_id, c.id, decision))
       } catch (err) {
         propsRef.current.onToast(err instanceof Error ? err.message : 'Could not update invoice approval.')
       } finally {

@@ -10,6 +10,7 @@ import {
   type InvoiceLayoutStyle,
   type InvoiceRecord,
   type InvoiceTemplate,
+  type InvoiceTemplatePatch,
 } from '../api/liveInvoices.ts'
 import { Icon } from '../components/Icon.tsx'
 import { InvoiceComposerModal } from '../components/LiveInvoiceComposerModal.tsx'
@@ -31,7 +32,14 @@ interface Props {
 }
 
 export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onScheduled }: Props) {
-  const [form, setForm] = useState<InvoiceTemplate | null>(null)
+  const [template, setTemplate] = useState<InvoiceTemplate | null>(null)
+  const [edits, setEdits] = useState<InvoiceTemplatePatch>({})
+  const form = template && { ...template, ...edits }
+
+  function editTemplate(patch: InvoiceTemplatePatch) {
+    setEdits((current) => ({ ...current, ...patch }))
+  }
+
   const [invoices, setInvoices] = useState<InvoiceRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -45,7 +53,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
   const load = useCallback(async () => {
     try {
       const [tpl, invRes] = await Promise.all([fetchInvoiceTemplate(), fetchInvoices()])
-      setForm(tpl)
+      setTemplate(tpl)
       setInvoices(invRes.invoices)
       setError(null)
     } catch (err) {
@@ -60,7 +68,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
     Promise.all([fetchInvoiceTemplate(), fetchInvoices()])
       .then(([tpl, invRes]) => {
         if (cancelled) return
-        setForm(tpl)
+        setTemplate(tpl)
         setInvoices(invRes.invoices)
         setError(null)
       })
@@ -80,27 +88,15 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
     setSaving(true)
     setError(null)
     try {
-      const saved = await updateInvoiceTemplate({
-        layout_style: form.layout_style,
-        accent_color: form.accent_color,
-        company_name: form.company_name,
-        ssm_number: form.ssm_number,
-        company_address: form.company_address,
-        company_email: form.company_email,
-        company_phone: form.company_phone,
-        show_logo: form.show_logo,
-        invoice_prefix: form.invoice_prefix,
-        next_number: form.next_number,
-        default_terms_days: form.default_terms_days,
-        default_sst_pct: form.default_sst_pct,
-        bank_name: form.bank_name,
-        bank_account_name: form.bank_account_name,
-        bank_account_no: form.bank_account_no,
-        show_duitnow_qr: form.show_duitnow_qr,
-        duitnow_id: form.duitnow_id,
-        footer_notes: form.footer_notes,
+      const saved = await updateInvoiceTemplate(edits)
+      setTemplate(saved)
+      setEdits((current) => {
+        const remaining = { ...current }
+        for (const key of Object.keys(edits) as (keyof InvoiceTemplatePatch)[]) {
+          if (current[key] === edits[key]) delete remaining[key]
+        }
+        return remaining
       })
-      setForm(saved)
       onToast('Invoice design template saved')
       onChanged()
     } catch (err) {
@@ -118,7 +114,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
     setError(null)
     try {
       const updated = await uploadInvoiceLogo(file)
-      setForm(updated)
+      setTemplate(updated)
       setLogoCacheBust((n) => n + 1)
       onToast('Company logo updated')
     } catch (err) {
@@ -195,7 +191,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
                   key={opt.key}
                   type="button"
                   className={`inv-layout-btn ${form.layout_style === opt.key ? 'active' : ''}`}
-                  onClick={() => setForm({ ...form, layout_style: opt.key })}
+                  onClick={() => editTemplate({ layout_style: opt.key })}
                 >
                   <strong>{opt.label}</strong>
                   <span className="muted small">{opt.hint}</span>
@@ -213,14 +209,14 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
                     aria-label={`Accent ${hex}`}
                     className={`inv-swatch ${form.accent_color.toUpperCase() === hex ? 'active' : ''}`}
                     style={{ background: hex }}
-                    onClick={() => setForm({ ...form, accent_color: hex })}
+                    onClick={() => editTemplate({ accent_color: hex })}
                   />
                 ))}
                 <input
                   className="text-input mono-id inv-hex-input"
                   value={form.accent_color}
                   maxLength={7}
-                  onChange={(e) => setForm({ ...form, accent_color: e.target.value })}
+                  onChange={(e) => editTemplate({ accent_color: e.target.value })}
                 />
               </div>
             </div>
@@ -250,7 +246,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
                   <input
                     type="checkbox"
                     checked={form.show_logo}
-                    onChange={(e) => setForm({ ...form, show_logo: e.target.checked })}
+                    onChange={(e) => editTemplate({ show_logo: e.target.checked })}
                   />
                   <span>Show on PDF</span>
                 </label>
@@ -267,7 +263,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
                   id="tpl-company"
                   className="text-input"
                   value={form.company_name}
-                  onChange={(e) => setForm({ ...form, company_name: e.target.value })}
+                  onChange={(e) => editTemplate({ company_name: e.target.value })}
                 />
               </div>
               <div className="inv-field">
@@ -277,7 +273,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
                   className="text-input"
                   placeholder="202101034812 (1435112-K)"
                   value={form.ssm_number}
-                  onChange={(e) => setForm({ ...form, ssm_number: e.target.value })}
+                  onChange={(e) => editTemplate({ ssm_number: e.target.value })}
                 />
               </div>
               <div className="inv-field">
@@ -286,7 +282,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
                   id="tpl-email"
                   className="text-input"
                   value={form.company_email}
-                  onChange={(e) => setForm({ ...form, company_email: e.target.value })}
+                  onChange={(e) => editTemplate({ company_email: e.target.value })}
                 />
               </div>
               <div className="inv-field">
@@ -295,7 +291,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
                   id="tpl-phone"
                   className="text-input"
                   value={form.company_phone}
-                  onChange={(e) => setForm({ ...form, company_phone: e.target.value })}
+                  onChange={(e) => editTemplate({ company_phone: e.target.value })}
                 />
               </div>
             </div>
@@ -306,7 +302,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
                 className="text-input"
                 rows={2}
                 value={form.company_address}
-                onChange={(e) => setForm({ ...form, company_address: e.target.value })}
+                onChange={(e) => editTemplate({ company_address: e.target.value })}
               />
             </div>
           </div>
@@ -320,7 +316,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
                   id="tpl-prefix"
                   className="text-input mono-id"
                   value={form.invoice_prefix}
-                  onChange={(e) => setForm({ ...form, invoice_prefix: e.target.value })}
+                  onChange={(e) => editTemplate({ invoice_prefix: e.target.value })}
                 />
               </div>
               <div className="inv-field">
@@ -331,7 +327,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
                   min={1}
                   className="text-input mono-num"
                   value={form.next_number}
-                  onChange={(e) => setForm({ ...form, next_number: Number(e.target.value) || 1 })}
+                  onChange={(e) => editTemplate({ next_number: Number(e.target.value) || 1 })}
                 />
               </div>
               <div className="inv-field">
@@ -340,7 +336,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
                   id="tpl-terms"
                   className="text-input"
                   value={form.default_terms_days}
-                  onChange={(e) => setForm({ ...form, default_terms_days: Number(e.target.value) })}
+                  onChange={(e) => editTemplate({ default_terms_days: Number(e.target.value) })}
                 >
                   <option value={0}>Due on receipt (0d)</option>
                   <option value={7}>Net 7 days</option>
@@ -358,7 +354,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
                   max={100}
                   className="text-input mono-num"
                   value={form.default_sst_pct}
-                  onChange={(e) => setForm({ ...form, default_sst_pct: Number(e.target.value) || 0 })}
+                  onChange={(e) => editTemplate({ default_sst_pct: Number(e.target.value) || 0 })}
                 />
               </div>
             </div>
@@ -373,7 +369,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
                   id="tpl-bank"
                   className="text-input"
                   value={form.bank_name}
-                  onChange={(e) => setForm({ ...form, bank_name: e.target.value })}
+                  onChange={(e) => editTemplate({ bank_name: e.target.value })}
                 />
               </div>
               <div className="inv-field">
@@ -382,7 +378,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
                   id="tpl-acct-no"
                   className="text-input mono-id"
                   value={form.bank_account_no}
-                  onChange={(e) => setForm({ ...form, bank_account_no: e.target.value })}
+                  onChange={(e) => editTemplate({ bank_account_no: e.target.value })}
                 />
               </div>
               <div className="inv-field">
@@ -391,7 +387,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
                   id="tpl-acct-name"
                   className="text-input"
                   value={form.bank_account_name}
-                  onChange={(e) => setForm({ ...form, bank_account_name: e.target.value })}
+                  onChange={(e) => editTemplate({ bank_account_name: e.target.value })}
                 />
               </div>
               <div className="inv-field">
@@ -400,7 +396,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
                   id="tpl-duitnow"
                   className="text-input mono-id"
                   value={form.duitnow_id}
-                  onChange={(e) => setForm({ ...form, duitnow_id: e.target.value })}
+                  onChange={(e) => editTemplate({ duitnow_id: e.target.value })}
                 />
               </div>
             </div>
@@ -408,7 +404,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
               <input
                 type="checkbox"
                 checked={form.show_duitnow_qr}
-                onChange={(e) => setForm({ ...form, show_duitnow_qr: e.target.checked })}
+                onChange={(e) => editTemplate({ show_duitnow_qr: e.target.checked })}
               />
               <span>Embed scannable DuitNow QR code on PDF and email</span>
             </label>
@@ -419,7 +415,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
                 className="text-input"
                 rows={2}
                 value={form.footer_notes}
-                onChange={(e) => setForm({ ...form, footer_notes: e.target.value })}
+                onChange={(e) => editTemplate({ footer_notes: e.target.value })}
               />
             </div>
           </div>
