@@ -19,13 +19,13 @@ const ICON_INDEX: Record<NavIconKind, number> = {
   approvals: 1,
   'follow-ups': 2,
   inbox: 3,
+  'invoice-design': 4,
   ledger: 4,
   treasury: 5,
   knowledge: 6,
   'audit-policy': 7,
   bell: 8,
   settings: 9,
-  'invoice-design': 10,
 }
 
 interface Props {
@@ -50,24 +50,24 @@ export function NavIconVisual({ kind, active = false, pulse, size = 16 }: Props)
         return (
           <g key={animKey}>
             {[
-              { x: 2.5, y: 2.5, h: 6.5, delay: 0 },
-              { x: 9.5, y: 2.5, h: 3.5, delay: 0.04 },
-              { x: 2.5, y: 11, h: 3, delay: 0.08 },
-              { x: 9.5, y: 8, h: 6, delay: 0.12 },
+              { x: 2.5, y: 2.5, delay: 0 },
+              { x: 9.5, y: 2.5, delay: 0.04 },
+              { x: 2.5, y: 9.5, delay: 0.08 },
+              { x: 9.5, y: 9.5, delay: 0.12 },
             ].map((q) => (
               <motion.rect
                 key={`${q.x}-${q.y}`}
                 x={q.x}
                 y={q.y}
                 width="4.5"
-                height={q.h}
-                rx="1"
+                height="4.5"
+                rx="1.2"
                 stroke="currentColor"
                 strokeWidth="1.5"
                 initial={reduced || pulse === 0 ? false : { scale: 0.55, opacity: 0.4 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ type: 'spring', stiffness: 460, damping: 22, delay: q.delay }}
-                style={{ transformOrigin: `${q.x + 2.25}px ${q.y + q.h / 2}px` }}
+                style={{ transformOrigin: `${q.x + 2.25}px ${q.y + 2.25}px` }}
               />
             ))}
           </g>
@@ -137,34 +137,14 @@ export function NavIconVisual({ kind, active = false, pulse, size = 16 }: Props)
           </g>
         )
 
-      case 'invoice-design':
-        return (
-          <motion.path
-            key={animKey}
-            d="M4.25 2.5H10L12.75 5.25V13.75H4.25V2.5ZM6.25 8H10.75M6.25 10.6H9.5"
-            stroke="currentColor"
-            strokeWidth="1.45"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            initial={reduced || pulse === 0 ? false : { scale: 0.88 }}
-            animate={{ scale: 1 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-            style={{ transformOrigin: '8.25px 8.25px' }}
-          />
-        )
-
       case 'ledger':
         return (
           <g key={animKey}>
-            <path
-              d="M9.4 2.2H4.6A1.4 1.4 0 0 0 3.2 3.6V13A1.4 1.4 0 0 0 4.6 14.4H12A1.4 1.4 0 0 0 13.4 13V6.2L9.4 2.2ZM9.4 2.2V6.2H13.4"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinejoin="round"
-            />
+            <rect x="2.6" y="2.4" width="11.2" height="11.8" rx="1.8" stroke="currentColor" strokeWidth="1.5" />
             {[
-              { y: 8.9, w: 5.2, from: -1, delay: 0 },
-              { y: 11.5, w: 3.8, from: 1, delay: 0.05 },
+              { y: 5.8, w: 5.6, from: -2.2, delay: 0 },
+              { y: 8.4, w: 6.4, from: 2.2, delay: 0.05 },
+              { y: 11, w: 4.4, from: -1.8, delay: 0.1 },
             ].map((line) => (
               <motion.line
                 key={line.y}
@@ -185,21 +165,28 @@ export function NavIconVisual({ kind, active = false, pulse, size = 16 }: Props)
 
       case 'treasury':
         return (
-          <motion.g
-            key={animKey}
-            initial={reduced || pulse === 0 ? false : { scale: 0.85 }}
-            animate={{ scale: 1 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-            style={{ transformOrigin: '8.25px 8.25px' }}
-          >
-            <path
-              d="M13.8 6.3V4.1A1.4 1.4 0 0 0 12.4 2.7H4.1A1.8 1.8 0 0 0 4.1 6.3H13.8A1 1 0 0 1 14.8 7.3V12.8A1 1 0 0 1 13.8 13.8H4.1A1.8 1.8 0 0 1 2.3 12V4.5M14.8 8.6H11.8A1.4 1.4 0 0 0 11.8 11.4H14.8"
-              stroke="currentColor"
-              strokeWidth="1.45"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </motion.g>
+          <g key={animKey}>
+            <line x1="2.2" y1="13.5" x2="14.2" y2="13.5" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" />
+            {[
+              { x: 3.6, y: 8.6, h: 4.9, delay: 0 },
+              { x: 7.1, y: 5.4, h: 8.1, delay: 0.06 },
+              { x: 10.6, y: 3.2, h: 10.3, delay: 0.12 },
+            ].map((b) => (
+              <motion.rect
+                key={b.x}
+                x={b.x}
+                y={b.y}
+                width="2.2"
+                height={b.h}
+                rx="0.9"
+                fill="currentColor"
+                initial={reduced || pulse === 0 ? false : { scaleY: 0.25 }}
+                animate={{ scaleY: 1 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 20, delay: b.delay }}
+                style={{ transformOrigin: `${b.x + 1.1}px 13.5px` }}
+              />
+            ))}
+          </g>
         )
 
       case 'knowledge':
@@ -225,10 +212,9 @@ export function NavIconVisual({ kind, active = false, pulse, size = 16 }: Props)
         return (
           <g key={animKey}>
             <motion.path
-              d="M2.3 8.3A6 6 0 1 1 4 12.5M2.3 5.1V8.3H5.5"
+              d="M8.25 2.2L13.4 4.2V8.2C13.4 11.2 11.2 13.5 8.25 14.5C5.3 13.5 3.1 11.2 3.1 8.2V4.2L8.25 2.2Z"
               stroke="currentColor"
               strokeWidth="1.5"
-              strokeLinecap="round"
               strokeLinejoin="round"
               initial={reduced || pulse === 0 ? false : { scale: 0.85 }}
               animate={{ scale: 1 }}
@@ -236,7 +222,7 @@ export function NavIconVisual({ kind, active = false, pulse, size = 16 }: Props)
               style={{ transformOrigin: '8.25px 8.25px' }}
             />
             <motion.path
-              d="M8.3 5.3V8.3L10.4 9.6"
+              d="M6.2 8.4L7.6 9.8L10.5 6.8"
               stroke="currentColor"
               strokeWidth="1.5"
               strokeLinecap="round"
@@ -244,6 +230,28 @@ export function NavIconVisual({ kind, active = false, pulse, size = 16 }: Props)
               initial={reduced || pulse === 0 ? false : { pathLength: 0 }}
               animate={{ pathLength: 1 }}
               transition={{ duration: 0.28, delay: 0.06 }}
+            />
+          </g>
+        )
+
+      case 'invoice-design':
+        return (
+          <g key={animKey}>
+            <motion.path
+              d="M4.25 2.5H10L12.75 5.25V13.75H4.25V2.5Z"
+              stroke="currentColor"
+              strokeWidth="1.45"
+              strokeLinejoin="round"
+              initial={reduced || pulse === 0 ? false : { scale: 0.88 }}
+              animate={{ scale: 1 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+              style={{ transformOrigin: '8.25px 8.25px' }}
+            />
+            <path
+              d="M6.25 8H10.75M6.25 10.6H9.5"
+              stroke="currentColor"
+              strokeWidth="1.45"
+              strokeLinecap="round"
             />
           </g>
         )

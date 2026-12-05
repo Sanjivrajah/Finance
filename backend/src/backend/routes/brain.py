@@ -1,4 +1,4 @@
-"""Company Brain: what let jer has learned (Slice 6a — list, inspect, confirm, edit, forget, teach, relearn) and
+"""Company Brain: what Susun AI has learned (Slice 6a — list, inspect, confirm, edit, forget, teach, relearn) and
 what the company has agreed (Slice 6b — knowledge documents, uploads, the company profile, retrieval preview)."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Learner (Slice 6a): turns the owner's decisions into memories let jer can use next time.
+"""Learner (Slice 6a): turns the owner's decisions into memories Susun AI can use next time.
 
 It reads the append-only ``audit_events`` after its cursor, keeps only **human** decisions (owner in the app, on
 Telegram or by voice) and runs small deterministic distillers over each one:
@@ -177,7 +177,7 @@ class Learner:
                 canonical = (name[1] if name else party) or None
                 if name and name[0] and name[1] and mem_svc.slug(name[0]) != mem_svc.slug(name[1]):
                     out.append(Signal(scope="counterparty", label=str(name[0]), kind="alias", value={"canonical": str(name[1])},
-                                      statement=f"“{name[0]}” is {name[1]} — let jer uses that name.", distiller="payee_alias", **base))  # fmt: skip
+                                      statement=f"“{name[0]}” is {name[1]} — Susun AI uses that name.", distiller="payee_alias", **base))  # fmt: skip
                 cat = _diff(changes, "category")
                 if cat and cat[1] and canonical:
                     out.append(Signal(scope="counterparty", label=str(canonical), kind="category", value={"category": str(cat[1])},

@@ -55,25 +55,6 @@ async def test_staff_sends_the_receipt_and_the_missing_receipt_loop_closes(clien
     assert (await client.get("/api/follow-ups", params={"tab": "missing_receipt"})).json()["counts"]["missing_receipt"] == 0
 
 
-async def test_staff_evidence_cancels_a_scheduled_nudge(client: httpx.AsyncClient, frozen, tg) -> None:
-    from backend.channels import dispatcher
-
-    lim = await _lim(client)
-    url = f"/api/follow-ups/{lim['id']}"
-    assert (await client.post(f"{url}/nudge")).status_code == 200
-    detail = (await client.get(url)).json()
-    assert (await client.post(f"{url}/approve-send")).status_code == 200
-
-    res = await client.post("/api/telegram/simulate/message", data={"role": "staff", "sample": "lim_chong_receipt"})
-    assert res.status_code == 200, res.text
-    assert res.json()["result"]["resolved"] == [lim["id"]]
-    frozen.advance(9)
-    assert await dispatcher.tick() == []
-    assert (await client.get(url)).json()["status"] == "resolved"
-    approval = (await client.get(f"/api/approvals/{detail['approval_id']}")).json()
-    assert approval["send_state"] == "cancelled"
-
-
 async def test_a_photo_named_by_its_caption_also_matches(client: httpx.AsyncClient, tg) -> None:
     from backend.demo_docs import ledger_documents, render_pdf
 

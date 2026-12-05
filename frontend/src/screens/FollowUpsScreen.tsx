@@ -53,7 +53,7 @@ const COLUMNS: Record<FollowUpTab, [string, string]> = {
   supplier_dispute: ['Supplier', 'Open for'],
 }
 
-/** V2 status dot: red/amber/green tiers, Royal blue for "let jer is handling it" (sky). */
+/** V2 status dot: red/amber/green tiers, Royal blue for "Susun AI is handling it" (sky). */
 function Dot({ tone }: { tone: Tone }) {
   return <span className={`fu-dot fu-dot-${tone}`} aria-hidden="true" />
 }
@@ -495,7 +495,7 @@ export function FollowUpsScreen(props: Props) {
               <span className="fu-group-count mono-num">{g.count}</span>
               {g.hint && <span className="fu-group-hint">· {g.hint}</span>}
             </div>
-            {/* an approved reminder folds out of "Needs your OK" and unfolds, tinted, under "let jer is handling it" */}
+            {/* an approved reminder folds out of "Needs your OK" and unfolds, tinted, under "Susun AI is handling it" */}
             <AnimatePresence initial={false}>
               {g.items.length === 0 && g.key === 'needs_ok' && (
                 <RowPresence key="empty">

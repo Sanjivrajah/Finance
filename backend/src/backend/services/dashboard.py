@@ -131,7 +131,7 @@ async def summary(session: AsyncSession, *, now: datetime | None = None, workspa
     ws = await policy_store.get_workspace(session, workspace_id)
     since = now - timedelta(days=WINDOW_DAYS)
 
-    # ---- handled for you: what let jer finished without a decision from you
+    # ---- handled for you: what Susun AI finished without a decision from you
     approvals = list(
         (await session.execute(select(Approval).where(Approval.workspace_id == workspace_id, Approval.created_at >= since))).scalars()
     )
@@ -312,7 +312,7 @@ async def summary(session: AsyncSession, *, now: datetime | None = None, workspa
         "owed": {
             "amount_sen": owed,
             "count": len(ar),
-            "subline": f"{len(ar)} invoice{'s' if len(ar) != 1 else ''} · let jer is following up" if ar else "Nobody owes you right now",
+            "subline": f"{len(ar)} invoice{'s' if len(ar) != 1 else ''} · Susun AI is following up" if ar else "Nobody owes you right now",
         },
         "needs_you": needs[:5],
         "needs_you_total": n_need,

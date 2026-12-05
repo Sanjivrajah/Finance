@@ -25,7 +25,7 @@ async def seed(session: AsyncSession, now: datetime) -> dict[str, Any]:
     from susunai_agents.treasury import FakeExplainer, TreasurySentinel  # lazy: backend never imports agents at load
 
     for data in COMMITMENTS:
-        await treasury.create_commitment(session, dict(data), publish=False, actor="let jer setup")
+        await treasury.create_commitment(session, dict(data), publish=False, actor="Susun AI setup")
     await session.flush()
     sentinel = TreasurySentinel(explainer=FakeExplainer())
     check = await sentinel.check(session, now=now, at=now - timedelta(minutes=35), publish=False, commit=False)

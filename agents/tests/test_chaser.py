@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from backend.config import Settings
 from backend.models import Approval, Document, FollowUp, PolicyRule, Transaction
 from backend.services import chaser as svc
-from finance_agents.chaser import (
+from susunai_agents.chaser import (
     ChaserAgent,
     DraftContext,
     FakeDrafter,
@@ -91,7 +91,7 @@ def test_missing_receipt_nudges_are_short_telegram_messages() -> None:
     assert first["body"].startswith("Hi Aisyah, boleh tolong hantar resit untuk bayaran RM 1,250.00 kepada Lim Chong Hardware pada 26 Nov?")
     assert "last call" in template_draft(ctx(**{**staff.__dict__, "attempt": 3}))["body"]
     en = template_draft(ctx(**{**staff.__dict__, "language": "en", "attempt": 2}))
-    assert en["body"].startswith("Hi Aisyah, reminder: let jer still needs the Lim Chong Hardware receipt (RM 1,250.00, 26 Nov).")
+    assert en["body"].startswith("Hi Aisyah, reminder: Susun AI still needs the Lim Chong Hardware receipt (RM 1,250.00, 26 Nov).")
     assert describe(staff)[0] == "Lim Chong Hardware · ask for receipt"
 
 
@@ -196,11 +196,10 @@ async def test_no_message_is_ever_automatic_even_with_rule_4_off(session) -> Non
     apex = (await session.execute(select(FollowUp).where(FollowUp.counterparty_name == "Apex Trading"))).scalar_one()
     approval = await agent.nudge(session, apex.id)
     assert (approval.tier, approval.status) == ("amber", "pending")
-    assert approval.payload_json["rule_key"] == "fallback"
+    assert approval.payload_json["rule_key"] == "confident_and_small"  # the gate said green…
     lim = (await session.execute(select(FollowUp).where(FollowUp.tab == "missing_receipt"))).scalar_one()
     staff = await agent.nudge(session, lim.id)
-    assert (staff.tier, staff.status) == ("amber", "pending")
-    assert staff.payload_json["rule_key"] == "fallback"
+    assert (staff.tier, staff.status) == ("amber", "pending")  # …but a message on your behalf always waits for you
     assert staff.payload_json["facts"]["is_external_message"] is False
 
 
@@ -293,7 +292,7 @@ def test_verifier_requires_the_due_date_on_customer_reminders() -> None:
 
 
 def test_extract_promised_date_handles_en_and_bm() -> None:
-    from finance_agents.chaser import extract_promised_date
+    from susunai_agents.chaser import extract_promised_date
 
     thu = date(2026, 12, 3)  # Thursday
     assert extract_promised_date("We will pay tomorrow morning", thu) == date(2026, 12, 4)
@@ -306,7 +305,7 @@ def test_extract_promised_date_handles_en_and_bm() -> None:
 
 async def test_triage_inbound_email_classifies_intents_offline() -> None:
     from backend.channels.mail import InboundEmail
-    from finance_agents.chaser import triage_inbound_email
+    from susunai_agents.chaser import triage_inbound_email
 
     fu = FollowUp(
         id=1, workspace_id=1, tab="ar_overdue", counterparty_name="Kedai Maju", invoice_ref="INV-1042",

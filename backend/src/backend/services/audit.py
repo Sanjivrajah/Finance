@@ -8,7 +8,7 @@ once the database commit succeeds, so the live feed never shows a step that was 
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,7 +41,6 @@ async def record_step(
     summary: str | None = None,
     record_code: str | None = None,
     transaction_id: int | None = None,
-    investigation_id: str | None = None,
     details: dict[str, Any] | None = None,
     tier: str | None = None,
     at: datetime | None = None,
@@ -52,7 +51,6 @@ async def record_step(
         workspace_id=workspace_id,
         record_code=record_code,
         transaction_id=transaction_id,
-        investigation_id=investigation_id,
         actor_type=actor_type,
         actor_name=actor_name,
         step_title=step_title,
@@ -65,8 +63,6 @@ async def record_step(
     session.add(event)
     await session.flush()
     if publish:
-        if investigation_id is not None:
-            record_code = f"RUN-{event.id}"
         queue_event(
             session,
             "audit.step",
@@ -78,42 +74,8 @@ async def record_step(
     return event
 
 
-async def record_investigation_run(
-    session: AsyncSession,
-    *,
-    investigation_id: str,
-    version: int,
-    title: str,
-    actor_name: str,
-    trigger: str,
-    outcome: Literal["completed", "incomplete", "failed"],
-    finding_count: int | None,
-    record_codes: set[str],
-    approval_ids: set[int],
-    workspace_id: int,
-    publish: bool = True,
-    at: datetime | None = None,
-) -> str:
-    """The audit event's primary key also identifies this execution, including empty runs."""
-    result = outcome.capitalize()
-    if finding_count is not None:
-        result += f" with {finding_count} new finding{'s' if finding_count != 1 else ''}"
-    event = await record_step(
-        session, actor_type="agent", actor_name=actor_name, step_title=title,
-        summary=result + ".", investigation_id=investigation_id,
-        details={"version": version, "trigger": trigger, "outcome": outcome, "finding_count": finding_count,
-                 "record_codes": sorted(record_codes), "approval_ids": sorted(approval_ids)},
-        at=at, workspace_id=workspace_id, publish=publish,
-    )
-    return f"RUN-{event.id}"
-
-
 async def commit_and_publish(session: AsyncSession) -> None:
     await session.commit()
-    publish_pending(session)
-
-
-def publish_pending(session: AsyncSession) -> None:
     pending = session.info.pop(_PENDING_KEY, [])
     for item in pending:
         event_bus.publish(

@@ -376,10 +376,7 @@ async def _seed_item(session: AsyncSession, item: SeedItem, now: datetime) -> No
         on_date=on_date,
         window_days=window,
     )
-    facts = PolicyFacts(
-        amount_sen=item.amount_sen, confidence=item.confidence,
-        is_duplicate=dup is not None, requires_owner_input=bool(item.alternatives_sen),
-    )
+    facts = PolicyFacts(amount_sen=item.amount_sen, confidence=item.confidence, is_duplicate=dup is not None)
     decision = evaluate_policy(facts, rules=specs)
     outcome = await record_capture(
         session,

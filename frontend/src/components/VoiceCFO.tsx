@@ -1,4 +1,3 @@
-import { invoiceApiEnabled, invoicePdfUrl } from '../api/liveInvoices.ts'
 import {
   useCallback,
   useEffect,
@@ -246,10 +245,8 @@ function agentLabelForCard(card: VoiceCard): string {
       return 'Collector'
     case 'approval':
       return 'Auditor'
-    case 'invoice':
-      return 'Kira'
     default:
-      return 'let jer'
+      return 'Susun AI'
   }
 }
 
@@ -418,12 +415,12 @@ function answerFromToolResult(res: VoiceToolResult): IslandAnswer | null {
 
   if (res.say) {
     const sources = sourcesOf([res])
-    return { kind: 'text', title: 'let jer', body: res.say, sources: sources.length ? sources : undefined }
+    return { kind: 'text', title: 'Susun AI', body: res.say, sources: sources.length ? sources : undefined }
   }
   return null
 }
 
-/** 7-state Dynamic Island ("Ask Jer"): Resting → Prompt/Listening → Thinking → List/Approval/Chart → Done. */
+/** 7-state Dynamic Island ("Ask Susun AI"): Resting → Prompt/Listening → Thinking → List/Approval/Chart → Done. */
 export function VoiceCFO(props: Props) {
   const { ref, agentPulse, onStatus, onNavigate } = props
   const reduced = Boolean(useReducedMotion())
@@ -496,7 +493,7 @@ export function VoiceCFO(props: Props) {
   }, [])
 
   const showDoneBanner = useCallback(
-    (text: string, canUndo: boolean, duration = 6500) => {
+    (text: string, canUndo: boolean) => {
       clearDoneTimer()
       setCard(null)
       setAnswer(null)
@@ -508,7 +505,7 @@ export function VoiceCFO(props: Props) {
         // a live call stays online in the background (the owner can still say "undo"); a typed session ends
         if (!callRef.current) void finishRef.current('close')
         doneTimerRef.current = null
-      }, duration)
+      }, 6500)
     },
     [clearDoneTimer],
   )
@@ -593,10 +590,8 @@ export function VoiceCFO(props: Props) {
 
   // ------------------------------------------------------------------ applying tool results
 
-  const invoicePreviewId = useRef<number | null>(null)
   const applyResult = useCallback(
     (res: VoiceToolResult) => {
-      if (res.card?.kind === 'invoice' && typeof res.output.invoice_id === 'number') invoicePreviewId.current = res.output.invoice_id
       if (res.card) {
         setDoneBanner(null)
         setAnswer(null)
@@ -608,15 +603,11 @@ export function VoiceCFO(props: Props) {
       if (res.ui.undone?.length || res.ui.undone_invoices?.length) {
         propsRef.current.onUndone(res.ui.undone ?? res.ui.undone_invoices ?? [])
         propsRef.current.onChanged()
-        showDoneBanner(res.ui.undone_invoices?.length ? 'Delivery undone. Invoice back in drafts.' : 'Undid scheduled send', false)
+        showDoneBanner('Undid scheduled send', false)
         return
       }
       if (res.status === 'done') {
         propsRef.current.onChanged()
-        if (res.ui.pending_invoice_send) {
-          showDoneBanner('Invoice scheduled', true, res.ui.pending_invoice_send.undo_ms_left)
-          return
-        }
         const label = res.card?.title ? res.card.title.replace(/^Send\s+/i, 'Sent ') : res.say
         showDoneBanner(label.length > 68 ? `${label.slice(0, 65)}…` : label, Boolean(pending))
         return
@@ -782,7 +773,7 @@ export function VoiceCFO(props: Props) {
             setAnswer((prev) =>
               prev && (prev.kind === 'chart' || prev.kind === 'list')
                 ? prev
-                : { kind: 'text', title: 'let jer', body: text, sources: sources.length ? sources : undefined },
+                : { kind: 'text', title: 'Susun AI', body: text, sources: sources.length ? sources : undefined },
             )
             postVoiceTranscript(sid, 'assistant', text, 'speech', String(ev.item_id ?? '')).catch(() => undefined)
           }
@@ -878,7 +869,7 @@ export function VoiceCFO(props: Props) {
       setAnswer((prev) =>
         prev && (prev.kind === 'chart' || prev.kind === 'list')
           ? prev
-          : { kind: 'text', title: 'let jer', body: line.text, sources: sources.length ? sources : undefined },
+          : { kind: 'text', title: 'Susun AI', body: line.text, sources: sources.length ? sources : undefined },
       )
       if (activityRef.current === 'speaking') setActivity('listening')
       void track(postVoiceTranscript(sid, 'assistant', line.text, 'speech', `live:${line.startMs}`)).then((res) => {
@@ -1275,18 +1266,18 @@ export function VoiceCFO(props: Props) {
           setAnswer(null)
         } else if (!handledResult && res.reply) {
           const sources = sourcesOf(res.results)
-          setAnswer({ kind: 'text', title: 'let jer', body: res.reply, sources: sources.length ? sources : undefined })
+          setAnswer({ kind: 'text', title: 'Susun AI', body: res.reply, sources: sources.length ? sources : undefined })
         } else if (res.reply) {
           const sources = sourcesOf(res.results)
           // If tool returned text-only or no rich view, ensure reply is visible
-          setAnswer((prev) => prev ?? { kind: 'text', title: 'let jer', body: res.reply, sources: sources.length ? sources : undefined })
+          setAnswer((prev) => prev ?? { kind: 'text', title: 'Susun AI', body: res.reply, sources: sources.length ? sources : undefined })
         }
         setActivity('typing')
       }
     } catch (err) {
       setAnswer({
         kind: 'text',
-        title: 'Could not reach let jer',
+        title: 'Could not reach Susun AI',
         body: err instanceof Error ? err.message : 'Something went wrong. Please try again.',
         tone: 'bad',
       })
@@ -1461,7 +1452,7 @@ export function VoiceCFO(props: Props) {
                   className="island-resting-main"
                   onClick={openCard}
                   aria-expanded={false}
-                  aria-label={`let jer is ${muted ? 'muted' : 'listening'} — open (Command J)`}
+                  aria-label={`Susun AI is ${muted ? 'muted' : 'listening'} — open (Command J)`}
                 >
                   <span className="island-kira">
                     <KiraAvatar state={!muted ? 'listening' : 'idle'} size="mini" gaze={dockGaze} muted={muted} />
@@ -1499,7 +1490,7 @@ export function VoiceCFO(props: Props) {
                 onPointerMove={onDockPointerMove}
                 onPointerLeave={resetDockGaze}
                 aria-expanded={false}
-                aria-label="Ask Jer (Command J)"
+                aria-label="Ask Susun AI (Command J)"
                 initial={reduced ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={reduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
@@ -1510,7 +1501,7 @@ export function VoiceCFO(props: Props) {
                 <span className="island-kira">
                   <KiraAvatar state={agentPulse ? 'listening' : 'idle'} size="mini" gaze={dockGaze} />
                 </span>
-                <span className="island-resting-label">Ask Jer</span>
+                <span className="island-resting-label">Ask Susun AI</span>
                 <kbd className="island-kbd">⌘J</kbd>
               </motion.button>
             )
@@ -1530,7 +1521,7 @@ export function VoiceCFO(props: Props) {
                 <KiraAvatar state="thinking" size="mini" />
               </span>
               <span className="island-thinking-text">
-                {phase === 'connecting' ? 'Connecting to let jer…' : (thinkingLabel ?? 'Thinking…')}
+                {phase === 'connecting' ? 'Connecting to Susun AI…' : (thinkingLabel ?? 'Thinking…')}
               </span>
               <span className="island-call-controls">
                 <button
@@ -1595,7 +1586,7 @@ export function VoiceCFO(props: Props) {
                     type="button"
                     className="island-collapse"
                     onClick={collapseCard}
-                    aria-label="Collapse Ask Jer"
+                    aria-label="Collapse Ask Susun AI"
                     title="Collapse · stays online"
                   >
                     <Icon name="chevronDown" size={15} />
@@ -1648,9 +1639,6 @@ export function VoiceCFO(props: Props) {
                 </div>
               )}
 
-              {invoiceApiEnabled && card.kind === 'invoice' && invoicePreviewId.current !== null && (
-                <a href={invoicePdfUrl(invoicePreviewId.current)} target="_blank" rel="noreferrer">Review invoice PDF</a>
-              )}
               <footer className="island-card-foot">
                 <form className="island-followup-form" onSubmit={sendText}>
                   <input
@@ -1725,7 +1713,7 @@ export function VoiceCFO(props: Props) {
                     type="button"
                     className="island-collapse"
                     onClick={collapseCard}
-                    aria-label="Collapse Ask Jer"
+                    aria-label="Collapse Ask Susun AI"
                     title="Collapse · stays online"
                   >
                     <Icon name="chevronDown" size={15} />
@@ -1877,7 +1865,7 @@ export function VoiceCFO(props: Props) {
               className={`island island--prompt ${mode === 'live' && !muted ? 'is-listening' : ''}`}
               onSubmit={sendText}
               role="search"
-              aria-label="Ask Jer"
+              aria-label="Ask Susun AI"
               initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={reduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
@@ -1904,7 +1892,7 @@ export function VoiceCFO(props: Props) {
                       ? 'Listening… or type a question'
                       : 'Ask anything — e.g. “Can we make payroll?”'
                 }
-                aria-label="Ask Jer"
+                aria-label="Ask Susun AI"
                 maxLength={500}
                 autoComplete="off"
                 autoFocus

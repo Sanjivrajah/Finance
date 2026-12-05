@@ -4,7 +4,7 @@ import { EASE_EXPO } from './motionCurves.ts'
 import { UndoDispatchRing } from './RiveExtras.tsx'
 
 export interface PendingSend {
-  /** Follow-up IDs (default) or standalone mail approval IDs waiting out their Undo window. */
+  /** Follow-up IDs (default), standalone mail approval IDs, or invoice IDs waiting out their Undo window. */
   ids: number[]
   kind?: 'follow_up' | 'mail' | 'invoice'
   message: string

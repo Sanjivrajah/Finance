@@ -16,7 +16,7 @@ import { CapturePolicyVisual, type CaptureGatePhase } from './CapturePolicyVisua
 import { Icon } from './Icon.tsx'
 import { VoiceRecorderOrb } from './RiveExtras.tsx'
 import { StatusPill } from './Status.tsx'
-import { BrandMarkLoader } from './SusunVisuals.tsx'
+import { SusunMarkLoader } from './SusunVisuals.tsx'
 
 type Mode = 'file' | 'text' | 'voice' | 'bank'
 
@@ -41,11 +41,10 @@ interface Props {
   onClose: () => void
   onCaptured: () => void
   onOpenApproval: (approvalId: number) => void
-  onOpenLedger?: () => void
-  onOpenAudit: (recordCode: string) => void
+  onOpenLedger: () => void
 }
 
-export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger, onOpenAudit }: Props) {
+export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger }: Props) {
   const [mode, setMode] = useState<Mode>('file')
   const [rows, setRows] = useState<ResultRow[]>([])
   const [dragging, setDragging] = useState(false)
@@ -57,7 +56,6 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
   // bank statement CSV
   const [bankBusy, setBankBusy] = useState(false)
   const [bankResult, setBankResult] = useState<BankImportResult | null>(null)
-  const bankRunId = bankResult?.audit.run_id
   const [bankError, setBankError] = useState<string | null>(null)
   const bankInput = useRef<HTMLInputElement>(null)
 
@@ -65,7 +63,6 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
   const [mailStatus, setMailStatus] = useState<MailStatus | null>(null)
   const [mailBusy, setMailBusy] = useState(false)
   const [mailNotice, setMailNotice] = useState<string | null>(null)
-  const [mailRecord, setMailRecord] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -188,7 +185,7 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
   function submitText() {
     const value = text.trim()
     if (value.length < 2 || busy) return
-    void run(value.length > 40 ? `${value.slice(0, 40)}…` : value, () => captureText(text))
+    void run(value.length > 40 ? `${value.slice(0, 40)}…` : value, () => captureText(value))
     setText('')
   }
 
@@ -268,7 +265,7 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
             />
             <label className="sa-modal-field" htmlFor="capture-note">
               <span>
-                Note for let jer <span className="muted">(optional)</span>
+                Note for Susun AI <span className="muted">(optional)</span>
               </span>
               <input
                 id="capture-note"
@@ -292,15 +289,10 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
                   ) : (
                     <>
                       <strong>Email intake (fake mode)</strong>
-                      <div className="muted">Test a supplier emailing an invoice PDF straight into let jer.</div>
+                      <div className="muted">Test a supplier emailing an invoice PDF straight into Susun AI.</div>
                     </>
                   )}
-                  {mailNotice && <div className="cap-mail-notice" role="status">{mailNotice}</div>}
-                  {mailRecord && (
-                    <button type="button" className="link-btn" onClick={() => onOpenAudit(mailRecord)}>
-                      Open audit trail
-                    </button>
-                  )}
+                  {mailNotice && <div className="cap-mail-notice">{mailNotice}</div>}
                 </div>
                 {mailStatus.inbound_polling ? (
                   <button
@@ -310,11 +302,9 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
                     onClick={() => {
                       setMailBusy(true)
                       setMailNotice(null)
-                      setMailRecord(null)
                       pollMailNow()
                         .then((r) => {
                           const filed = r.results.filter((x) => x.kind === 'intake' || x.kind === 'reply')
-                          setMailRecord(filed.flatMap((x) => x.captured_records ?? [])[0] ?? null)
                           setMailNotice(
                             filed.length
                               ? `Processed ${filed.length} new email${filed.length === 1 ? '' : 's'} — screens updated.`
@@ -336,15 +326,9 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
                     onClick={() => {
                       setMailBusy(true)
                       setMailNotice(null)
-                      setMailRecord(null)
                       simulateInboundEmail('supplier_invoice')
                         .then((r) => {
-                          if (!r.ok) {
-                            setMailNotice(r.reason ?? 'Could not process the simulated email.')
-                            return
-                          }
                           const rec = r.captured_records?.[0]
-                          setMailRecord(rec ?? null)
                           setMailNotice(rec ? `Filed emailed invoice as ${rec}.` : 'Simulated email processed.')
                           onCaptured()
                         })
@@ -363,7 +347,7 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
         {mode === 'text' && (
           <div className="capture-pane" role="tabpanel">
             <label className="sa-modal-field" htmlFor="capture-text">
-              <span>Tell let jer what happened — English, BM or Manglish</span>
+              <span>Tell Susun AI what happened — English, BM or Manglish</span>
               <textarea
                 id="capture-text"
                 className="sa-textarea"
@@ -514,16 +498,9 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
                     {bankResult.audit.mismatches} don’t match
                   </span>
                 </span>
-                {bankRunId && (
-                  <button type="button" className="link-btn" onClick={() => onOpenAudit(bankRunId)}>
-                    View audit run
-                  </button>
-                )}
-                {onOpenLedger && (
-                  <button type="button" className="sa-btn sa-btn--sm" onClick={onOpenLedger}>
-                    Open Ledger
-                  </button>
-                )}
+                <button type="button" className="sa-btn sa-btn--sm" onClick={onOpenLedger}>
+                  Open Ledger
+                </button>
               </div>
             )}
           </div>
@@ -540,7 +517,7 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
                   {row.state === 'working' && (
                     <>
                       <span className="cap-result-icon" aria-hidden="true">
-                        <BrandMarkLoader size={20} />
+                        <SusunMarkLoader size={20} />
                       </span>
                       <span className="cap-result-main">
                         <strong>{row.label}</strong>

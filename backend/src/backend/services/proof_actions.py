@@ -190,7 +190,7 @@ async def request_credit_note(
         actor_type="policy",
         actor_name="Your rules",
         step_title="Waited for your approval",
-        summary=f"{rule_label}: {decision.reason if decision.rule_key == 'talking_to_outsiders' else 'let jer wants to message a supplier.'}",
+        summary=f"{rule_label}: {decision.reason if decision.rule_key == 'talking_to_outsiders' else 'Susun AI wants to message a supplier.'}",
         details={"rule_key": decision.rule_key, "rule_id": decision.rule_id, "facts": facts.to_dict()},
         tier=tier,
         at=at,

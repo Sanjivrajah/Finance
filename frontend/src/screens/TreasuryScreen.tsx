@@ -21,7 +21,6 @@ interface Props {
   onOpenFollowUp: (followUpId: number) => void
   onGoPolicy: () => void
   onAddSomething: () => void
-  onSeeProjection: () => void
 }
 
 const HORIZONS = [14, 30, 60] as const
@@ -104,8 +103,18 @@ export function TreasuryScreen(props: Props) {
               <button type="button" className="active" aria-pressed="true">
                 Treasury balance
               </button>
-              <button type="button" aria-pressed="false" onClick={props.onSeeProjection}>
+              <button
+                type="button"
+                className="tr-mode-disabled"
+                aria-disabled="true"
+                title="Future updates"
+                aria-label="Projection (Future updates)"
+                onClick={(e) => e.preventDefault()}
+              >
                 Projection
+                <span className="tr-tooltip" role="tooltip">
+                  Future updates
+                </span>
               </button>
             </div>
 
@@ -159,7 +168,7 @@ export function TreasuryScreen(props: Props) {
           {error && <div className="banner banner-danger">{error}</div>}
       {data && !data.cash_known && (
         <div className="banner banner-warning">
-          Import a bank statement with balances (Add something → Bank statement) so let jer can chart your actual cash balance.
+          Import a bank statement with balances (Add something → Bank statement) so Susun AI can chart your actual cash balance.
           <button type="button" className="link-btn" onClick={props.onAddSomething}>
             Import a statement
           </button>

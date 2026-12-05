@@ -1,5 +1,3 @@
-import { invoiceApiEnabled } from '../api/liveInvoices.ts'
-import { InvoiceReceivables } from './InvoiceActivity.tsx'
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { TabUnderline } from '../components/MotionPrimitives.tsx'
@@ -172,11 +170,10 @@ export function LedgerScreen({ refreshKey, focus, search = null, onChanged, onTo
       {...dragProps}
     >
       <div className="split-main">
-        {invoiceApiEnabled && <InvoiceReceivables />}
         <div className="split-topbar">
           <header className="screen-header ledger-header">
             <div className="ledger-heading">
-              <div className="breadcrumb">Books</div>
+              <div className="breadcrumb">Kopi &amp; Co · Books</div>
               <div className="ledger-title-line">
                 <h1 className="screen-title">Ledger</h1>
                 {data && (
@@ -321,7 +318,7 @@ export function LedgerScreen({ refreshKey, focus, search = null, onChanged, onTo
             <div className="ledger-empty-import">
               <h3>Start with your bank statement</h3>
               <p>
-                Drop a CSV from Maybank, CIMB, Public Bank, RHB or Hong Leong. let jer matches every line to a quotation, bill or
+                Drop a CSV from Maybank, CIMB, Public Bank, RHB or Hong Leong. Susun AI matches every line to a quotation, bill or
                 receipt and shows what’s missing.
               </p>
               <button type="button" className="btn-primary" onClick={() => fileInput.current?.click()}>

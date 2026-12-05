@@ -745,7 +745,7 @@ export function ProofDrawer({ detail: d, onClose, onChanged, onToast, onOpenAudi
         )}
 
         <section className="note-card proof-note">
-          <div className="note-title">Note from let jer</div>
+          <div className="note-title">Note from Susun AI</div>
           <p>{d.note}</p>
           <SourcePills sources={citedSources(d.knowledge_used)} />
         </section>

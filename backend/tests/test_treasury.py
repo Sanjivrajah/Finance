@@ -184,11 +184,8 @@ async def day(migrated_db: None):
 @pytest.fixture
 async def api(day):
     from backend.app import create_app
-    from backend.receipt_capture import require_live_provider
 
-    app = create_app()
-    app.dependency_overrides[require_live_provider] = lambda: None
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url="http://test") as c:
         yield c
 
 
@@ -331,7 +328,7 @@ async def test_send_both_reminders_stays_amber_with_undo(api: httpx.AsyncClient,
     steps = [s["step_title"] for s in (await api.get("/api/audit/SA-0391")).json()["steps"]]
     tail = steps[steps.index("Asked Chaser to collect it before payroll"):]
     assert tail == [
-        "Asked Chaser to collect it before payroll", "You asked let jer to nudge Mr Tan", "Drafted a firmer second reminder",
+        "Asked Chaser to collect it before payroll", "You asked Susun AI to nudge Mr Tan", "Drafted a firmer second reminder",
         "Waited for your approval", "You approved it in the app",
     ]  # fmt: skip
     kedai_steps = [s["step_title"] for s in (await api.get("/api/audit/SA-0387")).json()["steps"]]

@@ -78,7 +78,7 @@ class OpenAIEmbedder:
 
 def get_embedder(settings: Settings | None = None) -> Embedder:
     s = settings or get_settings()
-    provider = (s.embedding_provider or "openai").strip().lower()
+    provider = (s.embedding_provider or "fake").strip().lower()
     if provider == "openai":
         return OpenAIEmbedder(s)
     if provider == "fake":

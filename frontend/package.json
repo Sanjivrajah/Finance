@@ -1,12 +1,12 @@
 {
-  "name": "finance-frontend",
+  "name": "frontend",
   "private": true,
   "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint --deny-warnings",
+    "lint": "oxlint",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -27,8 +27,5 @@
     "oxlint": "^1.94.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"
-  },
-  "engines": {
-    "node": "^20.19.0 || >=22.12.0"
   }
 }

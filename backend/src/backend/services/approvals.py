@@ -165,8 +165,6 @@ def approval_view(
         "knowledge_used": payload.get("knowledge_used") or [],
         "duplicate_of": payload.get("duplicate_of"),
         "document_warning": payload.get("document_warning"),
-        "currency": (doc.extracted_json or {}).get("currency") if doc else None,
-        "original_text": (doc.extracted_json or {}).get("original_text") if doc else None,
         "transcript": payload.get("transcript"),
         "document": (
             {
@@ -183,14 +181,7 @@ def approval_view(
         "rule": (
             {"id": rule.id, "name": rule.name, "order_index": rule.order_index, "tier": rule.tier}
             if rule
-            else {
-                "id": None,
-                "name": payload.get("rule_name") or (
-                    "Reference document" if payload.get("rule_key") == "reference_document" else "Anything else"
-                ),
-                "order_index": None,
-                "tier": approval.tier,
-            }
+            else {"id": None, "name": "Anything else", "order_index": None, "tier": "amber"}
         ),
         "decided_by": approval.decided_by,
         "decided_via": approval.decided_via,
@@ -250,18 +241,6 @@ async def decide(
     if row is None:
         raise DecisionError("Approval not found", 404)
     approval, txn, _doc, _rule = row
-    is_message = approval.action_type in ("request_credit_note", "send_reminder")
-    if is_message and approval.follow_up_id is not None:
-        from backend.services import chaser as chaser_svc
-
-        # Follow-ups and Approvals take the same lock before either updates the decision.
-        fu = await chaser_svc.get_follow_up(session, approval.follow_up_id, workspace_id, lock=True)
-        await session.refresh(approval)
-        if data.decision != "reject":
-            if fu.status in chaser_svc.CLOSED_STATUSES:
-                raise DecisionError(f"This follow-up is already {fu.status}.", 409)
-            if fu.send_after is not None or await chaser_svc.approval_in_state(session, fu, "sending") is not None:
-                raise DecisionError("A message is already scheduled or sending.", 409)
 
     if approval.status not in ("pending", "blocked"):
         raise DecisionError(f"Already {approval.status.replace('_', ' ')} — nothing to decide", 409)
@@ -278,6 +257,7 @@ async def decide(
     if txn is not None:
         details["counterparty_name"] = txn.counterparty_name
     # A drafted message to a supplier/customer never changes the books: only the message is decided.
+    is_message = approval.action_type in ("request_credit_note", "send_reminder")
     is_ledger_change = approval.action_type in ("edit_transaction", "post_adjustment")
 
     if data.decision == "reject":

@@ -234,8 +234,6 @@ def get_telegram() -> TelegramClient:
     s = get_settings()
     if s.telegram_provider == "fake":
         _client = _fake
-    elif not s.telegram_provider or s.telegram_provider == "disabled":
-        _client = DisabledTelegram("Telegram delivery is not configured.")
     elif s.telegram_provider == "telegram":
         try:
             _client = BotApiTelegram(s.telegram_bot_token, s.max_upload_mb * 1024 * 1024)
@@ -253,5 +251,4 @@ def set_telegram(client: TelegramClient | None) -> None:
 
 
 def is_fake() -> bool:
-    settings = get_settings()
-    return settings.telegram_simulator_enabled and settings.telegram_provider == "fake"
+    return get_settings().telegram_provider == "fake"

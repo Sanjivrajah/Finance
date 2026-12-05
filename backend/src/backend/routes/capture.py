@@ -17,8 +17,6 @@ from backend.routes.agent_deps import get_orchestrator
 from backend.services import approvals as approvals_svc
 from backend.services import audit_view, ledger
 
-from backend.services.policy_store import workspace_owner
-
 router = APIRouter(prefix="/capture", tags=["capture"])
 
 
@@ -47,14 +45,13 @@ async def _capture_response(session: AsyncSession, run: Any) -> dict[str, Any]:
     outcome = run.outcome
     row = await approvals_svc.get_approval_row(session, outcome.approval.id)
     assert row is not None
-    decision = outcome.decision
     records = await audit_view.list_records(session, record_code=outcome.transaction.record_code, days=None)
     return {
         "record_code": outcome.transaction.record_code,
-        "tier": decision.tier,
+        "tier": outcome.approval.tier,  # may have been upgraded by the Auditor after the Collector's decision
         "status": outcome.approval.status,
-        "rule_key": decision.rule_key,
-        "reason": decision.reason,
+        "rule_key": outcome.decision.rule_key,
+        "reason": outcome.decision.reason,
         "duplicate_of": outcome.duplicate.transaction.record_code if outcome.duplicate else None,
         "approval": approvals_svc.approval_view(*row),
         "audit": records[0] if records else None,
@@ -96,7 +93,7 @@ async def capture_file(
         raise HTTPException(status_code=415, detail="That file doesn't look like a real JPEG, PNG, WebP or PDF.")
     filename = ledger.safe_filename(file.filename, fallback=f"upload{ledger.ALLOWED_FILE_TYPES[media_type]}")
     run = await _run(
-        orchestrator.capture_file(session, sender=await workspace_owner(session), data=data, filename=filename, media_type=media_type, channel=channel, note=note)
+        orchestrator.capture_file(session, data=data, filename=filename, media_type=media_type, channel=channel, note=note)
     )
     return await _capture_response(session, run)
 
@@ -111,9 +108,7 @@ async def capture_text(
     session: AsyncSession = Depends(get_session),
     orchestrator: Any = Depends(get_orchestrator),
 ) -> dict[str, Any]:
-    if len(body.text.strip()) < 2:
-        raise HTTPException(status_code=422, detail="Enter a note with at least two characters.")
-    run = await _run(orchestrator.capture_text(session, sender=await workspace_owner(session), text=body.text))
+    run = await _run(orchestrator.capture_text(session, text=body.text.strip()))
     return await _capture_response(session, run)
 
 
@@ -128,5 +123,5 @@ async def capture_voice(
         raise HTTPException(status_code=415, detail="Upload a voice note (webm, ogg, mp3, m4a or wav).")
     data = await _read_limited(file)
     filename = ledger.safe_filename(file.filename, fallback=f"voice-note{ledger.ALLOWED_AUDIO_TYPES[media_type]}")
-    run = await _run(orchestrator.capture_voice(session, sender=await workspace_owner(session), data=data, filename=filename, media_type=media_type))
+    run = await _run(orchestrator.capture_voice(session, data=data, filename=filename, media_type=media_type))
     return await _capture_response(session, run)

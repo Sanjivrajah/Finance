@@ -1,6 +1,6 @@
 """Chaser domain service (Slice 3): follow-up loops, message approvals, the 8s Undo window and sending.
 
-The Chaser *agent* (``finance_agents.chaser``) decides what to say and when to nudge. This module owns the
+The Chaser *agent* (``susunai_agents.chaser``) decides what to say and when to nudge. This module owns the
 deterministic part every caller shares (agent, approvals, routes, Telegram bot, seed and tests):
 
 * **sync** — build / close follow-ups from data that already exists: overdue customer invoices, the
@@ -29,7 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.config import get_settings
 from backend.core import clock
 from backend.core.policy import PolicyFacts, evaluate_policy
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, AuditEvent, BankLine, Document, EmailMessage, FollowUp, ProofLink, Transaction
+from backend.models import DEFAULT_WORKSPACE_ID, Approval, BankLine, Document, EmailMessage, FollowUp, ProofLink, Transaction
 from backend.services import policy_store
 from backend.services.audit import queue_event, record_step
 
@@ -190,15 +190,6 @@ async def txn_of(session: AsyncSession, fu: FollowUp) -> Transaction | None:
     return await session.get(Transaction, fu.transaction_id) if fu.transaction_id else None
 
 
-async def _receivable_payment_reason(session: AsyncSession, fu: FollowUp, txn: Transaction) -> str | None:
-    line = (
-        await session.execute(select(BankLine).where(BankLine.matched_transaction_id == txn.id).limit(1))
-    ).scalar_one_or_none()
-    if line is not None:
-        return f"The bank shows {rm(line.amount_sen)} from {fu.counterparty_name} on {day_label(line.date)}."
-    return "Marked as paid." if txn.paid_at is not None else None
-
-
 async def pending_approval(session: AsyncSession, fu: FollowUp) -> Approval | None:
     stmt = (
         select(Approval)
@@ -211,29 +202,6 @@ async def pending_approval(session: AsyncSession, fu: FollowUp) -> Approval | No
         .limit(1)
     )
     return (await session.execute(stmt)).scalar_one_or_none()
-
-
-async def changed_reminder_state(
-    session: AsyncSession, fu_id: int, after_event: int, approval_id: int | None, workspace_id: int,
-) -> str | None:
-    """Hold the decision lock through confirmation. Report intervening decisions, including an Undo."""
-    fu = await get_follow_up(session, fu_id, workspace_id, lock=True)
-    stmt = (
-        select(Approval.status)
-        .join(AuditEvent, AuditEvent.details_json["approval_id"].as_integer() == Approval.id)
-        .where(
-            Approval.follow_up_id == fu.id, Approval.action_type.in_(MESSAGE_ACTIONS),
-            AuditEvent.workspace_id == workspace_id, AuditEvent.id > after_event, AuditEvent.actor_type == "human",
-        )
-        .order_by(AuditEvent.id.desc()).limit(1)
-    )
-    state = await session.scalar(stmt)
-    if state is not None or approval_id is None:
-        return state
-    current = await pending_approval(session, fu)
-    if current is not None and current.id == approval_id and current.status == "pending":
-        return None
-    return await session.scalar(select(Approval.status).where(Approval.id == approval_id)) or "unavailable"
 
 
 async def approval_in_state(session: AsyncSession, fu: FollowUp, *states: str) -> Approval | None:
@@ -359,13 +327,6 @@ async def ensure_follow_up(
     if existing is not None:
         return existing, False
 
-    # The unique index backs this key. Serialize the first creation so both callers can reuse the same row.
-    key = f"follow-up:{txn.workspace_id}:{txn.id}:{tab}"
-    await session.execute(select(func.pg_advisory_xact_lock(func.hashtext(key))))
-    existing = await find_for_transaction(session, tab, txn.id, txn.workspace_id)
-    if existing is not None:
-        return existing, False
-
     who = txn.counterparty_name or "Unknown"
     fu = FollowUp(
         workspace_id=txn.workspace_id,
@@ -391,7 +352,7 @@ async def ensure_follow_up(
         fu.recipient_contact = info.get("email") or f"accounts@{slug(who)}.my"
         fu.language = info.get("lang") or "en"
         start_note = f"{txn.reference_no or txn.record_code} for {rm(txn.amount_sen)} was due on {day_label(txn.due_date)}."
-        step = ("Started following up", f"{start_note} let jer will chase it politely and ask you before every message.")
+        step = ("Started following up", f"{start_note} Susun AI will chase it politely and ask you before every message.")
     elif tab == "missing_receipt":
         chat, name = await staff_recipient()
         fu.channel = "telegram"
@@ -401,7 +362,7 @@ async def ensure_follow_up(
         fu.invoice_ref = None
         step = (
             "Started chasing the receipt",
-            f"{rm(txn.amount_sen)} to {who} on {day_label(txn.date)} has no receipt. let jer will ask {name} on Telegram.",
+            f"{rm(txn.amount_sen)} to {who} on {day_label(txn.date)} has no receipt. Susun AI will ask {name} on Telegram.",
         )
     else:
         fu.recipient_name = f"{who} team"
@@ -479,11 +440,18 @@ async def sync(
     )
     for fu in list((await session.execute(stmt.order_by(FollowUp.id))).scalars()):
         txn = await txn_of(session, fu)
-        if txn is None or (fu.send_after is not None and fu.tab != "missing_receipt"):
+        if txn is None or fu.send_after is not None:
             continue
         if fu.tab == "ar_overdue":
-            reason = await _receivable_payment_reason(session, fu, txn)
-            if reason is not None:
+            line = (
+                await session.execute(select(BankLine).where(BankLine.matched_transaction_id == txn.id).limit(1))
+            ).scalar_one_or_none()
+            if line is not None or txn.paid_at is not None:
+                reason = (
+                    f"The bank shows {rm(line.amount_sen)} from {fu.counterparty_name} on {day_label(line.date)}."
+                    if line is not None
+                    else "Marked as paid."
+                )
                 await close(session, fu, "paid", reason=reason, title="Customer paid", actor_type="agent", actor_name=ACTOR, now=now, at=at, publish=publish)
                 result.closed.append((fu, reason))
         elif fu.tab == "missing_receipt":
@@ -576,7 +544,7 @@ async def create_message_approval(
     txn = await txn_of(session, fu)
     specs = await policy_store.load_rule_specs(session, fu.workspace_id)
     external = fu.tab != "missing_receipt"  # staff nudges are internal, but still wait for you in v1
-    facts = PolicyFacts(amount_sen=fu.amount_sen, confidence=1.0, is_external_message=external, requires_owner_input=True)
+    facts = PolicyFacts(amount_sen=fu.amount_sen, confidence=1.0, is_external_message=external)
     decision = evaluate_policy(facts, rules=specs)
     # A message sent on your behalf is never automatic — even if rule #4 was switched off.
     tier = "red" if decision.tier == "red" else "amber"
@@ -637,9 +605,9 @@ async def create_message_approval(
             " It's also a message to someone outside the business, which always waits for you." if external else ""
         )
     elif external:
-        policy_summary = "Messages to outsiders: let jer wants to message a customer or supplier, so it waits for you."
+        policy_summary = "Messages to outsiders: Susun AI wants to message a customer or supplier, so it waits for you."
     else:
-        policy_summary = f"Messages on your behalf: let jer wants to message {fu.recipient_name or 'your staff'}, so it waits for you."
+        policy_summary = f"Messages on your behalf: Susun AI wants to message {fu.recipient_name or 'your staff'}, so it waits for you."
     await record_step(
         session,
         actor_type="policy",
@@ -715,8 +683,6 @@ async def schedule_send(
     fu = await get_follow_up(session, approval.follow_up_id, approval.workspace_id, lock=True)
     if fu.status in CLOSED_STATUSES:
         return fu
-    if fu.send_after is not None or await approval_in_state(session, fu, "sending") is not None:
-        raise ChaserError("A message is already scheduled or sending.", 409)
     send_after = now + timedelta(seconds=undo_seconds())
     payload = dict(approval.payload_json or {})
     approval.payload_json = {
@@ -763,7 +729,7 @@ async def on_message_rejected(session: AsyncSession, approval: Approval, *, now:
             who="You",
             direction="note",
             channel="app",
-            text=f"Not now — let jer will check again on {day_label(fu.next_nudge_at)}.",
+            text=f"Not now — Susun AI will check again on {day_label(fu.next_nudge_at)}.",
             meta=approval.decision_note,
         ),
     )
@@ -787,8 +753,8 @@ async def approve_send(
     fu = await get_follow_up(session, fu_id, workspace_id, lock=True)
     if fu.status in CLOSED_STATUSES:
         raise ChaserError(f"This follow-up is already {fu.status}.", 409)
-    if fu.send_after is not None or await approval_in_state(session, fu, "sending") is not None:
-        raise ChaserError("A message is already scheduled or sending.", 409)
+    if fu.send_after is not None:
+        raise ChaserError("Already approved — it's going out in a few seconds.", 409)
     approval = await pending_approval(session, fu)
     if approval is None:
         failed = await approval_in_state(session, fu, "failed")
@@ -1089,10 +1055,9 @@ async def mark_sent(
     if delivery.status == "failed":
         approval.payload_json = {**payload, "send_state": "failed", "send_error": delivery.error}
         fu.send_after = None
-        if fu.status not in CLOSED_STATUSES:
-            fu.status = open_status(fu, at, pending_draft=True)
+        fu.status = open_status(fu, at, pending_draft=True)
         fu.updated_at = at
-        append(fu, conversation_entry(at=at, who="let jer", direction="note", channel=fu.channel, text=draft.get("body", ""),
+        append(fu, conversation_entry(at=at, who="Susun AI", direction="note", channel=fu.channel, text=draft.get("body", ""),
                                       meta=f"{channel_label} · couldn't send: {delivery.error}", status="failed", attempt=attempt))  # fmt: skip
         await record_step(
             session, actor_type="channel", actor_name=channel_label, step_title=f"Couldn't send on {channel_label}",
@@ -1105,10 +1070,9 @@ async def mark_sent(
 
     fu.attempts = attempt
     fu.send_after = None
-    if fu.status not in CLOSED_STATUSES:
-        fu.status = "handling"
-        fu.next_nudge_at = next_nudge(fu, at)
+    fu.status = "handling"
     fu.draft_json = None
+    fu.next_nudge_at = next_nudge(fu, at)
     fu.updated_at = at
     to_addr = delivery.delivered_to or draft.get("to") or fu.recipient_contact
     original_to = delivery.original_to or draft.get("to") or fu.recipient_contact
@@ -1134,7 +1098,7 @@ async def mark_sent(
     append(
         fu,
         conversation_entry(
-            at=at, who="let jer", direction="out", channel=fu.channel,
+            at=at, who="Susun AI", direction="out", channel=fu.channel,
             text=(f"{draft['subject']}\n\n" if draft.get("subject") and fu.channel == "email" else "") + draft.get("body", ""),
             meta=meta, status=delivery.status, attempt=attempt, message_id=delivery.message_id,
             to=to_addr, original_to=original_to if delivery.redirected else None, label=label,
@@ -1177,7 +1141,7 @@ async def mark_sent(
         step_title, summary = (
             "Logged the email in the outbox",
             f"To {original_to} · “{draft.get('subject', '')}”. Email sending is off in v1, "
-            "so nothing left let jer — copy it from here if you want to send it yourself.",
+            "so nothing left Susun AI — copy it from here if you want to send it yourself.",
         )
     elif fu.channel == "email":
         redir = f" (demo redirect from {original_to})" if delivery.redirected else ""
@@ -1204,17 +1168,16 @@ async def mark_sent(
         at=at if seeded else None,
         **common,
     )
-    if fu.next_nudge_at is not None:
-        await record_step(
-            session,
-            actor_type="agent",
-            actor_name=ACTOR,
-            step_title=f"Will check again on {day_label(fu.next_nudge_at)}",
-            summary=f"{label}. If nothing changes by then, let jer drafts the next nudge for you to check.",
-            details={"next_nudge_at": fu.next_nudge_at.isoformat(), "follow_up_id": fu.id},
-            at=at + timedelta(seconds=1) if seeded else None,
-            **common,
-        )
+    await record_step(
+        session,
+        actor_type="agent",
+        actor_name=ACTOR,
+        step_title=f"Will check again on {day_label(fu.next_nudge_at)}",
+        summary=f"{label}. If nothing changes by then, Susun AI drafts the next nudge for you to check.",
+        details={"next_nudge_at": fu.next_nudge_at.isoformat(), "follow_up_id": fu.id},
+        at=at + timedelta(seconds=1) if seeded else None,
+        **common,
+    )
     if publish:
         queue_event(
             session,
@@ -1235,13 +1198,9 @@ async def mark_sent(
             )
 
 
-async def due_sends(session: AsyncSession, now: datetime) -> list[tuple[int, int]]:
-    stmt = (
-        select(FollowUp.id, FollowUp.workspace_id)
-        .where(FollowUp.send_after.is_not(None), FollowUp.send_after <= now)
-        .order_by(FollowUp.send_after)
-    )
-    return [(fu_id, workspace_id) for fu_id, workspace_id in await session.execute(stmt)]
+async def due_sends(session: AsyncSession, now: datetime) -> list[int]:
+    stmt = select(FollowUp.id).where(FollowUp.send_after.is_not(None), FollowUp.send_after <= now).order_by(FollowUp.send_after)
+    return list((await session.execute(stmt)).scalars())
 
 
 async def dispatch_due(session: AsyncSession, *, now: datetime | None = None) -> list[int]:
@@ -1250,35 +1209,25 @@ async def dispatch_due(session: AsyncSession, *, now: datetime | None = None) ->
 
     now = now or clock.now()
     done: list[int] = []
-    for fu_id, workspace_id in await due_sends(session, now):
-        fu = await get_follow_up(session, fu_id, workspace_id, lock=True)
-        send_after = _aware(fu.send_after)
-        approval = await approval_in_state(session, fu, "scheduled")
-        if send_after is None or send_after > now or approval is None:
-            if approval is None:
+    for fu_id in await due_sends(session, now):
+        fu = await get_follow_up(session, fu_id, lock=True) if fu_id else None
+        send_after = _aware(fu.send_after) if fu else None
+        approval = await approval_in_state(session, fu, "scheduled") if fu else None
+        if fu is None or send_after is None or send_after > now or approval is None:
+            if fu is not None and approval is None:
                 fu.send_after = None  # nothing scheduled any more (e.g. undone in the same instant)
             await session.commit()
             continue
-        txn = await txn_of(session, fu)
         attachments = None
         in_reply_to = (approval.payload_json or {}).get("in_reply_to")
         references = (approval.payload_json or {}).get("references")
         company_name = "Kopi & Co Sdn Bhd"
         if fu.channel == "email":
+            txn = await txn_of(session, fu)
             company_name = await _company(session, fu.workspace_id)
             attachments = await _email_attachments(session, fu, txn)
             if not in_reply_to:
                 in_reply_to, references = await _email_thread_headers(session, fu)
-        if fu.tab == "ar_overdue" and txn is not None:
-            await session.refresh(txn, attribute_names=["paid_at"])
-            reason = await _receivable_payment_reason(session, fu, txn)
-            if reason is not None:
-                await close(
-                    session, fu, "paid", reason=reason, title="Customer paid",
-                    actor_type="agent", actor_name=ACTOR, now=now,
-                )
-                await commit_and_publish(session)
-                continue
         # Claim it first: from here on an undo is refused ("it has already gone out").
         approval.payload_json = {
             **(approval.payload_json or {}),
@@ -1296,13 +1245,14 @@ async def dispatch_due(session: AsyncSession, *, now: datetime | None = None) ->
             references=references,
             company_name=company_name,
         )
-        fu = await get_follow_up(session, fu_id, workspace_id, lock=True)
         await mark_sent(session, fu, approval, delivery, at=now)
         await commit_and_publish(session)
         done.append(fu.id)
     from backend.services import inbox as inbox_svc
+    from backend.services import invoices as invoices_svc
 
     await inbox_svc.dispatch_due_emails(session, now=now)
+    await invoices_svc.dispatch_due_invoices(session, now=now)
     return done
 
 
@@ -1328,19 +1278,6 @@ async def close(
 ) -> None:
     assert status in CLOSED_STATUSES
     stamp = at or now
-    txn = await txn_of(session, fu)
-    if fu.send_after is not None:
-        scheduled = await approval_in_state(session, fu, "scheduled")
-        if scheduled is not None:
-            scheduled.payload_json = {**(scheduled.payload_json or {}), "send_state": "cancelled", "send_after": None}
-            scheduled.decision_note = reason
-            await record_step(
-                session, actor_type=actor_type, actor_name=actor_name,
-                step_title="Cancelled the approved reminder", summary=reason,
-                details={"follow_up_id": fu.id, "approval_id": scheduled.id, "reason": reason,
-                         "send_state": "cancelled"},
-                at=at, **_common(fu, txn, publish),
-            )
     for approval in list(
         (
             await session.execute(
@@ -1353,7 +1290,7 @@ async def close(
         ).scalars()
     ):
         approval.status = "rejected"
-        approval.decided_by, approval.decided_via, approval.decided_at = "let jer", "policy", stamp
+        approval.decided_by, approval.decided_via, approval.decided_at = "Susun AI", "policy", stamp
         approval.decision_note = f"Not needed — {reason[0].lower()}{reason[1:]}"
     fu.status = status
     fu.closed_at = stamp
@@ -1361,9 +1298,10 @@ async def close(
     fu.next_nudge_at = None
     fu.draft_json = None
     fu.updated_at = stamp
-    append(fu, conversation_entry(at=stamp, who=actor_name if actor_type == "human" else "let jer", direction="note",
+    append(fu, conversation_entry(at=stamp, who=actor_name if actor_type == "human" else "Susun AI", direction="note",
                                   channel="app", text=reason, meta=title))  # fmt: skip
     await session.flush()
+    txn = await txn_of(session, fu)
     await record_step(
         session,
         actor_type=actor_type,
@@ -1381,7 +1319,7 @@ async def close(
             actor_type="agent",
             actor_name=ACTOR,
             step_title="Closed the missing-receipt follow-up",
-            summary=f"This is the receipt let jer asked {fu.recipient_name or 'your staff'} for"
+            summary=f"This is the receipt Susun AI asked {fu.recipient_name or 'your staff'} for"
             + (f" ({txn.record_code})." if txn else "."),
             details={"follow_up_id": fu.id},
             tier="green",
@@ -1412,6 +1350,10 @@ async def mark_paid(
         raise ChaserError(f"Already {fu.status}.", 409)
     if fu.tab == "missing_receipt":
         raise ChaserError("A missing receipt is closed by the receipt itself — send it on Telegram or upload it.", 409)
+    # an approved message still inside its Undo window is cancelled: there's no point sending it now
+    scheduled = await approval_in_state(session, fu, "scheduled")
+    if scheduled is not None:
+        scheduled.payload_json = {**(scheduled.payload_json or {}), "send_state": "cancelled"}
     owner = await _owner(session, workspace_id)
     txn = await txn_of(session, fu)
     if fu.tab == "ar_overdue":

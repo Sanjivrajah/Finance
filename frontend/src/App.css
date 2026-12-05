@@ -48,7 +48,7 @@
   flex-shrink: 0;
 }
 .brand-logo {
-  height: 24px;
+  height: 22px;
   width: auto;
 }
 .sidebar-collapse {
@@ -446,25 +446,4 @@
     padding-top: 16px;
     padding-bottom: 80px;
   }
-}
-
-/* Preview shell */
-.finance-brand { display: inline-flex; flex: none; align-items: center; gap: 8px; font: var(--text-heading); }
-.finance-preview { display: flex; align-items: center; justify-content: space-between; flex: none; gap: 6px; padding: 6px var(--topbar-pad-x); border-bottom: 1px solid var(--color-line); font-size: 12px; color: var(--color-muted); background: var(--color-soft); }
-.finance-preview strong { color: var(--color-accent-dark); }
-.finance-preview button { min-height: 28px; }
-.preview-short { display: none; }
-.service-panel { padding: var(--card-pad); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-bg); }
-.service-heading, .service-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.service-panel dl { margin: 14px 0 0; }
-.service-row { border-top: 1px solid var(--color-line-2); padding-block: 10px; }
-.service-row dd { margin: 0; }
-.service-panel .button { min-height: var(--control-h); padding-inline: 12px; border-radius: var(--radius-sm); background: var(--color-bg); border: 1px solid var(--color-line); color: var(--color-accent-dark); cursor: pointer; }
-
-@media (max-width: 780px) {
-  .app-shell:not(.is-collapsed) .sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: min(248px, 86vw); z-index: 20; box-shadow: var(--shadow-elevated); }
-  .app-shell:not(.is-collapsed) .main-pane { grid-column: 2; }
-  .preview-explanation { display: none; }
-  .preview-short { display: inline; }
-  .finance-preview { padding-inline: 11px; }
 }

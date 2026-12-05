@@ -338,7 +338,7 @@ async def seed_bank(session: AsyncSession, now: datetime) -> dict[str, Any]:
     statement.lines.extend(extra)
     import_at = now - timedelta(minutes=90)
     await bank_svc.insert_lines(session, statement, document_id=None)
-    summary = await AuditorAgent(reasoner=FakeReasoner()).audit(session, trigger="demo_seed", at=import_at, publish=False, commit=False)
+    summary = await AuditorAgent(reasoner=FakeReasoner()).audit(session, at=import_at, publish=False, commit=False)
     return {"bank_lines": len(statement.lines), **summary.to_dict()}
 
 

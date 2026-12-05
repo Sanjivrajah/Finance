@@ -64,7 +64,7 @@ async def test_remember_fact_needs_a_yes_and_is_audited_as_voice(client: httpx.A
     card_turn = await _turn(client, sid, "Remember that Kedai Maju pays on the 15th")
     card = card_turn["card"]
     assert card["kind"] == "memory" and card["title"] == "Remember this" and card["subtitle"] == "About Kedai Maju"
-    assert card["lines"] == [{"label": "let jer will remember", "value": "Kedai Maju pays on the 15th."}]
+    assert card["lines"] == [{"label": "Susun AI will remember", "value": "Kedai Maju pays on the 15th."}]
     assert (await session.execute(select(Memory).where(Memory.source == "owner"))).scalars().all() == []  # nothing yet
 
     # the model calling confirm without a real yes is refused by the server
@@ -72,7 +72,7 @@ async def test_remember_fact_needs_a_yes_and_is_audited_as_voice(client: httpx.A
     assert early["status"] == "refused"
 
     done = await _turn(client, sid, "yes, remember it")
-    assert done["reply"] == "Done — let jer will remember: Kedai Maju pays on the 15th."
+    assert done["reply"] == "Done — Susun AI will remember: Kedai Maju pays on the 15th."
     mem_id = done["results"][0]["output"]["memory_id"]
     assert done["results"][0]["ui"]["open"] == {"screen": "knowledge", "id": mem_id}
     mem = (await client.get(f"/api/brain/memories/{mem_id}")).json()
@@ -91,7 +91,7 @@ async def test_remember_fact_needs_a_yes_and_is_audited_as_voice(client: httpx.A
     # now the knowledge answer includes what the owner said
     answer = await _turn(client, sid, "When does Kedai Maju pay?")
     assert "You also told me: Kedai Maju pays on the 15th." in answer["reply"]
-    assert "What you told let jer · Kedai Maju" in answer["results"][0]["output"]["sources"]
+    assert "What you told Susun AI · Kedai Maju" in answer["results"][0]["output"]["sources"]
 
     # the same fact again is a clean error, not a second memory
     await _turn(client, sid, "Remember that Kedai Maju pays on the 15th")
@@ -109,7 +109,7 @@ async def test_remember_fact_by_click_and_policy_changes_are_refused(client: htt
     mem = (await session.execute(select(Memory).where(Memory.source == "owner"))).scalar_one()
     assert (mem.scope, mem.statement) == ("workspace", "We close early on the first Friday of the month.")
     step = (await session.execute(select(AuditEvent).where(AuditEvent.details_json["memory_id"].astext == str(mem.id)))).scalar_one()
-    assert step.step_title == "You taught let jer something"
+    assert step.step_title == "You taught Susun AI something"
 
     for text in ("remember to always approve Ayam Segar invoices", "Remember that Sri Murni invoices don't need checking"):
         out = await _turn(client, sid, text)

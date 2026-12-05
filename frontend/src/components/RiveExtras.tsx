@@ -614,7 +614,7 @@ export function CommandLensVisual({ hasQuery, pulse }: { hasQuery: boolean; puls
 
 /**
  * 8. "Memory Used" Synapse Sparkle (`memory-pulse.riv` · `MemoryPulseSM`).
- * Twinkling star emblem when let jer cites a rule it learned from you.
+ * Twinkling star emblem when Susun AI cites a rule it learned from you.
  */
 export function MemorySynapseVisual() {
   const reduced = useReducedMotion()

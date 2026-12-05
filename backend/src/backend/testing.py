@@ -1,6 +1,6 @@
 """Shared offline test harness for ``backend/tests`` and ``agents/tests``.
 
-Tests run against a dedicated ``finance_receipt_test`` database (never your dev data) on the local
+Tests run against a dedicated ``susunai2_test`` database (never your dev data) on the local
 Postgres from ``deploy/docker-compose.yml``. If Postgres isn't reachable, DB tests are skipped.
 No API keys or network access are needed: ``MODEL_PROVIDER=fake``.
 """
@@ -19,14 +19,14 @@ from pathlib import Path
 from typing import Any
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
-DEFAULT_DEV_URL = "postgresql+asyncpg://finance:finance@127.0.0.1:5432/finance"
+DEFAULT_DEV_URL = "postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/susunai2"
 
 
 def resolve_test_database_url() -> str:
     if os.environ.get("TEST_DATABASE_URL"):
         return os.environ["TEST_DATABASE_URL"]
     base = os.environ.get("DATABASE_URL", DEFAULT_DEV_URL)
-    return base.rsplit("/", 1)[0] + "/finance_receipt_test"
+    return base.rsplit("/", 1)[0] + "/susunai2_test"
 
 
 def configure_test_env() -> str:

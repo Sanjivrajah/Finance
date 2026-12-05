@@ -29,16 +29,18 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "let jer"
-    database_url: str = "postgresql+asyncpg://finance:finance@127.0.0.1:5432/finance"
+    app_name: str = "SusunAI"
+    database_url: str = "postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/susunai2"
     upload_dir: Path = Path("uploads")
     cors_origins: str = "http://localhost:5173"
     # Use NullPool (no pooled connections) — set in tests so asyncpg never crosses event loops.
     db_null_pool: bool = False
     max_upload_mb: int = 15
+    # Seed the Kopi & Co demo workspace on API startup when the DB is empty.
+    auto_seed_demo: bool = True
 
     # AI / Voice providers: "fake" for deterministic offline tests, "openai" for live calls
-    model_provider: str = "openai"
+    model_provider: str = "fake"
     openai_api_key: str = ""
     # Text + vision model for Collector, Auditor, Chaser and Treasury Sentinel. gpt-6-luna is OpenAI's
     # cost-efficient model ($0.10 / $0.50 per 1M tokens vs $0.40 / $1.60 for gpt-4.1-mini).
@@ -75,8 +77,7 @@ class Settings(BaseSettings):
     # Telegram bot (Slice 3) — local long-polling only.
     #   fake     → deterministic in-memory outbox/inbox (tests, offline demos)
     #   telegram → real Bot API via getUpdates long-polling (needs TELEGRAM_BOT_TOKEN)
-    telegram_provider: str = "disabled"
-    telegram_simulator_enabled: bool = False
+    telegram_provider: str = "fake"
     telegram_bot_token: str = ""
     # Owner chat (also written into workspace_settings.telegram_chat_id on seed/startup).
     telegram_owner_chat_id: str = ""
@@ -88,8 +89,7 @@ class Settings(BaseSettings):
     #   fake   → recorded in local outbox + FakeMail in-memory store (tests, offline demos)
     #   smtp   → real SMTP (e.g. Hostinger smtp.hostinger.com:465 SSL or :587 STARTTLS)
     #   resend → real Resend HTTPS API (needs RESEND_API_KEY + verified domain)
-    mail_provider: str = "disabled"
-    mail_simulator_enabled: bool = False
+    mail_provider: str = "fake"
     mail_from: str = ""
     mail_reply_to: str = ""
     # Demo safety net for seeded fake domains (*.my demo contacts):
@@ -108,7 +108,7 @@ class Settings(BaseSettings):
     # Inbound MAIL_INBOUND_PROVIDER:
     #   fake → in-memory inbox + /api/mail/simulate/reply (tests, offline demos)
     #   imap → real IMAP4_SSL polling loop (e.g. Hostinger imap.hostinger.com:993)
-    mail_inbound_provider: str = "disabled"
+    mail_inbound_provider: str = "fake"
     imap_host: str = ""
     imap_port: int = 993
     imap_user: str = ""
@@ -127,7 +127,7 @@ class Settings(BaseSettings):
 
     # Company Brain (Slice 6a): memory embeddings + the Learner.
     #   EMBEDDING_PROVIDER: fake (deterministic hashing, offline) | openai (text-embedding-3-small)
-    embedding_provider: str = "openai"
+    embedding_provider: str = "fake"
     openai_embedding_model: str = "text-embedding-3-small"
     # A learned memory is used once this many owner decisions agree (an owner-told fact is used at once).
     memory_min_evidence: int = 2
@@ -139,14 +139,6 @@ class Settings(BaseSettings):
     #   python    → the original hard-coded Collector → Auditor → Chaser → Treasury chain
     # Both engines pass the same orchestrator / Chaser / Telegram / voice / demo-inject tests (the parity gate).
     orchestrator_engine: str = "langgraph"
-
-    @property
-    def capture_setup_error(self) -> str | None:
-        if self.model_provider != "openai":
-            return "Set MODEL_PROVIDER=openai in backend/.env and restart the API."
-        if not self.openai_api_key.strip():
-            return "Set OPENAI_API_KEY in backend/.env and restart the API to enable capture."
-        return None
 
     @property
     def engine(self) -> str:

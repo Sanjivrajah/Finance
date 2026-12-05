@@ -1,59 +1,97 @@
-# let jer
+# SusunAI — Autonomous AI Finance Operations for Malaysian SMEs
 
-let jer is an AI finance workspace for Malaysian SMEs, built for the Sea Open AI Hackathon. It helps owners capture receipts and invoices, review what gets posted, reconcile expenses against bank statements, and see how upcoming commitments affect cash runway.
+**SusunAI** (*susun* = organize/arrange) is a multi-agent AI finance back-office for small businesses with no finance team.
 
-The stack is React, TypeScript, and Vite on the web, FastAPI and Python for the API and agents, and PostgreSQL with SQLAlchemy and Alembic for persistence.
+> **The one goal:** Every ringgit that enters or leaves the bank has proof, a match, and a next step before month-end — without the owner chasing anyone.
 
-## What runs today
+Built as a **lean, vertical-slice monorepo** so every feature connects **Database → Backend API → AI Agent → React UI** and can be tested end-to-end on a laptop at every step.
 
-The transaction ledger uses FastAPI and Postgres. Receipt extraction requires an OpenAI project key and a vision-capable model available to that project.
+---
 
-| Mode or feature | Available behavior |
-| --- | --- |
-| Live capture and review | The local API handles files, typed notes and voice notes, as well as approvals, policy settings, original evidence, and the audit trail. |
-| Audit history | Search records or investigation runs by ID in **Audit & History**. Each bank reconciliation shows its version, trigger, new findings and related records or approvals. Export the selected timeline as CSV. Cancelled reminders include the approval and cancellation reason. |
-| Live intake and matching | Import a bank statement CSV from Capture. With the channel enabled, file evidence from Telegram or email through the same capture flow. The import runs matching and returns a reconciliation summary. |
-| Live Follow-ups and Inbox | Review reminders, approve delivery, and undo sends within eight seconds. Read incoming mail and draft editable replies. |
-| Live Voice CFO | Open **Ask Jer** for a cash forecast, pending approvals, or a reminder draft. Confirm by voice, typing, or clicking the card. Scheduled reminders have an eight-second Undo window. |
-| Live Invoice Design | Save templates and drafts, preview branded PDFs, and send invoices with an eight-second Undo window. Invoice requests in **Ask Jer** require confirmation. |
-| Live Mission Control and Treasury | See the briefing, Needs you, and live agent activity. In Cashflow, view bank actuals or open **Projection** to forecast cash, edit commitments, and simulate collections. |
-| Live Knowledge | Upload supplier terms and price lists, search cited passages, edit the company profile, and review or forget what let jer learned from owner corrections. Ask Jer uses the same sources. |
-| Live Ledger | Browse posted records, inspect reconciliation and supporting evidence, and edit eligible records. |
+## Architecture (Monorepo)
 
-## Quick start
-
-Start the API and Postgres using [Local development](docs/local-development.md). With Node.js 22.12 or newer, start the web app from the repo root.
-
-```bash
-(cd frontend && npm ci && npm run dev)
+```text
+SusunAI2/
+├── AGENTS.md                 # Shared rules for developers & AI coding agents
+├── docs/
+│   ├── PLAN.md               # Product vision, 5-agent design, 8-table schema & Slices 0–5
+│   ├── DESIGN.md             # Visual tokens, typography, logo rules & 9 UI screens
+│   ├── FUTURE-SCALING.md     # Production & enterprise scaling roadmap (LHDN, AWS, RBAC, PII)
+│   └── malaysia-reference.md # Malaysian rules reference (for future compliance phases)
+├── specs/                    # Compact vertical-slice specs (one per feature slice)
+├── images/                   # Reference UI mockups (9 screens)
+├── backend/                  # FastAPI REST + SSE API, SQLAlchemy/Alembic, Policy Gate, Services
+├── agents/                   # OpenAI Agents SDK (Collector, Auditor, Chaser, Treasury, Voice CFO)
+├── frontend/                 # React 19 + TypeScript + Vite Mission Control UI
+└── deploy/                   # Local Postgres Docker Compose
 ```
 
-Set `VOICE_PROVIDER=fake` on the API for typed Voice CFO sessions without credentials. Use `openai` for Realtime or `live` for GPT-Live with a configured OpenAI key. Ask Jer uses `/api/voice`. Set `FINANCE_INVOICE_WORKER=1` for invoice delivery and the invoice-specific `/api/invoices/voice` endpoints.
+### The 5 Specialist Agents
+1. **Collector** — Extracts receipts, supplier invoices, DuitNow slips, text, and EN/BM/Manglish voice notes (Web + Telegram).
+2. **Auditor** — Imports bank CSVs, performs 3-way matching (`Quotation ↔ Invoice ↔ Bank slip`), catches duplicates and vendor price creep.
+3. **Chaser** — Tracks missing receipts on Telegram and drafts polite overdue customer reminders (queued for 1-click owner approval).
+4. **Treasury Sentinel** — Models 14/30/60-day cash runway against commitments (Payroll, Rent, EPF/SOCSO) and recommends AR collections to close cash dips.
+5. **Realtime Voice CFO** — Live hands-free advisor over OpenAI Realtime API (WebRTC) with verbal approvals and inline confirmation cards.
 
-Open [let jer](http://localhost:5173). Select **Capture** to add evidence or **Ask Jer** to open the assistant.
+---
 
-For the live demo, follow [Local development](docs/local-development.md) to start Postgres, the API, and Vite and try Follow-ups, Inbox, and Invoice Design. Follow [Intake and approvals](docs/intake-and-approvals.md) to try a clean receipt, review an ambiguous total, and repeat a bank import using the [synthetic samples](samples/).
+## Local Quickstart (Slice 1)
 
-## Documentation
+### 1. Start local Postgres
+```bash
+docker compose -f deploy/docker-compose.yml up -d
+```
 
-| Guide | What it covers |
-| --- | --- |
-| [Architecture](docs/architecture.md) | Package boundaries, request flows, storage, and preview behavior |
-| [Local development](docs/local-development.md) | Setup, simulator configuration, tests, and troubleshooting |
-| [Intake and approvals](docs/intake-and-approvals.md) | Capture, policy decisions, audit, and reconciliation |
-| [Design guidelines](design-guidelines.md) | Web design system and interaction patterns |
-| [Repository guide](AGENTS.md) | Jira workflow, coding conventions, and verification |
+### 2. Configure environment, install, migrate & seed
+```bash
+cp backend/.env.example backend/.env   # MODEL_PROVIDER=fake works offline with no API keys
+uv sync
+cd backend
+uv run alembic upgrade head
+uv run python -m backend.seed          # idempotent: wipes & re-seeds Kopi & Co (same as POST /api/demo/reset)
+```
+For live extraction set `MODEL_PROVIDER=openai` and `OPENAI_API_KEY=...` in `backend/.env`.
 
-## Roadmap
+### 3. Run Backend API
+```bash
+cd backend
+uv run uvicorn backend.app:app --reload
+# Health check: http://localhost:8000/api/health · API docs: http://localhost:8000/docs
+```
 
-The iOS companion is planned. Track implementation scope on the [Jira board](https://forge-testing-jt.atlassian.net/jira/software/projects/OH/boards/35).
+### 4. Run Frontend Dashboard
+```bash
+cd frontend
+npm install
+npm run dev
+# Dashboard: http://localhost:5173  (deep links: #approvals, #audit/SA-0412, #policy)
+```
 
-## Deployment entry points
+### 5. Sample uploads
+`samples/` holds demo PDFs for **+ Add something**: a clean 99 Speed Mart receipt (auto-posts), a faded
+Econsave receipt (asks which total), an aircond bill over RM 2,000 (waits for you), and a re-sent
+Syarikat Maju `INV-204` (blocked as a duplicate). Regenerate with `uv run python -m backend.demo_docs ../samples`.
 
-- [Backend package](backend/pyproject.toml) declares the FastAPI entry point for Vercel. The project root is `backend`, with files outside the root included for the shared `uv.lock`. Set `DATABASE_URL` as a deployment secret and use `/api/health` to check database connectivity.
-- The root [Dockerfile](Dockerfile) packages the API for the ECS scaffold. It installs the backend package, so the container can be used to verify API startup and health. The local setup installs both workspace packages for agent-backed capture.
-- The [let jer Codex plugin](plugins/finance/README.md) is a standalone MCP greeting demo.
+### 6. Slice 3 · Follow-ups & Telegram
+`#follow-ups` shows the Chaser's loops (customers who owe you, missing receipts, supplier disputes). Every outbound
+message is an Amber approval; after you approve it there is an 8-second **Undo** window, then the in-process
+dispatcher sends it. **Email is never really sent in v1** — it is recorded in the conversation (outbox) and the Audit
+trail. With `TELEGRAM_PROVIDER=fake` the bot is in-memory: use **Simulate Aisyah's reply** in the Lim Chong
+Hardware drawer, or `POST /api/telegram/simulate/message`. For a real bot set `TELEGRAM_PROVIDER=telegram`,
+`TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID` and `TELEGRAM_STAFF_CHAT_IDS` in `backend/.env` (long-polling,
+no webhook); `samples/lim-chong-hardware-receipt.pdf` is the receipt the Chaser asks for.
 
-## Contributing
+### 7. Run Verification Checks
+```bash
+cd backend && uv run pytest      # uses an isolated susunai2_test database (skips if Postgres is down)
+cd agents && uv run pytest
+cd frontend && npm run lint && npm run build
+```
 
-Work from an assigned Jira ticket and branch from `main` using `<type>/OH-<number>`, such as `feature/OH-123`. Include the ticket and verification in the pull request. See [AGENTS.md](AGENTS.md) for the full workflow.
+---
+
+## Key Docs
+- **Build plan & schema:** [`docs/PLAN.md`](docs/PLAN.md)
+- **Vertical slice checklist:** [`specs/00-slice-roadmap.md`](specs/00-slice-roadmap.md)
+- **Visual design system & UI screens:** [`docs/DESIGN.md`](docs/DESIGN.md)
+- **Post-MVP & enterprise scaling:** [`docs/FUTURE-SCALING.md`](docs/FUTURE-SCALING.md)

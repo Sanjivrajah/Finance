@@ -101,7 +101,7 @@ RECEIPTS_SOP = """\
 
 ## The rule
 - Staff send a photo of the receipt within 48 hours for anything bought with company money or claimed back.
-  Send it to the let jer Telegram bot.
+  Send it to the Susun AI Telegram bot.
 - A lost receipt: ask the shop for a copy. Claims without any receipt are not paid back.
 
 ## Who collects them

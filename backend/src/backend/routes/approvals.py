@@ -13,8 +13,6 @@ from backend.routes.agent_deps import learner_run, treasury_check
 from backend.services import approvals as svc
 from backend.services.audit import commit_and_publish, discard_pending
 
-from backend.services.policy_store import workspace_owner
-
 router = APIRouter(prefix="/approvals", tags=["approvals"])
 
 
@@ -52,7 +50,7 @@ async def decide(
         await svc.decide(
             session,
             approval_id,
-            svc.DecideInput(decided_by=await workspace_owner(session), decision=body.decision, reason=body.reason, edits=body.edits, amount_sen=body.amount_sen, draft=body.draft),
+            svc.DecideInput(decision=body.decision, reason=body.reason, edits=body.edits, amount_sen=body.amount_sen, draft=body.draft),
         )
         await commit_and_publish(session)
     except svc.DecisionError as exc:
@@ -72,7 +70,7 @@ class BatchBody(BaseModel):
 
 @router.post("/batch-approve")
 async def batch_approve(body: BatchBody, background: BackgroundTasks, session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
-    result = await svc.batch_approve(session, body.ids, decided_by=await workspace_owner(session))
+    result = await svc.batch_approve(session, body.ids)
     await commit_and_publish(session)
     background.add_task(learner_run)
     return {**result, "counts": await svc.counts(session)}

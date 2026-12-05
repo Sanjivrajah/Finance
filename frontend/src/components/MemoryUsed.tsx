@@ -1,14 +1,14 @@
 import type { MemoryUse } from '../api/client.ts'
 import { MemorySynapseVisual } from './RiveExtras.tsx'
 
-/** Slice 6a: "let jer remembered…" — which memories shaped this item, each linking to Knowledge. */
+/** Slice 6a: "Susun AI remembered…" — which memories shaped this item, each linking to Knowledge. */
 export function MemoryUsed({ items, onOpen }: { items: MemoryUse[] | undefined; onOpen?: (memoryId: number) => void }) {
   if (!items?.length) return null
   return (
-    <section className="memory-used" aria-label="What let jer remembered">
+    <section className="memory-used" aria-label="What Susun AI remembered">
       <div className="memory-used-head">
         <span>
-          <MemorySynapseVisual /> let jer remembered
+          <MemorySynapseVisual /> Susun AI remembered
         </span>
       </div>
       <ul>

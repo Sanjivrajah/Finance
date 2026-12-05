@@ -193,7 +193,7 @@ export function ApprovalsScreen(props: Props) {
         <div className="split-topbar">
           <header className="screen-header">
             <div>
-              <div className="breadcrumb">{MONTH}</div>
+              <div className="breadcrumb">Kopi &amp; Co · {MONTH}</div>
               <h1 className="screen-title">Approvals</h1>
             </div>
             <div className="header-actions">

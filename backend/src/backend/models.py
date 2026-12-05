@@ -140,7 +140,6 @@ class AuditEvent(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspace_settings.id"), index=True)
-    investigation_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
     record_code: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)
     transaction_id: Mapped[int | None] = mapped_column(ForeignKey("transactions.id"), nullable=True)
     # channel | agent | policy | human | system
@@ -289,7 +288,7 @@ EMBEDDING_DIM = 1536  # text-embedding-3-small; the fake embedder uses the same 
 
 
 class Memory(Base):
-    """Slice 6a: one thing let jer knows about the business (learned from the owner, or told by them).
+    """Slice 6a: one thing Susun AI knows about the business (learned from the owner, or told by them).
 
     A memory never changes the Policy Gate's facts (amount, confidence) or tier — it only shapes categories,
     payee names, drafts and prompt context. ``memory_evidence`` links it to the audit events it came from.

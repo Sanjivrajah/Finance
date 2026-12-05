@@ -113,7 +113,7 @@ class CollectorAgent:
             await self._refuse(session, exc, filename=None, channel=channel, sender=sender)
             raise
         extraction.took_ms = int((time.perf_counter() - started) * 1000)
-        source = CaptureSource(channel=channel, kind="text_note", sender=sender, original_text=text)
+        source = CaptureSource(channel=channel, kind="text_note", sender=sender)
         return await self._gate_and_record(session, source, extraction)
 
     async def capture_voice(
@@ -196,7 +196,6 @@ class CollectorAgent:
             amount_sen=extraction.amount_sen,
             confidence=extraction.confidence,
             is_duplicate=duplicate is not None,
-            requires_owner_input=bool(extraction.alternatives_sen),
         )
         decision = evaluate_policy(facts, rules=specs)
         if extraction.tx_type == "quotation" and duplicate is None:

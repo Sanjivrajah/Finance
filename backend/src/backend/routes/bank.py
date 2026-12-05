@@ -41,7 +41,7 @@ async def import_bank_csv(
         discard_pending(session)
         await session.rollback()
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    summary = await auditor.audit(session, trigger="bank_import")  # matches, compares and commits (publishing live events)
+    summary = await auditor.audit(session)  # matches, compares and commits (publishing live events)
     chaser = await _chase_after_import(session)
     month = result.period_end[:7] if result.period_end else None
     listing = await ledger_view.list_ledger(session, month=month)

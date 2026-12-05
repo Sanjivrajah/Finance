@@ -79,7 +79,7 @@ async def test_second_correction_activates_and_the_next_receipt_uses_it(client: 
     cat = next(f for f in appr["fields"] if f["key"] == "category")
     assert (cat["value"], cat["note"]) == ("Kopi ingredients", "Learned from your past decisions")
     steps = clean["audit"]["steps"]
-    assert [s["step_title"] for s in steps][:3] == ["PDF received from Chuan Zhe", "Read the receipt", "Used what let jer knows"]
+    assert [s["step_title"] for s in steps][:3] == ["PDF received from Chuan Zhe", "Read the receipt", "Used what Susun AI knows"]
     assert steps[2]["details"]["memory_ids"] == [mem["id"]]
     used = (await client.get(f"/api/brain/memories/{mem['id']}")).json()
     assert used["use_count"] == 1 and used["last_used_at"]
@@ -98,7 +98,7 @@ async def test_forgetting_a_memory_stops_it_being_used(client: httpx.AsyncClient
             select(AuditEvent.step_title).where(AuditEvent.actor_type == "human", AuditEvent.record_code.is_(None))
         )
     ).scalars().all()
-    assert {"You confirmed what let jer learned", "You told let jer to forget"} <= set(titles)
+    assert {"You confirmed what Susun AI learned", "You told Susun AI to forget"} <= set(titles)
 
 
 async def test_owner_facts_edit_search_and_validation(client: httpx.AsyncClient) -> None:
@@ -106,7 +106,7 @@ async def test_owner_facts_edit_search_and_validation(client: httpx.AsyncClient)
     assert r.status_code == 201, r.text
     fact = r.json()["memory"]
     assert (fact["status"], fact["source"], fact["scope"], fact["progress"]["label"]) == (
-        "active", "owner", "workspace", "You told let jer"
+        "active", "owner", "workspace", "You told Susun AI"
     )
     assert (await client.post("/api/brain/memories", json={"statement": "We are closed on Mondays, so no deliveries come in."})).status_code == 409
     assert (await client.post("/api/brain/memories", json={"statement": "Pays late", "scope": "counterparty"})).status_code == 400

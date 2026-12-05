@@ -37,7 +37,7 @@ from backend.core.events import event_bus
 from backend.core.policy import PolicyFacts, evaluate_policy
 from backend.models import DEFAULT_WORKSPACE_ID, Approval, AuditEvent, BankLine, Transaction
 from backend.services import knowledge, ledger, matcher, proof, reconcile
-from backend.services.audit import commit_and_publish, discard_pending, publish_pending, queue_event, record_investigation_run, record_step
+from backend.services.audit import commit_and_publish, discard_pending, queue_event, record_step
 from backend.services.matcher import LineView, Match, TxnView
 from backend.services.policy_store import load_rule_specs, param_of
 from susunai_agents.extraction import KNOWN_MERCHANTS, guess_category
@@ -116,7 +116,7 @@ class _Note(BaseModel):
 
 
 MATCH_INSTRUCTIONS = """\
-You are Auditor, the bank-reconciliation clerk of let jer for a Malaysian SME (Kopi & Co, a café).
+You are Auditor, the bank-reconciliation clerk of SusunAI for a Malaysian SME (Kopi & Co, a café).
 You get bank statement lines that simple rules could not match, and the open documents (invoices,
 receipts, notes) that have no bank payment yet. Decide which lines pay which document.
 
@@ -131,7 +131,7 @@ Rules:
 """
 
 NOTE_INSTRUCTIONS = """\
-You are Auditor, writing the 'Note from let jer' for a busy Malaysian SME owner who is not an accountant.
+You are Auditor, writing the 'Note from Susun AI' for a busy Malaysian SME owner who is not an accountant.
 You are given verified numbers comparing a supplier's quotation, invoice and bank payment.
 Write 2-3 short, calm, plain-English sentences. Use ONLY the numbers given (RM amounts, percentages).
 Say what changed, whether it has been paid, and end with one practical suggestion
@@ -160,7 +160,7 @@ class OpenAIReasoner:
             agent,
             [{"role": "user", "content": [{"type": "input_text", "text": payload}]}],
             max_turns=2,
-            run_config=RunConfig(tracing_disabled=True, workflow_name=f"let jer {name}"),
+            run_config=RunConfig(tracing_disabled=True, workflow_name=f"SusunAI {name}"),
         )
         return result.final_output_as(output_type, raise_if_incorrect_type=True)
 
@@ -294,9 +294,6 @@ class _Clock:
 
 @dataclass
 class AuditSummary:
-    run_id: str | None = None
-    record_codes: set[str] = field(default_factory=set)
-    approval_ids: set[int] = field(default_factory=set)
     matched: int = 0
     by_method: dict[str, int] = field(default_factory=dict)
     merged: int = 0
@@ -314,7 +311,6 @@ class AuditSummary:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "run_id": self.run_id,
             "matched": self.matched,
             "by_method": self.by_method,
             "merged": self.merged,
@@ -356,31 +352,18 @@ class AuditorAgent:
 
     # ------------------------------------------------------------------ entrypoints
 
-    async def _record_run(
-        self, session: AsyncSession, summary: AuditSummary, trigger: str,
-        outcome: Literal["completed", "incomplete", "failed"], clock: _Clock, publish: bool,
-    ) -> str:
-        return await record_investigation_run(
-            session, investigation_id="bank-reconciliation", version=1, title="Bank reconciliation",
-            actor_name=ACTOR, trigger=trigger, outcome=outcome,
-            finding_count=None if outcome == "failed" else summary.missing_receipts + summary.double_payments + summary.mismatches,
-            record_codes=summary.record_codes, approval_ids=summary.approval_ids,
-            workspace_id=self.workspace_id, publish=publish, at=clock.tick(),
-        )
-
     async def after_capture(self, session: AsyncSession, outcome: Any) -> AuditSummary:
         """Called by the capture routes: a new document may explain a bank line or complete a 3-way match."""
         hints = [outcome.transaction.id]
         if outcome.transaction.type == "quotation":
             hints += [t.id for t in await reconcile.invoices_for_quotation(session, outcome.transaction, self.workspace_id)]
-        return await self.audit(session, hint_txn_ids=hints, trigger="capture")
+        return await self.audit(session, hint_txn_ids=hints)
 
     async def audit(
         self,
         session: AsyncSession,
         *,
         hint_txn_ids: Sequence[int] = (),
-        trigger: str = "manual",
         at: datetime | None = None,
         publish: bool = True,
         commit: bool = True,
@@ -395,19 +378,13 @@ class AuditorAgent:
             dirty.update(dict.fromkeys(await self._match_lines(session, specs, clock, publish, summary)))
             for txn_id in dirty:
                 txn = await session.get(Transaction, txn_id)
-                if txn is None or txn.workspace_id != self.workspace_id:
-                    continue
-                summary.record_codes.add(txn.record_code)
-                if txn.type == "quotation" or reconcile.is_bank_derived(txn):
+                if txn is None or txn.type == "quotation" or reconcile.is_bank_derived(txn):
                     continue
                 if txn.approval_status in reconcile.HIDDEN_STATUSES:
                     continue
                 if await self._evaluate(session, txn, specs, clock, publish, summary):
                     summary.evaluated.append(txn.record_code)
-            await self._note_duplicates(session, clock, publish, summary)
-            summary.run_id = await self._record_run(
-                session, summary, trigger, "incomplete" if summary.llm_error else "completed", clock, publish,
-            )
+            await self._note_duplicates(session, clock, publish)
             if publish and (summary.matched or summary.created or summary.evaluated):
                 queue_event(
                     session,
@@ -422,26 +399,13 @@ class AuditorAgent:
                     data=summary.to_dict(),
                 )
             if commit:
-                await session.commit()
+                await commit_and_publish(session)
             else:
                 await session.flush()
         except Exception:
             discard_pending(session)
             await session.rollback()
-            if commit:
-                # A failed commit may have an unknown outcome if the connection was lost.
-                try:
-                    recorded = summary.run_id and await session.get(AuditEvent, int(summary.run_id.removeprefix("RUN-")))
-                    if not recorded:
-                        await self._record_run(session, AuditSummary(), trigger, "failed", clock, publish)
-                        await commit_and_publish(session)
-                except Exception:
-                    log.exception("Could not persist the failed reconciliation")
-                    discard_pending(session)
-                    await session.rollback()
             raise
-        if commit:
-            publish_pending(session)
         return summary
 
     # ------------------------------------------------------------------ 1-3 · matching
@@ -522,8 +486,6 @@ class AuditorAgent:
             line.match_confidence = match.confidence
         await session.flush()
         summary.bump(match.method, len(lines))
-        summary.record_codes.add(txn.record_code)
-        summary.record_codes.update(old.record_code for old in retired)
 
         total = sum(ln.amount_sen for ln in lines)
         first = lines[0]
@@ -653,7 +615,6 @@ class AuditorAgent:
         line.match_method = "created"
         line.match_confidence = 1.0
         summary.created += 1
-        summary.record_codes.add(code)
         common = {"record_code": code, "transaction_id": txn.id, "workspace_id": self.workspace_id, "publish": publish}
 
         await record_step(
@@ -735,8 +696,6 @@ class AuditorAgent:
             session.add(approval)
             await session.flush()
             summary.blocked += 1
-            summary.approval_ids.add(approval.id)
-            summary.record_codes.add(twice.record_code)
             await record_step(
                 session,
                 actor_type="policy",
@@ -785,8 +744,6 @@ class AuditorAgent:
                     quote_txn = None
             if quote_txn is None:
                 quote_txn = await reconcile.find_quotation(session, txn, doc, self.workspace_id)
-        if quote_txn is not None:
-            summary.record_codes.add(quote_txn.record_code)
         quote_doc = await reconcile.get_document(session, quote_txn.document_id) if quote_txn else None
         quote_art = reconcile.artifact_from_txn("quotation", quote_txn, quote_doc) if quote_txn else None
         invoice_art = reconcile.artifact_from_txn("invoice", txn, doc) if has_invoice else None
@@ -913,10 +870,10 @@ class AuditorAgent:
 
         if variance.mismatch:
             summary.mismatches += 1
-        await self._apply_proof_policy(session, txn, variance, quote_art, invoice_art, note, specs, clock, publish, summary, terms)
+            await self._hold(session, txn, variance, quote_art, invoice_art, note, specs, clock, publish, summary, terms)
         return True
 
-    async def _apply_proof_policy(
+    async def _hold(
         self,
         session: AsyncSession,
         txn: Transaction,
@@ -930,32 +887,13 @@ class AuditorAgent:
         summary: AuditSummary,
         terms: dict[str, Any] | None = None,
     ) -> None:
-        stmt = (
-            select(Approval)
-            .where(
-                Approval.transaction_id == txn.id,
-                Approval.status.in_(("pending", "blocked", "auto_posted")),
-                Approval.action_type.in_(("post_transaction", "pick_amount", "confirm_duplicate")),
-            )
-            .order_by(Approval.status == "auto_posted", Approval.id)
-            .limit(1)
-        )
-        approval = (await session.execute(stmt)).scalar_one_or_none()
-        payload = approval.payload_json if approval else {}
-        confidence = approval.confidence if approval and approval.confidence is not None else 1.0
         facts = PolicyFacts(
             amount_sen=txn.amount_sen,
-            confidence=confidence,
-            is_duplicate=bool(payload.get("duplicate_of")),
-            requires_owner_input=bool(payload.get("alternatives_sen")),
+            confidence=1.0,
+            is_duplicate=False,
             three_way_diff_sen=variance.total_diff_sen,
             unit_price_variance_pct=max(variance.unit_price_variance_pct, 0.0),
         )
-        # Replay uses the observed proof totals even when today's limits tolerate the difference.
-        if approval is not None:
-            approval.payload_json = {**payload, "facts": facts.to_dict()}
-        if not variance.mismatch or payload.get("rule_key") == "possible_duplicate":
-            return
         decision = evaluate_policy(facts, rules=specs)
         if decision.rule_key in ("fallback", "confident_and_small"):
             return  # the owner switched the mismatch rules off: it is still shown, but nothing is held
@@ -969,12 +907,25 @@ class AuditorAgent:
         status = "blocked" if decision.tier == "red" else "pending"
         payload_update = {
             "facts": facts.to_dict(),
-            **decision.approval_metadata(),
+            "rule_key": decision.rule_key,
             "proof_note": note,
             "variance": variance.to_dict(),
             # Slice 6b: the citation in the note, for the source pill (empty when nothing was cited this time)
             "knowledge_used": [{**terms, "used_for": "note"}] if terms else [],
         }
+        stmt = (
+            select(Approval)
+            .where(
+                Approval.transaction_id == txn.id,
+                Approval.status.in_(("pending", "blocked")),
+                Approval.action_type.in_(("post_transaction", "pick_amount")),
+            )
+            .order_by(Approval.id)
+            .limit(1)
+        )
+        approval = (await session.execute(stmt)).scalar_one_or_none()
+        if approval is not None and (approval.payload_json or {}).get("rule_key") == "possible_duplicate":
+            return  # an existing duplicate hold is already Red; the comparison step records the rest
         if approval is None:
             approval = Approval(
                 workspace_id=self.workspace_id,
@@ -987,17 +938,13 @@ class AuditorAgent:
                 rationale=note,
                 action_type="post_transaction",
                 payload_json={"fields": [], **payload_update},
-                confidence=confidence,
+                confidence=1.0,
                 matched_rule_id=decision.rule_id,
             )
             if clock.at is not None:
                 approval.created_at = clock.tick() or clock.at
             session.add(approval)
         else:
-            if approval.status == "auto_posted":
-                approval.decided_at = None
-                approval.decided_by = None
-                approval.decided_via = None
             approval.agent_name = ACTOR
             approval.tier = decision.tier
             approval.status = status
@@ -1005,10 +952,10 @@ class AuditorAgent:
             approval.subtitle = subtitle[:300]
             approval.rationale = note
             approval.matched_rule_id = decision.rule_id
+            approval.confidence = 1.0
             approval.payload_json = {**(approval.payload_json or {}), **payload_update}
         txn.approval_status = decision.approval_status
         await session.flush()
-        summary.approval_ids.add(approval.id)
         if decision.tier == "red":
             summary.blocked += 1
         await record_step(
@@ -1035,7 +982,7 @@ class AuditorAgent:
                 data={"approval_id": approval.id, "record_code": txn.record_code},
             )
 
-    async def _note_duplicates(self, session: AsyncSession, clock: _Clock, publish: bool, summary: AuditSummary) -> None:
+    async def _note_duplicates(self, session: AsyncSession, clock: _Clock, publish: bool) -> None:
         """Cross-channel duplicate check: does the bank show one payment or two for a held duplicate?"""
         stmt = select(Approval).where(
             Approval.workspace_id == self.workspace_id,
@@ -1059,10 +1006,6 @@ class AuditorAgent:
             txn = await session.get(Transaction, txn_id)
             if txn is None:
                 continue
-            summary.approval_ids.add(approval.id)
-            summary.record_codes.add(txn.record_code)
-            if dup_of.get("record_code"):
-                summary.record_codes.add(dup_of["record_code"])
             total = sum(ln.amount_sen for ln in orig_lines)
             await record_step(
                 session,

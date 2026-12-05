@@ -101,7 +101,7 @@ def _fn(name: str, description: str, properties: dict[str, Any] | None = None, r
 TOOLS: list[dict[str, Any]] = [
     _fn(
         "get_summary",
-        "Morning briefing from Mission Control: what let jer handled, what needs the owner, money owed and the cash "
+        "Morning briefing from Mission Control: what Susun AI handled, what needs the owner, money owed and the cash "
         "heads-up. Use for 'how are we doing', 'anything I should know', 'apa cerita hari ni'.",
     ),
     _fn(
@@ -130,7 +130,7 @@ TOOLS: list[dict[str, Any]] = [
     _fn(
         "search_company_knowledge",
         "Search the company's own knowledge: agreed supplier and customer terms, price lists, contacts, SOPs, the company "
-        "profile, and facts the owner told let jer. Returns short quotes, each with its source. Use for any question "
+        "profile, and facts the owner told Susun AI. Returns short quotes, each with its source. Use for any question "
         "about terms, agreed prices, who to contact, procedures or the business itself — or 'what's in my company "
         "knowledge?' to list what is there. Read-only.",
         {"query": {"type": "string", "description": "The question in the owner's words, e.g. 'payment terms with Ayam Segar'."}},
@@ -231,7 +231,7 @@ TOOLS: list[dict[str, Any]] = [
 TOOL_NAMES = tuple(t["name"] for t in TOOLS)
 
 INSTRUCTIONS = """\
-You are let jer's Voice CFO for {company}, a Malaysian café. You are talking live with the owner, {owner}.
+You are Susun AI's Voice CFO for {company}, a Malaysian café. You are talking live with the owner, {owner}.
 Today is {today} (Kuala Lumpur time).
 
 Language: reply in the language the owner uses — English, Bahasa Melayu, or Manglish (Malaysian English that mixes in
@@ -339,7 +339,7 @@ def estimate_cost(model: str, usage: dict[str, Any] | None, duration_ms: int) ->
 # --------------------------------------------------------------------------------------- GPT-Live
 
 LIVE_INSTRUCTIONS = """\
-You are let jer's Voice CFO for {company}, a Malaysian café, talking live with the owner, {owner}.
+You are Susun AI's Voice CFO for {company}, a Malaysian café, talking live with the owner, {owner}.
 Today is {today} (Kuala Lumpur time).
 Speak like a calm, trusted finance manager: warm, clear and brief — one to three sentences. Reply in the language the
 owner uses: English, Bahasa Melayu, or Manglish (Malaysian English that mixes in BM words and particles like "lah",
@@ -567,7 +567,7 @@ class VoiceCFO:
     # lazily built specialists (the Voice CFO delegates; it never re-implements their work)
     def _chaser(self) -> Any:
         if self.chaser is None:
-            from finance_agents.chaser import ChaserAgent
+            from susunai_agents.chaser import ChaserAgent
 
             self.chaser = ChaserAgent.from_settings()
         return self.chaser
@@ -943,7 +943,7 @@ class VoiceCFO:
             "recent_email_replies_count": len(emails),
             "recent_email_replies": email_lines,
         }
-        say = f"{s['headline']} let jer handled {data['handled_this_month']} of the work this month."
+        say = f"{s['headline']} Susun AI handled {data['handled_this_month']} of the work this month."
         if owed["count"]:
             say += f" Customers owe you {rm(owed['amount_sen'])} on {owed['count']} invoice{'s' if owed['count'] != 1 else ''}."
         if emails:
@@ -1159,7 +1159,7 @@ class VoiceCFO:
             for h in hits
         ]  # fmt: skip
         answers += [
-            {"source": f"What you told let jer · {m.subject_label}", "section": None, "quote": m.statement, "memory_id": m.id,
+            {"source": f"What you told Susun AI · {m.subject_label}", "section": None, "quote": m.statement, "memory_id": m.id,
              "score": score}
             for m, score in facts
         ]  # fmt: skip
@@ -1315,7 +1315,7 @@ class VoiceCFO:
             "draft": {"channel": channel, "to": draft.get("to") or (fu.recipient_contact if fu else ""),
                       "subject": draft.get("subject") if channel == "email" else None, "body": draft.get("body", ""),
                       "attachments": attachments},  # fmt: skip
-            "note": email_note if channel == "email" else "Sent from your let jer Telegram bot.",
+            "note": email_note if channel == "email" else "Sent from your Susun AI Telegram bot.",
             "confirm_label": "Approve & send",
             "decline_label": "Not now",
             "say_hint": "or just say “yes, send it”",
@@ -1560,8 +1560,8 @@ class VoiceCFO:
         card = {
             "kind": "memory", "badge": "Waits for your yes", "tone": "amber", "title": "Remember this",
             "subtitle": f"About {label}" if scope != "workspace" else "About your business", "amount_sen": None, "amount": None,
-            "lines": [{"label": "let jer will remember", "value": statement}],
-            "note": "It goes under Knowledge → What let jer knows. It shapes drafts and answers; it never changes an amount "
+            "lines": [{"label": "Susun AI will remember", "value": statement}],
+            "note": "It goes under Knowledge → What Susun AI knows. It shapes drafts and answers; it never changes an amount "
                     "or lets anything skip your approval rules.",
             "confirm_label": "Remember it", "decline_label": "Not now", "say_hint": "or just say “yes, remember it”",
             "approval_id": None, "follow_up_ids": [],
@@ -1741,12 +1741,6 @@ class VoiceCFO:
                     record_code=conf.record_code, transaction_id=conf.transaction_id, tier="amber",
                 )  # fmt: skip
             utterance = line.summary
-        # Revalidate the reviewed reminder under the lock shared with web approvals and delivery.
-        for fid in sorted(set(conf.card.get("follow_up_ids") or [])):
-            state = await chaser_svc.changed_reminder_state(session, fid, conf.event.id, conf.action.get("approval_id"), self.workspace_id)
-            if state is not None:
-                return ToolResult("confirm_action", "refused", f"That reminder is {state}. Review it in Approvals.",
-                                  title="Reminder changed after the card was shown", record_code=conf.record_code, tier="amber")
         owner = await self._owner(session)
         await vsvc.add_decision(session, conf, outcome="confirmed", via=via, utterance=utterance, owner=owner, workspace_id=self.workspace_id)
         await commit_and_publish(session)  # the card is closed before anything runs: a second "yes" can't run it twice
@@ -1922,7 +1916,7 @@ class VoiceCFO:
                     by=await self._owner(session), via=decided_via, workspace_id=self.workspace_id,
                 )  # fmt: skip
                 await commit_and_publish(session)
-                say = f"Done — let jer will remember: {mem.statement}"
+                say = f"Done — Susun AI will remember: {mem.statement}"
                 data["memory_id"] = mem.id
                 ui["open"] = {"screen": "knowledge", "id": mem.id}
                 title = f"Remembered by {'voice' if via == 'voice' else 'click'}: {mem.statement}"[:200]
@@ -1979,7 +1973,7 @@ class FakeVoiceCFO:
     _EXPENSE = re.compile(r"\b(log|record|catat|rekod|i paid|paid|bayar|spent|belanja)\b")
     _INVOICE = re.compile(r"\b(invoice|bill|charge|hantar invois|buat invois)\b")
     _REMEMBER = re.compile(
-        r"^\s*(?:(?:ok(?:ay)?|hey|please|tolong|let\s+jer|susun(?:\s+ai)?)[,\s]+)*(?:remember|ingat(?:kan)?|take note|note)\b[,:]?\s*"
+        r"^\s*(?:(?:ok(?:ay)?|hey|please|tolong|susun(?:\s+ai)?)[,\s]+)*(?:remember|ingat(?:kan)?|take note|note)\b[,:]?\s*"
         r"(?:that\s+|bahawa\s+)?(?P<fact>.+)$",
         re.IGNORECASE,
     )
@@ -1987,7 +1981,7 @@ class FakeVoiceCFO:
         r"\b(company knowledge|(?:my|our) knowledge|terms?|syarat|agreed|agreement|perjanjian|price list|harga|sop|procedure|prosedur|contact|hubungi|"
         r"credit[- ]notes?|outlets?|cawangan|what do we sell|opening hours|waktu buka|receipts? within|48 ?h(ours)?|"
         r"who (do|should) (we|i) (email|call|contact)|when (does|do|will) .+ pay|bila .+ bayar|"
-        r"what (do|does) (you|we|let jer|susun ai) know about|what did we agree)\b"
+        r"what (do|does) (you|we|susun ai) know about|what did we agree)\b"
     )
 
     def plan(self, text: str, *, names: list[str], pending: bool) -> list[tuple[str, dict[str, Any]]]:

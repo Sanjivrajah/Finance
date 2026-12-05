@@ -1,4 +1,4 @@
-/* Knowledge (Slice 6a) — what let jer has learned. Reuses the Audit trail master-detail
+/* Knowledge (Slice 6a) — what Susun AI has learned. Reuses the Audit trail master-detail
    (.audit-layout / .audit-list / .record-item / .audit-detail); only memory-specific pieces live here. */
 
 .kn-lede {
@@ -308,7 +308,7 @@
   gap: 12px;
 }
 
-/* ---------- "What let jer remembered" callout in drawers ---------- */
+/* ---------- "What Susun AI remembered" callout in drawers ---------- */
 .memory-used {
   display: flex;
   flex-direction: column;

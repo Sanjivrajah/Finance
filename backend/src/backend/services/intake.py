@@ -66,7 +66,6 @@ class Extraction:
     alternatives_sen: list[int] = field(default_factory=list)
     title_hint: str | None = None
     document_warning: str | None = None
-    currency: str | None = None
     transcript: str | None = None
     # Slice 2: [{description, quantity, unit, unit_price_sen, total_sen}] and the PO / quotation number
     line_items: list[dict[str, Any]] = field(default_factory=list)
@@ -94,7 +93,6 @@ class Extraction:
             "summary_line": self.summary_line,
             "title_hint": self.title_hint,
             "document_warning": self.document_warning,
-            "currency": self.currency,
             "transcript": self.transcript,
             "line_items": self.line_items,
             "po_reference": self.po_reference,
@@ -138,7 +136,7 @@ def build_fields(
     ]
     if doc_kind not in ("text_note", "voice_note") or reference_no:
         rows.append(FieldReading("reference_no", ref_label, reference_no, clear_or_missing(reference_no)))
-    rows.append(FieldReading("category", "Category", category, clear_or_missing(category), "Suggested by let jer"))
+    rows.append(FieldReading("category", "Category", category, clear_or_missing(category), "Suggested by Susun AI"))
     return rows
 
 
@@ -160,7 +158,6 @@ class CaptureSource:
     media_type: str | None = None
     file_path: str | None = None
     sha256: str | None = None
-    original_text: str | None = None
 
 
 @dataclass
@@ -168,20 +165,8 @@ class CaptureOutcome:
     document: Document
     transaction: Transaction
     approval: Approval
+    decision: PolicyDecision
     duplicate: DuplicateMatch | None
-
-    @property
-    def decision(self) -> PolicyDecision:
-        """The current capture approval, including any subsequent proof check."""
-        payload = self.approval.payload_json
-        return PolicyDecision(
-            tier=self.approval.tier,
-            rule_id=self.approval.matched_rule_id,
-            rule_key=payload["rule_key"],
-            reason=payload["rule_reason"],
-            rule_name=payload["rule_name"],
-            order_index=payload["order_index"],
-        )
 
 
 def _title_and_subtitle(
@@ -266,7 +251,7 @@ async def record_capture(
         media_type=source.media_type,
         file_path=source.file_path,
         sha256=source.sha256,
-        extracted_json={**extraction.to_json(), "original_text": source.original_text},
+        extracted_json=extraction.to_json(),
         confidence=extraction.confidence,
     )
     if not live:
@@ -331,7 +316,7 @@ async def record_capture(
                 if duplicate
                 else None
             ),
-            **decision.approval_metadata(),
+            "rule_key": decision.rule_key,
             "memory_used": extraction.memory_applied,
         },
         confidence=extraction.confidence,
@@ -340,7 +325,7 @@ async def record_capture(
     if not live:
         approval.created_at = t0
     if decision.tier == "green":
-        approval.decided_by = "let jer"
+        approval.decided_by = "Susun AI"
         approval.decided_via = "policy"
         approval.decided_at = t0 + timedelta(seconds=4)
     session.add(approval)
@@ -438,7 +423,7 @@ async def record_capture(
         )
 
     # 4 · Policy gate
-    rule_label = f"Rule #{decision.order_index} {decision.rule_name}" if decision.order_index else decision.rule_name
+    rule_label = f"Rule #{decision.order_index} {decision.rule_name}" if decision.order_index else "Anything else"
     await record_step(
         session,
         actor_type="policy",
@@ -495,4 +480,4 @@ async def record_capture(
             tier=decision.tier,
             data={"record_code": code, "approval_id": approval.id, "status": approval.status},
         )
-    return CaptureOutcome(document=doc, transaction=txn, approval=approval, duplicate=duplicate)
+    return CaptureOutcome(document=doc, transaction=txn, approval=approval, decision=decision, duplicate=duplicate)

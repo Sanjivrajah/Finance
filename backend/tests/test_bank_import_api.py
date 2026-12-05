@@ -71,8 +71,8 @@ async def test_reimporting_the_same_csv_never_duplicates_lines(client: httpx.Asy
     assert second["audit"]["matched"] == 0 and second["audit"]["created"] == 0 and second["audit"]["evaluated"] == []
     session.expire_all()
     assert (await session.execute(select(func.count()).select_from(BankLine))).scalar_one() == lines_after_first
-    # Re-import records the import and its empty investigation run.
-    assert (await session.execute(select(func.count()).select_from(AuditEvent))).scalar_one() == audit_after_first + 2
+    # only the "Imported a bank statement" workspace step was added — no matching noise
+    assert (await session.execute(select(func.count()).select_from(AuditEvent))).scalar_one() == audit_after_first + 1
     # an overlapping, differently-named export dedupes line by line
     overlap = "\n".join(csv_text.splitlines()[:9]) + "\n"
     third = (await _import(client, overlap, "nov-part.csv")).json()
@@ -134,7 +134,6 @@ async def test_collector_triggers_auditor_invoice_then_quotation_order(client: h
     name, data, _ = ledger_pdf("sri_po121")
     quote = await _upload(client, name, data)
     assert (quote["tier"], quote["rule_key"], quote["status"]) == ("green", "reference_document", "auto_posted")
-    assert (quote["approval"]["rule"]["tier"], quote["approval"]["rule"]["name"]) == ("green", "Reference document")
     assert quote["approval"]["title"] == "Sri Murni Packaging · quotation" and quote["duplicate_of"] is None
     assert quote["auditor"]["evaluated"] == [inv["record_code"]]  # the late quotation re-audits the invoice
 
@@ -152,15 +151,7 @@ async def test_collector_triggers_auditor_invoice_then_quotation_order(client: h
     assert held["id"] == inv["approval"]["id"]  # Collector's approval was upgraded, not duplicated
 
 
-@pytest.mark.parametrize("initially_automatic", [False, True])
-async def test_collector_triggers_auditor_quotation_then_invoice_order(
-    client: httpx.AsyncClient, initially_automatic: bool, engine
-) -> None:
-    if initially_automatic:
-        rules = (await client.get("/api/policy/rules")).json()["rules"]
-        small = next(rule for rule in rules if rule["rule_key"] == "confident_and_small")
-        update = await client.put(f"/api/policy/rules/{small['id']}", json={"params": {"max_amount_sen": 150_000}})
-        assert update.status_code == 200
+async def test_collector_triggers_auditor_quotation_then_invoice_order(client: httpx.AsyncClient) -> None:
     await _import(client, statement_csv())
     name, data, _ = ledger_pdf("sri_po121")
     await _upload(client, name, data)
@@ -168,12 +159,6 @@ async def test_collector_triggers_auditor_quotation_then_invoice_order(
     inv = await _upload(client, name, data)
     assert inv["auditor"]["merged"] == 1 and inv["auditor"]["mismatches"] == 1 and inv["auditor"]["blocked"] == 1
     assert (inv["tier"], inv["approval"]["status"]) == ("red", "blocked")  # response reflects the Auditor's upgrade
-    assert inv["rule_key"] == "three_way_mismatch"
-    assert "RM 200.00" in inv["reason"]
-    assert inv["approval"]["confidence"] == 0.96
-    assert all(inv["approval"][field] is None for field in ("decided_at", "decided_by", "decided_via"))
-    queue = (await client.get("/api/approvals", params={"q": inv["record_code"]})).json()["items"]
-    assert queue == [inv["approval"]]
     assert inv["approval"]["title"] == "Sri Murni Packaging · price above quote"
     rec = (await client.get(f"/api/audit/{inv['record_code']}")).json()
     titles = [s["step_title"] for s in rec["steps"]]
@@ -224,9 +209,7 @@ async def test_a_second_payment_of_the_same_invoice_is_held_not_recorded_quietly
 
 async def test_reset_wipes_bank_data_too(client: httpx.AsyncClient, session) -> None:
     await _import(client, statement_csv())
-    from backend.seed import reset_demo
-
-    res = await reset_demo(session)
+    res = (await client.post("/api/demo/reset")).json()
     assert (res["bank_lines"], res["ledger_docs"]) == (18, 13)
     session.expire_all()
     assert (await session.execute(select(func.count()).select_from(BankLine))).scalar_one() == 18

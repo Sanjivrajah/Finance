@@ -215,7 +215,7 @@ async def test_orchestrator_runs_the_sentinel_after_the_chaser(demo) -> None:
 
 
 async def test_send_gap_reminders_goes_through_the_chaser_as_amber_approvals(demo) -> None:
-    from finance_agents.chaser import ChaserAgent, FakeDrafter
+    from susunai_agents.chaser import ChaserAgent, FakeDrafter
 
     sentinel = TreasurySentinel(explainer=FakeExplainer(), chaser=ChaserAgent(drafter=FakeDrafter()))
     fc = await sentinel.forecast(demo)
