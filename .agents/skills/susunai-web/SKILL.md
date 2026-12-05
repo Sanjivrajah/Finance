@@ -22,7 +22,7 @@ The web app is a Malaysian business owner's finance workspace. Show what needs a
 
 ## Build decisions
 
-- Use the revised app shell in [the V2 + V3 kit](assets/component-kit-v2-v3.png). For the mark and lockups, use [the logo reference](assets/logo-reference.png) and the monogram listed in the layout reference.
+- Use the revised app shell in [the V2 + V3 kit](assets/component-kit-v2-v3.png). For the mark and lockups, use [the logo reference](assets/logo-reference.png) and the paper handoff mark listed in the layout reference.
 - Build on the app's React and Vite entry points. Put brand values in `frontend/src/styles/tokens.css` and reuse shared styles. The current scaffold values are provisional. Apply the approved values when the ticket touches the branded UI.
 - Keep surfaces neutral and use one Royal blue primary action per view. Pair policy color with a status label and agent color with an agent name.
 - Web approvals happen in Approvals. Elsewhere, show the reason and evidence and link to the approval. Keep the backend's policy decision and pending-send state authoritative.

@@ -4,9 +4,9 @@ Use [the component kit](../assets/component-kit-v2-v3.png) for visual details an
 
 ## Logo and tokens
 
-- Reuse the [CFO monogram](../../../../frontend/src/assets/logo/let-jer-mark.svg) in the app shell and render it at 24 px or larger.
+- Reuse the [paper handoff mark](../../../../frontend/src/assets/logo/let-jer-mark.svg) in the app shell and render it at 24 px or larger.
 - Pair the mark with the lowercase let jer wordmark. Use Ink on light surfaces and Paper on dark surfaces. Give a linked mark an accessible home label. A decorative mark beside visible brand text can have empty alternative text.
-- Use the approved Royal, Ink, Sky Mist, Paper, and Line values in `tokens.css`. Use Manrope for headings and Inter for UI and data. Use the same Royal blue monogram on both surfaces.
+- Use the approved Royal, Ink, Sky Mist, Paper, and Line values in `tokens.css`. Use Manrope for headings and Inter for UI and data. Use the same Royal blue mark on both surfaces.
 - Use one Royal blue action per view. Inactive tabs use muted text. The selected tab uses Ink text and an Ink underline. Status color appears as a dot and label in chips or table groups. A tinted tile or thin edge can carry the same tier in summary cards and attention rows.
 
 ## Shell recipe

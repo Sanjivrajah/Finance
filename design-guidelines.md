@@ -4,12 +4,12 @@ let jer helps business owners track what needs their attention, what customers o
 
 ## Design references
 
-- The [CFO monogram](frontend/src/assets/logo/let-jer-mark.svg) is the product mark for both light and dark surfaces.
+- The [paper handoff mark](frontend/src/assets/logo/let-jer-mark.svg) is the product mark for both light and dark surfaces.
 - The [V2 + V3 component kit](.agents/skills/susunai-web/assets/component-kit-v2-v3.png) defines the visual treatment for the app shell and components. The **App shell** illustration at the bottom shows the current sidebar order, labels, and badges.
 
 ## Logo
 
-- Use the white CFO monogram on a rounded Royal blue tile. See the [logo concept](.agents/skills/susunai-web/assets/logo-reference.png) for the full lockup.
+- Use the white paper shapes on a rounded Royal blue tile. See the [logo concept](.agents/skills/susunai-web/assets/logo-reference.png) for the full lockup.
 - Pair the mark with the **let jer** wordmark. Use Ink on light surfaces and Paper on dark surfaces. The tile stays Royal blue in both versions.
 - Keep the mark at least 24 px wide. The collapsed sidebar can show the mark alone, with **let jer** as the accessible name.
 
