@@ -9,7 +9,7 @@ import secrets
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,7 +34,8 @@ class Input(BaseModel):
 
 
 class Instruction(Input):
-    instruction: str = Field(min_length=1, max_length=2000)
+    instruction: str = Field(default="", max_length=32_000)
+    selected_tools: list[Annotated[str, Field(min_length=1, max_length=160)]] = Field(default_factory=list)
 
 
 class Preview(Input):
@@ -93,15 +94,24 @@ async def operation(session: AsyncSession, *, write: bool = False) -> AsyncItera
 
 
 @router.post("/interpret")
-async def interpret_task(body: Instruction) -> dict:
+async def interpret_task(body: Instruction, request: Request) -> dict:
+    from backend.services.studio_catalog import build_catalog
     from finance_agents.studio_authoring import interpret
 
-    answer = await interpret(body.instruction)
+    if not body.instruction.strip() and not body.selected_tools:
+        raise HTTPException(422, "Describe a task or choose a process to include.")
+    catalog = build_catalog(request.app.openapi())
+    selected = list(dict.fromkeys(body.selected_tools))
+    if set(selected).difference(item["id"] for item in catalog):
+        raise HTTPException(422, "A selected process is unavailable. Refresh the process list and choose again.")
+    answer = await interpret(body.instruction, catalog=catalog, selected_tools=selected)
     if "definition" in answer:
         try:
-            Definition.model_validate(answer["definition"])
+            definition = Definition.model_validate(answer["definition"])
+            studio.occurrences(definition.model_dump(), now(), 1)
         except ValueError:
-            return {"clarification": "The instruction needs an edit. Review the skill instructions, tools and schedule."}
+            answer.pop("definition")
+            answer["clarification"] = "Review the proposed skill, tool permissions and schedule before trying again."
     return answer
 
 
@@ -191,3 +201,10 @@ async def attention(session: Session) -> dict:
 async def hold(transaction_id: int, body: Hold, session: Session) -> dict:
     async with operation(session, write=True):
         return await studio_operations.set_invoice_hold(session, WORKSPACE, transaction_id, body.reason, now=now())
+
+
+@router.get("/tools")
+async def list_tools(request: Request) -> dict:
+    from backend.services.studio_catalog import build_catalog
+
+    return {"tools": build_catalog(request.app.openapi())}

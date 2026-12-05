@@ -20,6 +20,12 @@ Use durable occurrence identity, single execution per task at a time, bounded re
 
 Explicit draft instructions stop at a draft. Explicit posting instructions may post when policy permits. An external send always requires owner approval. Official skills can perform read-only checks by default, including when hidden from the catalog. Any skill that creates drafts or posts requires a visible preview and owner activation. Apply these permissions at execution time across all authoring paths.
 
+## Finding processes for a proposal
+
+Generate proposal reads the owner's whole description and any processes they selected. It searches the backend's registered operations and the tools behind shared routes, then identifies processes that could contribute to the goal. The owner can browse the same inventory, choose processes and refine the request. Each match shows whether Studio can run it today, whether it is available elsewhere in the app, or whether an owner must perform it interactively. A partial match keeps the requested work visible. The owner can generate a narrower proposal by changing the request.
+
+A registered endpoint gives the planner evidence that a process exists. A scheduled tool also needs defined inputs and outputs, workspace scoping, permission to perform its effects and safe retry behavior. For example, Finance can read customer payment habits, project collections and create an invoice with fixed payment terms and a discount. Estimating the effect of a proposed early-payment discount requires a comparison method and supporting evidence. Generating the proposal surfaces that gap. It creates no invoice, changes no terms and sends no message.
+
 ## First hands-on workflow
 
 Describe “Every Monday at 9 AM Kuala Lumpur time, list customer invoices overdue by more than 30 days and draft reminders.” Preview Monday at 09:00, cron 0 9 * * 1, Asia/Kuala_Lumpur, the next occurrences, the threshold and proposed drafts. Allow editing the skill file and running the same activated version on demand. Use synthetic data and fake delivery for the local walkthrough.

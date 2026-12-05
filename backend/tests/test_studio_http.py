@@ -153,3 +153,36 @@ async def test_blocked_planner_action_after_a_read_disallows_activation(client, 
     response = await client.post("/api/studio/preview", json={"definition": definition})
     assert response.status_code == 200
     assert response.json()["can_activate"] is False
+
+
+async def test_proposal_searches_backend_and_preserves_selected_processes(client):
+    # Owners can paste a full skill, even when only a portion of that story exists.
+    description = "# Payment terms and early-payment incentives\n" + (
+        "Review customer payment habits, then estimate the impact of early-payment discounts.\n" * 28
+    )
+    response = await client.post("/api/studio/interpret", json={
+        "instruction": description,
+        "selected_tools": ["customer_payment_habits", "create_invoice"],
+    })
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["planner"] == "fake"
+    assert set(result["selected_tool_ids"]) == {"customer_payment_habits", "create_invoice"}
+    assert "customer_payment_habits" in result["matched_tool_ids"]
+    assert result["gaps"] and "definition" not in result
+
+    selection = await client.post("/api/studio/interpret", json={
+        "instruction": "", "selected_tools": ["project_cash_runway"],
+    })
+    assert selection.status_code == 200
+    assert "project_cash_runway" in selection.json()["matched_tool_ids"]
+    assert "definition" not in selection.json()
+
+
+async def test_proposal_rejects_unknown_process_or_empty_request(client):
+    for body in (
+        {"instruction": " ", "selected_tools": []},
+        {"instruction": "Every Monday at 9 AM, list overdue invoices.", "selected_tools": ["made_up_job"]},
+    ):
+        response = await client.post("/api/studio/interpret", json=body)
+        assert response.status_code == 422
