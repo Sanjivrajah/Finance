@@ -110,6 +110,7 @@ class Settings(BaseSettings):
     #   fake → in-memory inbox + /api/mail/simulate/reply (tests, offline demos)
     #   imap → real IMAP4_SSL polling loop (e.g. Hostinger imap.hostinger.com:993)
     mail_inbound_provider: str = "fake"
+    mail_simulator_enabled: bool = False
     imap_host: str = ""
     imap_port: int = 993
     imap_user: str = ""

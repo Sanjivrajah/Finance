@@ -8,6 +8,7 @@ from backend.testing import configure_test_env, prepare_test_database
 
 configure_test_env()  # must run before backend.config settings are first read
 os.environ["TELEGRAM_SIMULATOR_ENABLED"] = "true"
+os.environ["MAIL_SIMULATOR_ENABLED"] = "true"
 
 from collections.abc import AsyncIterator  # noqa: E402
 

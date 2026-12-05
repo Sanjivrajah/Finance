@@ -522,10 +522,10 @@ export const postTransactionAdjustment = (id: number, form: FormData) =>
     { method: 'POST', body: form },
   )
 
-export function importBankCsv(file: File) {
+export function importBankCsv(file: File, live = false) {
   const form = new FormData()
   form.append('file', file)
-  return request<BankImportResult>('/api/bank/import', { method: 'POST', body: form })
+  return request<BankImportResult>('/api/bank/import', { method: 'POST', body: form }, live)
 }
 
 export function describeBankImport(r: BankImportResult): string {
@@ -675,6 +675,7 @@ export interface FollowUpDetail extends FollowUpRow {
 
 export interface EmailReplySimResult {
   ok: boolean
+  reason?: string
   kind: string
   follow_up_id: number | null
   classification: string | null
@@ -734,10 +735,10 @@ export interface MailMessage {
   created_at: string | null
 }
 
-export const fetchMailStatus = () => request<MailStatus>('/api/mail/status')
+export const fetchMailStatus = (live = false) => request<MailStatus>('/api/mail/status', undefined, live)
 export const fetchMailMessages = (limit = 30) =>
   request<{ messages: MailMessage[] }>(`/api/mail/messages?${new URLSearchParams({ limit: String(limit) })}`)
-export const pollMailNow = () => request<MailPollResult>('/api/mail/poll-now', { method: 'POST' })
+export const pollMailNow = (live = false) => request<MailPollResult>('/api/mail/poll-now', { method: 'POST' }, live)
 
 export type InboxTab = 'all' | 'inbox' | 'sent' | 'needs_ok'
 
@@ -900,10 +901,10 @@ export const sendInboxEmail = (payload: {
 export const undoMailSend = (approvalId: number) =>
   request<{ undone: boolean; approval_id: number }>(`/api/mail/send/${approvalId}/undo`, { method: 'POST' })
 
-export function simulateInboundEmail(sample: 'supplier_invoice' | 'duplicate_invoice' | 'lim_chong_receipt' | 'utility_bill') {
+export function simulateInboundEmail(sample: 'supplier_invoice' | 'duplicate_invoice' | 'lim_chong_receipt' | 'utility_bill', live = false) {
   const form = new FormData()
   form.append('sample', sample)
-  return request<EmailReplySimResult>('/api/mail/simulate/inbound', { method: 'POST', body: form })
+  return request<EmailReplySimResult>('/api/mail/simulate/inbound', { method: 'POST', body: form }, live)
 }
 
 export interface FollowUpActionResult {

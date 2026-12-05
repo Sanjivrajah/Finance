@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.clock import Clock, get_clock
 from backend.db import get_session
-from backend.models import DEFAULT_WORKSPACE_ID, AuditEvent
+from backend.models import DEFAULT_WORKSPACE_ID, AuditEvent, Transaction
 from backend.services import chaser as chaser_svc
 from backend.services import followups_view, ledger_view
 
@@ -58,6 +58,18 @@ async def list_transactions(
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
     return await ledger_view.list_ledger(session, month=_month(month), filter=filter, q=q)
+
+
+async def _txn(session: AsyncSession, txn_id: int) -> Transaction:
+    txn = await session.get(Transaction, txn_id)
+    if txn is None or txn.workspace_id != DEFAULT_WORKSPACE_ID or txn.type == "quotation" or txn.approval_status == "merged":
+        raise HTTPException(status_code=404, detail="Ledger entry not found")
+    return txn
+
+
+@router.get("/transactions/{txn_id}")
+async def get_transaction(txn_id: int, session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
+    return await ledger_view.detail(session, await _txn(session, txn_id))
 
 
 def activity_view(ev: AuditEvent) -> dict[str, Any]:

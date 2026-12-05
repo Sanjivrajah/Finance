@@ -6,7 +6,7 @@ from fastapi import FastAPI
 
 from backend.config import get_settings
 from backend.db import get_session_factory
-from backend.routes import approvals, audit, capture, documents, events, policy
+from backend.routes import approvals, audit, bank, capture, documents, events, policy
 from backend.routes.health import workspace_summary
 
 log = logging.getLogger(__name__)
@@ -25,6 +25,6 @@ async def seed_capture_demo() -> None:
 
 
 def register_capture_routes(app: FastAPI) -> None:
-    for module in (capture, documents, approvals, audit, policy, events):
+    for module in (capture, bank, documents, approvals, audit, policy, events):
         app.include_router(module.router, prefix="/api")
     app.add_api_route("/api/workspace", workspace_summary, methods=["GET"])

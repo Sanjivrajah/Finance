@@ -915,7 +915,11 @@ export default function App() {
             setShowCapture(false)
             openApproval(id)
           }}
-          onOpenLedger={() => {
+          onOpenAudit={(recordCode) => {
+            setShowCapture(false)
+            openAudit(recordCode)
+          }}
+          onOpenLedger={receiptApiEnabled ? undefined : () => {
             setShowCapture(false)
             setActiveNav('ledger')
           }}

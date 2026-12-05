@@ -71,6 +71,14 @@ For a local demo, add `TELEGRAM_SIMULATOR_ENABLED=true` to the API startup comma
 
 For a local Bot API connection, set `TELEGRAM_PROVIDER=telegram`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID`, and `TELEGRAM_STAFF_CHAT_IDS` (comma-separated `chat_id:Name` entries) before starting the API. One API process polls for the bot. The allow-listed chats can send photos, supported documents, and voice notes. Keep the fake simulator on localhost.
 
+### Email and bank statement intake
+
+For a local email demo, add `MAIL_SIMULATOR_ENABLED=true` to the API startup command. With the default fake inbound provider, open **Capture → Simulate invoice email** and follow **Open audit trail** to the filed record.
+
+For a configured inbox, set `MAIL_INBOUND_PROVIDER=imap`, `IMAP_HOST`, `IMAP_USER`, and `IMAP_PASSWORD` before starting the local API. The worker checks the inbox, and **Capture → Check inbox** runs a check on demand. Receipts and invoices use the shared capture rules. Bank statement attachments go to reconciliation.
+
+In **Capture → Bank statement (CSV)**, upload [the sample Maybank statement](samples/maybank-statement-nov-2026.csv). The import summary shows new, duplicate, matched, and unresolved lines. Upload the same file again to see the repeat result.
+
 ### Verification
 
 ```bash
