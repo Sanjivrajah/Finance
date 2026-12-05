@@ -29,6 +29,13 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    web_auth_enabled: bool = False
+    web_auth_origin: str = ""
+    # Supabase user UUIDs explicitly granted owner access to this deployment's one workspace.
+    web_auth_workspace_members: str = ""
+    supabase_url: str = ""
+    supabase_publishable_key: str = ""
+
     finance_local_admin: bool = False
     auto_seed_demo: bool = False
     app_name: str = "let jer"

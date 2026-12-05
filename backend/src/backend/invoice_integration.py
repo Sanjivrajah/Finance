@@ -17,6 +17,7 @@ from backend.db import get_session, get_session_factory
 from backend.models import DEFAULT_WORKSPACE_ID, EmailMessage, Invoice, Transaction
 from backend.routes import invoice_voice, invoices
 from backend.services.invoices import dispatch_due_invoices
+from backend.workspace_access import session_events
 
 
 def invoices_enabled(request: Request) -> None:
@@ -53,7 +54,7 @@ async def sent(session: AsyncSession = Depends(get_session)):
 
 
 @router.get("/invoices/events")
-async def invoice_events():
+async def invoice_events(request: Request):
     async def events():
         queue = event_bus.subscribe()
         try:
@@ -68,7 +69,8 @@ async def invoice_events():
         finally:
             event_bus.unsubscribe(queue)
 
-    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+    return StreamingResponse(session_events(request, events()), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache"})
 
 
 async def run_invoice_delivery() -> None:

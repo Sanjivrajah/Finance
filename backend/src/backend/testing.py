@@ -37,6 +37,9 @@ def configure_test_env() -> str:
     os.environ["MODEL_PROVIDER"] = "fake"
     os.environ["OPENAI_API_KEY"] = ""
     os.environ["AUTO_SEED_DEMO"] = "false"
+    # Auth integration tests opt in with synthetic settings and a deterministic token exchange.
+    os.environ["WEB_AUTH_ENABLED"] = "false"
+    os.environ["SUPABASE_PUBLISHABLE_KEY"] = ""
     # Telegram & Email are always deterministic in-memory fakes in tests (never send real messages).
     os.environ["TELEGRAM_PROVIDER"] = "fake"
     os.environ["TELEGRAM_BOT_TOKEN"] = ""

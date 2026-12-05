@@ -18,8 +18,9 @@ from backend.follow_up_runtime import follow_up_lifespan
 from backend.invoice_integration import invoice_lifespan, mount_invoicing
 from backend.local_admin import require_local_admin
 from backend.receipt_capture import initialize_workspace, register_capture_routes
-from backend.routes import agents, brain, dashboard, demo, follow_ups, settings, treasury, voice
+from backend.routes import agents, auth, brain, dashboard, demo, follow_ups, settings, treasury, voice
 from backend.telegram_intake import register_telegram_routes
+from backend.workspace_access import WorkspaceAccessMiddleware
 
 
 class Health(BaseModel):
@@ -81,13 +82,17 @@ def create_app() -> FastAPI:
         "/api/health", health, methods=["GET"],
         responses={503: {"model": Health, "description": "Database unavailable"}},
     )
-    application.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origin_list,
+    application.add_middleware(WorkspaceAccessMiddleware)
+    cfg = get_settings()
+    origins = [cfg.web_auth_origin] if cfg.web_auth_enabled else cfg.cors_origin_list
+    application.add_middleware(CORSMiddleware, allow_origins=origins,
                                allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
     @application.get("/")
     async def root():
         return {"app": get_settings().app_name, "docs": "/docs", "health": "/api/health"}
 
+    application.include_router(auth.router, prefix="/api")
     for local_router in (demo.router, settings.router):
         application.include_router(local_router, prefix="/api", dependencies=[Depends(require_local_admin)])
     register_capture_routes(application)

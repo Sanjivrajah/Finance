@@ -10,6 +10,7 @@ from fastapi import APIRouter, Request
 from sse_starlette.sse import EventSourceResponse
 
 from backend.core.events import event_bus
+from backend.workspace_access import session_events
 
 router = APIRouter(tags=["events"])
 
@@ -39,4 +40,4 @@ async def stream_events(request: Request) -> EventSourceResponse:
         finally:
             event_bus.unsubscribe(queue)
 
-    return EventSourceResponse(generator())
+    return EventSourceResponse(session_events(request, generator()))
