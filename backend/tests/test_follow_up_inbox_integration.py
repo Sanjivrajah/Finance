@@ -8,6 +8,9 @@ import pytest
 
 from backend.channels import dispatcher
 from backend.core.events import event_bus
+from backend.db import get_session_factory
+from backend.models import Transaction
+from backend.services import chaser
 
 pytestmark = pytest.mark.db
 
@@ -27,7 +30,11 @@ async def test_concurrent_approvals_and_dispatch_send_one_reminder(
 ) -> None:
     kedai = await _kedai(client)
     url = f"/api/follow-ups/{kedai['id']}/approve-send"
-    responses = await asyncio.gather(client.post(url), client.post(url))
+    approval_url = f"/api/approvals/{kedai['approval_id']}/decide"
+    responses = await asyncio.wait_for(
+        asyncio.gather(client.post(url), client.post(approval_url, json={"decision": "approve"})),
+        timeout=12,
+    )
     assert sorted(response.status_code for response in responses) == [200, 409]
     assert mail_fake.outbox == []
 
@@ -36,6 +43,80 @@ async def test_concurrent_approvals_and_dispatch_send_one_reminder(
     assert sorted(results) == [[], [kedai["id"]]]
     assert len(mail_fake.outbox) == 1
     assert mail_fake.outbox[0].follow_up_id == kedai["id"]
+
+async def test_concurrent_follow_up_creation_reuses_the_same_loop(client: httpx.AsyncClient, frozen) -> None:
+    kedai = await _kedai(client)
+    async with get_session_factory()() as session:
+        fu = await chaser.get_follow_up(session, kedai["id"])
+        await session.delete(fu)
+        await session.commit()
+        txn_id = fu.transaction_id
+
+    async def create() -> tuple[int, bool]:
+        async with get_session_factory()() as session:
+            txn = await session.get(Transaction, txn_id)
+            assert txn is not None
+            fu, created = await chaser.ensure_follow_up(
+                session, tab="ar_overdue", txn=txn, amount_sen=txn.amount_sen, now=frozen.now()
+            )
+            await session.commit()
+            return fu.id, created
+
+    first, second = await asyncio.wait_for(asyncio.gather(create(), create()), timeout=12)
+    assert first[0] == second[0]
+    assert sorted((first[1], second[1])) == [False, True]
+
+
+async def test_payment_during_message_preparation_cancels_dispatch(
+    client: httpx.AsyncClient, frozen, mail_fake, monkeypatch
+) -> None:
+    kedai = await _kedai(client)
+    url = f"/api/follow-ups/{kedai['id']}"
+    response = await client.post(f"{url}/approve-send")
+    assert response.status_code == 200, response.text
+
+    prepare_attachments = chaser._email_attachments
+
+    async def prepare_and_record_payment(session, fu, txn):
+        attachments = await prepare_attachments(session, fu, txn)
+        async with get_session_factory()() as payment:
+            invoice = await payment.get(Transaction, txn.id)
+            invoice.paid_at = frozen.now()
+            await payment.commit()
+        return attachments
+
+    monkeypatch.setattr(chaser, "_email_attachments", prepare_and_record_payment)
+    frozen.advance(9)
+    assert await dispatcher.tick() == []
+    assert mail_fake.outbox == []
+    assert (await client.get(url)).json()["status"] == "paid"
+    approval = (await client.get(f"/api/approvals/{kedai['approval_id']}")).json()
+    assert approval["send_state"] == "cancelled"
+
+
+async def test_delivery_in_progress_blocks_another_reminder_and_preserves_paid_status(
+    client: httpx.AsyncClient, frozen, mail_fake, monkeypatch
+) -> None:
+    kedai = await _kedai(client)
+    url = f"/api/follow-ups/{kedai['id']}"
+    assert (await client.post(f"{url}/approve-send")).status_code == 200
+
+    deliver = chaser.deliver
+
+    async def deliver_with_concurrent_owner_update(*args, **kwargs):
+        outcome = await deliver(*args, **kwargs)
+        assert (await client.post(f"{url}/nudge")).status_code == 409
+        assert (await client.post(f"{url}/mark-paid")).status_code == 200
+        return outcome
+
+    monkeypatch.setattr(chaser, "deliver", deliver_with_concurrent_owner_update)
+    frozen.advance(9)
+    assert await dispatcher.tick() == [kedai["id"]]
+    assert len(mail_fake.outbox) == 1
+    follow_up = (await client.get(url)).json()
+    assert follow_up["status"] == "paid"
+    assert follow_up["next_nudge_at"] is None
+
 
 async def test_bank_payment_cancels_the_approved_reminder_before_dispatch(
     client: httpx.AsyncClient, frozen, mail_fake
@@ -58,6 +139,7 @@ async def test_bank_payment_cancels_the_approved_reminder_before_dispatch(
     assert (await client.get(url)).json()["status"] == "paid"
     approval = (await client.get(f"/api/approvals/{kedai['approval_id']}")).json()
     assert approval["send_state"] == "cancelled"
+    assert "The bank shows RM 4,200.00" in approval["decision_note"]
     steps = (await client.get("/api/audit/SA-0387")).json()["steps"]
     assert "The bank shows RM 4,200.00" in steps[-1]["summary"]
     assert any(event.type == "chaser.paid" for event in event_bus.recent(10))
