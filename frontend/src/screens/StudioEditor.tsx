@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import {
-  activateVersion, localDate, operationNames, previewTask, readTools, saveVersion, studioError,
+  activateVersion, localDate, dryRunTask, planTask, type ProcessPlan, readTools, saveVersion, studioError,
   type StudioTask, type TaskDefinition, type TaskPreview,
 } from '../api/studio.ts'
 import { Icon } from '../components/Icon.tsx'
@@ -9,7 +9,7 @@ import { StudioResults } from './StudioResults.tsx'
 
 const blank: TaskDefinition = {
   name: '', timezone: 'Asia/Kuala_Lumpur', cron: '0 9 * * 1', catch_up: 'latest',
-  skill_file: '', allowed_tools: readTools, overdue_days: 30,
+  skill_file: '', allowed_tools: readTools, overdue_days: 0,
 }
 const maxSkillLength = 32_000
 
@@ -37,9 +37,15 @@ export function StudioEditor({ task, onApproval, onDone, onCancel }: {
   const fileInput = useRef<HTMLInputElement>(null)
   const [proposalOpen, setProposalOpen] = useState(false)
 
+  const [plan, setPlan] = useState<ProcessPlan | null>(null)
+
+  const [invoiceControls, setInvoiceControls] = useState(false)
+
   function change(next: TaskDefinition) {
+    if (next.skill_file !== definition.skill_file) setInvoiceControls(false)
     setDefinition(next)
     setDirty(true)
+    setPlan(null)
     setPreview(null)
     setQuestion('')
     setError('')
@@ -63,12 +69,12 @@ export function StudioEditor({ task, onApproval, onDone, onCancel }: {
     finally { setBusy('') }
   }
   function save(activate: boolean) {
-    const token = preview?.preview_token
-    if (!preview || !token || (activate && preview.can_activate === false)) return
+    const token = preview?.preview_token ?? plan?.draft_token
+    if (!plan || !token || (activate && !preview?.can_activate)) return
     void action(activate ? 'Activating…' : 'Saving…', async () => {
       let saved = persisted
-      if (dirty || !saved) {
-        saved = await saveVersion(preview, persisted?.id)
+      if (dirty || !saved || JSON.stringify(plan.definition.allowed_tools) !== JSON.stringify(saved.definition.allowed_tools)) {
+        saved = await saveVersion({ definition: plan.definition, preview_token: token }, persisted?.id)
         setPersisted(saved)
         setDirty(false)
       }
@@ -112,32 +118,38 @@ export function StudioEditor({ task, onApproval, onDone, onCancel }: {
       <textarea id="studio-skill-file" className="studio-skill-source" rows={10} spellCheck={false} value={definition.skill_file}
         placeholder={'# Overdue invoice review\n\nList overdue customer invoices.\nInspect each invoice.'}
         onChange={e => change({ ...definition, skill_file: e.target.value })}/>
-      <div className="studio-grid">
+      {invoiceControls && <div className="studio-grid">
         <label>Allowed actions<select value={allowsDraft ? 'draft' : 'read'} onChange={e => change({
           ...definition, allowed_tools: e.target.value === 'draft' ? [...readTools, 'draft_reminder'] : [...readTools],
         })}><option value="read">Read invoices only</option><option value="draft">Read invoices and prepare reminder drafts</option></select></label>
         <label>Overdue by more than (days)<input type="number" min="0" max="3650" value={Number.isFinite(definition.overdue_days) ? definition.overdue_days : ''}
           onChange={e => change({ ...definition, overdue_days: e.target.valueAsNumber })}/></label>
-      </div>
+      </div>}
     </section>
-    <div className="studio-actions"><button type="button" className={'sa-btn' + (preview ? '' : ' sa-btn--primary')} disabled={!valid}
-      onClick={() => void action('Previewing skill…', async () => { setPreview(await previewTask(definition, persisted?.id)) })}>
-      <Icon name="eye" size={16}/>{preview ? 'Refresh preview' : 'Preview task'}
-    </button></div>
-    {preview && <section className="studio-preview">
-      <div className="studio-section-heading"><h3>Activation preview</h3><span className="studio-chip">{preview.result.outcome === 'incomplete' ? 'Incomplete dry run' : 'Dry run'}</span></div>
-      <dl className="studio-facts"><div><dt>Schedule</dt><dd><code>{preview.definition.cron}</code> · {preview.definition.timezone}</dd></div>
-        <div><dt>Next local runs</dt><dd>{preview.occurrences.map(date => <div key={date}>{localDate(date, preview.definition.timezone)}</div>)}</dd></div>
-        <div><dt>After downtime</dt><dd>{preview.definition.catch_up === 'latest' ? 'Run one check with current balances' : 'Evaluate each missed occurrence'}</dd></div>
-        <div><dt>Invoice scope</dt><dd>More than {preview.definition.overdue_days} days overdue</dd></div>
-        <div><dt>Permitted tools</dt><dd>{preview.definition.allowed_tools.map(name => operationNames[name]).join(' · ')}</dd></div>
-        <div><dt>Possible effects</dt><dd>{preview.definition.allowed_tools.includes('draft_reminder') ? 'May stage a reminder draft. Every send requires your approval.' : 'Read invoices and record findings.'}</dd></div>
-        <div><dt>Output</dt><dd>Run history · findings needing attention appear in Overview</dd></div>
-      </dl>
-      <StudioResults result={preview.result} onApproval={onApproval}/>
-      {preview.can_activate === false && <p className="banner banner-warning" role="status">You can save this version as a draft. Edit the skill or its permissions and preview it again before activation.</p>}
-      <div className="studio-actions"><button type="button" className="sa-btn sa-btn--primary" disabled={preview.can_activate === false} onClick={() => save(true)}>Activate schedule</button>
+    <button type="button" className="sa-btn sa-btn--primary" disabled={!valid}
+      onClick={() => void action('Matching skill processes…', async () => {
+        setPreview(null)
+        setPlan(null)
+        const matched = await planTask(definition, persisted?.id)
+        setPlan(matched)
+        setInvoiceControls(matched.processes.some(p => p.availability === 'schedulable'))
+      })}><Icon name="eye" size={16}/>{plan ? 'Refresh preview' : 'Preview task'}</button>
+    {plan && <section className="studio-preview">
+      <h3>Skill preview</h3>
+      <p><code>{plan.definition.cron}</code> · {plan.definition.timezone}</p>
+      {plan.plan_token && <p>Invoice scope · More than {plan.definition.overdue_days} days overdue</p>}
+      <p>Next runs · {plan.occurrences.map(date => localDate(date, plan.definition.timezone)).join(' · ')}</p>
+      <h4>Processes involved</h4>
+      <ul>{plan.processes.map(p => <li key={p.id}><strong>{p.label}</strong> · {p.availability === 'schedulable' ? 'Available to schedule' : p.availability === 'interactive' ? 'Requires owner interaction' : 'Available in the app'}</li>)}</ul>
+      {plan.gaps.length > 0 && <div className="banner banner-warning"><strong>Dry run unavailable</strong><ul>{plan.gaps.map(gap => <li key={gap}>{gap}</li>)}</ul></div>}
+      <div className="studio-actions"><button type="button" className="sa-btn" disabled={!plan.plan_token}
+        onClick={() => void action('Running previewed skill…', async () => {
+          setPreview(null)
+          setPreview(await dryRunTask(plan, persisted?.id))
+        })}>Dry run</button>
         <button type="button" className="sa-btn" onClick={() => save(false)}>Save without activating</button></div>
+      {preview && <><h4>Dry run result</h4><StudioResults result={preview.result} onApproval={onApproval}/>
+        <button type="button" className="sa-btn sa-btn--primary" disabled={!preview.can_activate} onClick={() => save(true)}>Activate schedule</button></>}
     </section>}
     {busy && <p role="status" className="studio-secondary">{busy}</p>}
     {error && <div role="alert" className="banner banner-danger">{error}</div>}

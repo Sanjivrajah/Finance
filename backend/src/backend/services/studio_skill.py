@@ -17,7 +17,7 @@ class Definition(BaseModel):
     timezone: str = Field(min_length=1, max_length=100)
     catch_up: Literal["latest", "each"]
     skill_file: str = Field(min_length=1, max_length=32_000)
-    allowed_tools: list[ToolName] = Field(min_length=2, max_length=3)
+    allowed_tools: list[ToolName] = Field(min_length=1, max_length=3)
     overdue_days: Annotated[StrictInt, Field(ge=0, le=3650)]
 
     @field_validator("skill_file")
@@ -30,8 +30,8 @@ class Definition(BaseModel):
     @field_validator("allowed_tools")
     @classmethod
     def supported_scope(cls, tools: list[ToolName]) -> list[ToolName]:
-        if len(set(tools)) != len(tools) or not set(READ_TOOLS).issubset(tools):
-            raise ValueError("Include both invoice read tools and select each tool only once.")
+        if len(set(tools)) != len(tools) or READ_TOOLS[0] not in tools or (DRAFT_TOOL in tools and READ_TOOLS[1] not in tools):
+            raise ValueError("Include the invoice search, and include invoice inspection when drafting reminders. Select each tool once.")
         return tools
 
 

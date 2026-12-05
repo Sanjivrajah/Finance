@@ -37,7 +37,7 @@ export interface StudioTrace {
   error?: string
   reason?: string
   planner?: 'fake' | 'openai' | 'injected'
-  outcome?: 'completed' | 'incomplete' | 'failed' | 'retrying' | 'activation_blocked'
+  outcome?: 'completed' | 'incomplete' | 'failed' | 'retrying' | 'activation_blocked' | 'awaiting_approval'
   summary?: string
   steps?: StudioToolCall[]
   findings?: StudioFinding[]
@@ -107,9 +107,19 @@ export interface StudioProposal {
 export const fetchStudioProcesses = () => request<{ tools: StudioProcess[] }>(base + '/tools')
 export const interpretTask = (instruction: string, selectedTools: string[]) =>
   request<StudioProposal>(base + '/interpret', jsonInit('POST', { instruction, selected_tools: selectedTools }))
-export const previewTask = (definition: TaskDefinition, task_id?: number) =>
-  request<TaskPreview>(base + '/preview', jsonInit('POST', { definition, task_id }))
-export const saveVersion = (preview: TaskPreview, task_id?: number) =>
+export interface ProcessPlan {
+  definition: TaskDefinition
+  processes: StudioProcess[]
+  occurrences: string[]
+  gaps: string[]
+  plan_token: string | null
+  draft_token: string
+}
+export const planTask = (definition: TaskDefinition, task_id?: number) =>
+  request<ProcessPlan>(base + '/preview', jsonInit('POST', { definition, task_id }))
+export const dryRunTask = (plan: ProcessPlan, task_id?: number) =>
+  request<TaskPreview>(base + '/dry-run', jsonInit('POST', { definition: plan.definition, plan_token: plan.plan_token, task_id }))
+export const saveVersion = (preview: Pick<TaskPreview, 'definition' | 'preview_token'>, task_id?: number) =>
   request<StudioTask>(base + '/tasks', jsonInit('POST', { definition: preview.definition, preview_token: preview.preview_token, task_id }))
 export const activateVersion = (id: number, version: number, preview_token: string) =>
   request<StudioTask>(base + '/tasks/' + id + '/activate', jsonInit('POST', { version, preview_token }))

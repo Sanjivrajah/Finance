@@ -59,7 +59,7 @@ Start the migrated local API with deterministic providers and the Vite app as de
 ```
 
 1. Open **Scheduled Tasks Studio → New task**. Enter “Every Monday at 9 AM Kuala Lumpur time, list invoices overdue by more than 30 days and draft reminders.” Choose **Generate proposal**, review its matches, then choose **Use proposed skill** to load the cron and `SKILL.md`. You can also edit the Markdown directly. Set the invoice scope and choose whether the agent may prepare reminder drafts.
-2. Preview the next local runs and check the result for **DEMO-AR-001**. The preview reads the live ledger. Choose **Activate schedule**, then **Run now** to try the first run immediately.
+2. Preview the matched processes and next local runs. Choose **Dry run** to exercise the previewed skill and check the result for **DEMO-AR-001**. The preview reads the live ledger. Choose **Activate schedule**, then **Run now** to try the first run immediately.
 3. Open the run result and follow its approval link. Running again reuses an outstanding reminder. Use **Pause** to stop future scheduled runs while keeping drafts available for review.
 
 For a different task, enter its whole description in **Describe a task to Jer** or choose processes from the catalog. Generate a proposal to see matching processes, their scheduling availability and any missing capabilities. Try “Every Monday at 9 AM, review customer payment habits and recommend early-payment incentives.” Finance has payment-history and invoice-term operations. Predicting the effect of a discount is a separate capability. The catalog is available from the live API at `GET /api/studio/tools`.

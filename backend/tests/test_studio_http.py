@@ -1,3 +1,11 @@
+async def simulate(client, definition):
+    plan = await client.post("/api/studio/preview", json={"definition": definition})
+    assert plan.status_code == 200, plan.text
+    body = plan.json()
+    assert body["plan_token"], body["gaps"]
+    return await client.post("/api/studio/dry-run", json={"definition": body["definition"], "plan_token": body["plan_token"]})
+
+
 async def test_live_studio_owner_flow(client):
     from backend.seed_studio import main as add_demo_invoice
 
@@ -9,7 +17,7 @@ async def test_live_studio_owner_flow(client):
         "Every Monday at 9 AM Kuala Lumpur time, list invoices overdue by more than 30 days and draft reminders"})
     assert result.status_code == 200, result.text
     definition = result.json()["definition"]
-    preview = await client.post(f"{base}/preview", json={"definition": definition})
+    preview = await simulate(client, definition)
     assert preview.status_code == 200, preview.text
     token = preview.json()["preview_token"]
     assert preview.json()["occurrences"] and preview.json()["can_activate"]
@@ -63,7 +71,7 @@ async def test_skill_file_revision_download_preserves_exact_markdown(client, mon
     revised = {**first, "skill_file": "# Weekly review\n\nCheck balances.\n"}
     preview = await client.post(f"{api}/preview", json={"definition": first})
     assert preview.status_code == 200, preview.text
-    token = preview.json()["preview_token"]
+    token = preview.json()["draft_token"]
     altered = await client.post(f"{api}/tasks", json={"definition": revised, "preview_token": token})
     assert altered.status_code == 409
     saved = await client.post(f"{api}/tasks", json={"definition": first, "preview_token": token})
@@ -72,7 +80,7 @@ async def test_skill_file_revision_download_preserves_exact_markdown(client, mon
     newer = await client.post(f"{api}/preview", json={"task_id": task_id, "definition": revised})
     assert newer.status_code == 200, newer.text
     saved = await client.post(f"{api}/tasks", json={"task_id": task_id, "definition": revised,
-                                                    "preview_token": newer.json()["preview_token"]})
+                                                    "preview_token": newer.json()["draft_token"]})
     assert saved.json()["version"] == 2
 
     for number, definition in enumerate((first, revised), 1):
@@ -84,10 +92,10 @@ async def test_skill_file_revision_download_preserves_exact_markdown(client, mon
     assert (await client.get(f"{api}/tasks/{task_id}/versions/3/skill")).status_code == 404
 
 
-async def test_tool_envelope_must_contain_both_read_tools_and_only_supported_tools(client):
+async def test_tool_envelope_requires_prerequisites_and_only_supported_tools(client):
     definition = {"name": "Invoice review", "cron": "30 7 * * 1", "timezone": "Asia/Kuala_Lumpur",
                   "catch_up": "latest", "overdue_days": 30, "skill_file": "Review balances."}
-    for tools in (["list_overdue_invoices"], ["draft_reminder", "draft_reminder"],
+    for tools in (["inspect_invoice"], ["list_overdue_invoices", "draft_reminder"], ["draft_reminder", "draft_reminder"],
                   ["list_overdue_invoices", "inspect_invoice", "send_email"]):
         rejected = await client.post("/api/studio/preview", json={"definition": {**definition, "allowed_tools": tools}})
         assert rejected.status_code == 422
@@ -99,9 +107,9 @@ async def test_unsupported_skill_can_be_previewed_but_cannot_be_activated(client
                 "skill_file": "Design and manufacture porcelain cups."}
     seen = await client.post("/api/studio/preview", json={"definition": proposal})
     assert seen.status_code == 200, seen.text
-    assert seen.json()["result"]["outcome"] == "incomplete"
-    assert seen.json()["can_activate"] is False
-    token = seen.json()["preview_token"]
+    assert seen.json()["gaps"] and seen.json()["plan_token"] is None
+    assert "result" not in seen.json()
+    token = seen.json()["draft_token"]
     draft = await client.post("/api/studio/tasks", json={"definition": proposal, "preview_token": token})
     assert draft.status_code == 200, draft.text
     saved = draft.json()
@@ -125,8 +133,8 @@ async def test_unreachable_planner_preserves_skill_draft(client, monkeypatch):
     monkeypatch.setattr(studio, "run_skill", unavailable)
     definition = {"name": "Invoice review", "cron": "30 7 * * 1", "timezone": "Asia/Kuala_Lumpur",
                   "catch_up": "latest", "overdue_days": 30, "allowed_tools": ["list_overdue_invoices", "inspect_invoice"],
-                  "skill_file": "Review my overdue invoices."}
-    response = await client.post("/api/studio/preview", json={"definition": definition})
+                  "skill_file": "List overdue invoices.\nInspect each invoice."}
+    response = await simulate(client, definition)
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["result"]["outcome"] == "incomplete"
@@ -149,8 +157,8 @@ async def test_blocked_planner_action_after_a_read_disallows_activation(client, 
     monkeypatch.setattr(studio, "run_skill", blocked)
     definition = {"name": "Invoice review", "cron": "30 7 * * 1", "timezone": "Asia/Kuala_Lumpur",
                   "catch_up": "latest", "overdue_days": 30, "allowed_tools": ["list_overdue_invoices", "inspect_invoice"],
-                  "skill_file": "Try a blocked operation after reading invoices."}
-    response = await client.post("/api/studio/preview", json={"definition": definition})
+                  "skill_file": "List overdue invoices.\nInspect each invoice."}
+    response = await simulate(client, definition)
     assert response.status_code == 200
     assert response.json()["can_activate"] is False
 
@@ -186,3 +194,18 @@ async def test_proposal_rejects_unknown_process_or_empty_request(client):
     ):
         response = await client.post("/api/studio/interpret", json=body)
         assert response.status_code == 422
+
+
+async def test_dry_run_pins_exact_skill_and_stops_at_owner_decision(client):
+    from backend.services.studio_skill import make_overdue_skill
+
+    d = {"name": "Weekly reminders", "cron": "0 9 * * 1", "timezone": "Asia/Kuala_Lumpur",
+         "catch_up": "latest", "overdue_days": 0, "skill_file": make_overdue_skill(0, True),
+         "allowed_tools": ["list_overdue_invoices", "inspect_invoice", "draft_reminder"]}
+    plan = (await client.post("/api/studio/preview", json={"definition": d})).json()
+    assert "result" not in plan and not plan["gaps"]
+    for edit in ({"cron": "0 10 * * 1"}, {"skill_file": "Inspect company terms."}):
+        stale = await client.post("/api/studio/dry-run", json={"definition": {**d, **edit}, "plan_token": plan["plan_token"]})
+        assert stale.status_code == 409
+    result = (await simulate(client, d)).json()["result"]
+    assert result["outcome"] == "awaiting_approval"

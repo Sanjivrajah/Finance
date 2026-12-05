@@ -115,11 +115,37 @@ async def interpret_task(body: Instruction, request: Request) -> dict:
     return answer
 
 
+class DryRun(Preview):
+    plan_token: str
+
+
 @router.post("/preview")
-async def preview(body: Preview, session: Session) -> dict:
+async def plan(body: Preview, request: Request) -> dict:
+    from backend.services.studio_catalog import build_catalog
+    from finance_agents.studio_preview import match_skill
+
+    definition = body.definition.model_dump()
+    try:
+        dates = studio.occurrences(definition, now())
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    processes, gaps = await match_skill(definition, build_catalog(request.app.openapi()))
+    if not gaps:
+        definition["allowed_tools"] = [item["id"] for item in processes]
+    return {"definition": definition, "processes": processes, "gaps": gaps,
+            "occurrences": [date.isoformat() for date in dates],
+            "plan_token": None if gaps else preview_token({"plan": definition}, body.task_id),
+            "draft_token": preview_token(definition, body.task_id, draft_only=True)}
+
+
+@router.post("/dry-run")
+async def dry_run(body: DryRun, session: Session) -> dict:
+    expected = preview_token({"plan": body.definition.model_dump()}, body.task_id)
+    if not hmac.compare_digest(expected.encode(), body.plan_token.encode()):
+        raise HTTPException(409, "The skill or its processes changed. Preview it again.")
     definition = body.definition.model_dump()
     async with operation(session):
-        proposal = await studio.preview(session, WORKSPACE, definition, task_id=body.task_id)
+        proposal = await studio.preview(session, WORKSPACE, definition, task_id=body.task_id, pause_for_approval=True)
     result = proposal["example"]
     can_activate = not result.get("activation_blocked", False) and (
         result["outcome"] == "completed" or any(step["status"] == "completed" for step in result["steps"])

@@ -250,5 +250,12 @@ async def run_skill(session: AsyncSession, workspace_id: int, definition: dict, 
                 findings[observed["transaction_id"]] = observed
             reason = f"{observed['invoice_ref']} · {observed['reason']}"
         trace.append({**entry, "status": "completed", "reason": reason})
+        if dry_run and definition.get("pause_for_approval") and "draft_reminder" in context.allowed_tools and isinstance(observed, dict) and (
+            observed["status"] == "pending" or (observed["status"] == "review" and observed.get("approval_id"))
+            or decision.tool == "draft_reminder" and observed["status"] == "preview"
+        ):
+            paused = result("Paused for owner approval. The dry run stops before delivery.")
+            paused["outcome"] = "awaiting_approval"
+            return paused
         context.observations.append({"tool": decision.tool, "invoice_id": decision.invoice_id, "result": observed})
     return result("The agent reached the tool-call limit before it finished the skill.", incomplete=True)

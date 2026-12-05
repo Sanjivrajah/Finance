@@ -81,11 +81,12 @@ async def run_skill(session: AsyncSession, workspace_id: int, definition: dict, 
     return await run_agent(session, workspace_id, definition, dry_run=dry_run, now=now)
 
 
-async def preview(session: AsyncSession, workspace_id: int, definition: dict, *, task_id: int | None = None) -> dict:
+async def preview(session: AsyncSession, workspace_id: int, definition: dict, *, task_id: int | None = None, pause_for_approval: bool = False) -> dict:
     upcoming = _validate(definition)
     task = await _task(session, workspace_id, task_id) if task_id is not None else None
     try:
-        result = await run_skill(session, workspace_id, definition, dry_run=True, now=clock.now())
+        scope = {**definition, "pause_for_approval": True} if pause_for_approval else definition
+        result = await run_skill(session, workspace_id, scope, dry_run=True, now=clock.now())
     except (InterruptedSkill, *PROVIDER_ERRORS) as exc:
         result = provider_failure_result(exc, outcome="incomplete", dry_run=True)
     return {"task_id": task_id, "version": task.latest_version + 1 if task else 1, "definition": definition,

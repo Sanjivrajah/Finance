@@ -192,7 +192,7 @@ APP_PROCESSES = (
     process("author_scheduled_skills", "Scheduled Tasks Studio", "Create and preview a scheduled skill",
             "Explore available processes, propose a skill, preview its behavior and save a version.",
             "skill authoring|catalog|schedule preview", "GET /api/studio/tools", "POST /api/studio/interpret",
-            "POST /api/studio/preview", "POST /api/studio/tasks",
+            "POST /api/studio/preview", "POST /api/studio/dry-run", "POST /api/studio/tasks",
             reason="An owner defines and previews a skill in the Studio."),
     process("inspect_scheduled_work", "Scheduled Tasks Studio", "Inspect scheduled work",
             "Review schedules, skill files, run histories, open approval counts and attention items.",
