@@ -6,6 +6,7 @@ dependencies = [
     "alembic>=1.14",
     "asyncpg>=0.30",
     "fastapi>=0.115",
+    "pgvector==0.5.1",
     "sqlalchemy[asyncio]>=2.0.36",
     "uvicorn>=0.32",
 ]
