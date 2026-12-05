@@ -18,6 +18,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import Float, and_, delete, func, literal_column, or_, select
@@ -26,11 +27,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.tenancy import current_workspace
 from backend.core import clock
 from backend.core.embeddings import Embedder, FakeEmbedder, get_embedder, log as brain_log
-from backend.models import Document, KbChunk, KbDocument
+from backend.models import Document, KbChunk, KbDocument, Memory
 from backend.services import ledger
 from backend.services.audit import queue_event, record_step
 from backend.services import memory as mem_svc
 from backend.services.memory import slug
+from backend.services.proof import compare_unit_prices
 
 ACTOR = "Company knowledge"
 KINDS = ("company_profile", "supplier_terms", "customer_terms", "price_list", "sop", "reference")
@@ -794,6 +796,65 @@ def answer(hits: list[Hit], query: str, *, prefer: tuple[str, ...] = (), max_cha
 def citation(hit: Hit, query: str, *, prefer: tuple[str, ...] = (), text: str | None = None) -> dict[str, Any]:
     return {"source": hit.source, "section": hit.section, "quote": text or quote(hit, query, prefer=prefer),
             "chunk_id": hit.chunk_id, "document_id": hit.document_id}  # fmt: skip
+
+
+# Read only explicit MYR rates. A pack size, order total or unlike unit cannot be compared.
+_UNIT_RATE = re.compile(
+    r"\bRM\s*(?P<amount>(?:\d{1,3}(?:,\d{3}){1,3}|\d{1,12})(?:\.\d{1,2})?)\s*(?:/|per\s+)\s*"
+    r"(?P<unit>kg|g|litre|ml|cup|bag|box|carton|piece|unit|hour|day)\b", re.I,
+)
+_BILLED = re.compile(r"\b(?:charged|billed|paid)\s+(?:(?:me|us)\s+)?$", re.I)
+
+
+async def lookup_answer(
+    session: AsyncSession, query: str, *, counterparty: str | None, workspace_id: int | None = None,
+) -> tuple[list[Hit], dict[str, Any] | None]:
+    """Keep the owner-facing answer, citation and diagnostic matches together for Ask and voice."""
+    rates = list(_UNIT_RATE.finditer(query))
+    charged = rates[0] if len(rates) == 1 and _BILLED.search(query[:rates[0].start()]) else None
+    lookup = f"{query} agreed price" if charged else query
+    hits = await search(session, lookup, k=6, counterparty=counterparty, workspace_id=workspace_id)
+    relevant = [h for h in hits if h.relevant]
+    best = answer(relevant, lookup)
+    if best is None:
+        return hits, None
+    hit, quote_text = best
+    if _UNIT_RATE.search(quote_text):
+        # The same price-list item may state a delivery period in its next sentence.
+        quote_text = next((_BULLET.sub("", line).strip() for line in hit.text.splitlines()
+                           if quote_text in line), quote_text)
+    result = {"text": quote_text, "citation": citation(hit, query, text=quote_text)}
+    if not charged or not counterparty:
+        return hits, result
+
+    # Compare against a single cited price line for this supplier. Preserve its item, pack and
+    # period verbatim, and leave competing rates to the owner instead of picking one silently.
+    unit = charged["unit"].lower()
+    candidates = []
+    for h in relevant:
+        if h.counterparty != counterparty or h.kind not in ("supplier_terms", "price_list"):
+            continue
+        for raw in h.text.splitlines():
+            line = _BULLET.sub("", raw).strip()
+            candidates.extend((h, line, p) for p in _UNIT_RATE.finditer(line) if p["unit"].lower() == unit)
+    if len(candidates) != 1:
+        return hits, result
+    price_hit, line, price = candidates[0]
+    if price_hit.chunk_id != hit.chunk_id or quote_text.removesuffix("…") not in line:
+        return hits, result
+    billed = int(Decimal(charged["amount"].replace(",", "")) * 100)
+    quoted = int(Decimal(price["amount"].replace(",", "")) * 100)
+    return hits, {"text": f"{compare_unit_prices(billed, quoted, unit)} {line}", "citation": citation(hit, query, text=line)}
+
+
+def cited_facts(matches: list[tuple[Memory, float]], counterparty: str | None) -> list[dict[str, Any]]:
+    return [
+        {"source": f"What you told let jer · {m.subject_label}", "quote": m.statement, "section": None,
+         "memory_id": m.id, "score": score}
+        for m, score in matches
+        if m.kind == "fact" and m.status == "active" and score >= 0.45
+        and (not counterparty or m.scope == "workspace" or mentions(counterparty, m.subject_label or ""))
+    ]
 
 
 async def cite(

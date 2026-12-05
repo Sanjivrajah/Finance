@@ -39,6 +39,14 @@ def rm_short(sen: int | float) -> str:
     return f"RM {sen / 100:,.0f}" if int(sen) % 100 == 0 else rm(sen)
 
 
+def compare_unit_prices(charged: int, quoted: int, unit: str) -> str:
+    delta = charged - quoted
+    if delta == 0:
+        return f"{rm(charged)}/{unit} matches the quoted rate."
+    direction = "above" if delta > 0 else "below"
+    return f"{rm(charged)}/{unit} is {rm(abs(delta))}/{unit} {direction} the quoted {rm(quoted)}/{unit}."
+
+
 def qty_text(qty: Decimal | None, unit: str | None) -> str:
     if qty is None:
         return "—"
@@ -107,6 +115,7 @@ class Variance:
     issues: list[str] = field(default_factory=list)
     has_quote: bool = False
     has_bank: bool = False
+    unit_price_comparison: str | None = None
 
     @property
     def deviates(self) -> bool:
@@ -117,6 +126,7 @@ class Variance:
             "rows": [r.to_dict() for r in self.rows],
             "total_diff_sen": self.total_diff_sen,
             "unit_price_variance_pct": round(self.unit_price_variance_pct, 1),
+            "unit_price_comparison": self.unit_price_comparison,
             "quote_vs_invoice_sen": self.quote_vs_invoice_sen,
             "bank_vs_invoice_sen": self.bank_vs_invoice_sen,
             "mismatch": self.mismatch,
@@ -200,6 +210,11 @@ def compute_variance(
         rows=rows,
         total_diff_sen=total_diff,
         unit_price_variance_pct=pct,
+        unit_price_comparison=(
+            compare_unit_prices(i_price, q_price, quote.unit)
+            if quote and invoice and quote.unit and quote.unit == invoice.unit
+            and i_price is not None and q_price is not None and i_price != q_price else None
+        ),
         quote_vs_invoice_sen=quote_vs_invoice,
         bank_vs_invoice_sen=bank_vs_invoice,
         mismatch=mismatch,

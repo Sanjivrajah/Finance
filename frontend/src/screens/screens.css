@@ -43,6 +43,33 @@
   gap: 6px;
   margin-top: 6px;
 }
+.source-action { cursor: pointer; font-family: inherit; }
+.source-action:hover { text-decoration: underline; }
+.source-dialog {
+  box-sizing: border-box;
+  width: min(520px, calc(100% - 32px));
+  max-height: 80dvh;
+  margin: auto;
+  padding: 22px;
+  overflow: auto;
+  color: var(--color-ink);
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+}
+.source-dialog::backdrop { background: var(--color-overlay); }
+.source-dialog header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.source-dialog h2 { margin: 4px 0 0; font-size: 19px; }
+.source-dialog blockquote {
+  margin: 18px 0 0;
+  padding: 0 0 0 14px;
+  border-inline-start: 3px solid var(--color-accent);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.source-dialog a { display: inline-flex; margin-top: 16px; }
+.source-dialog mark { color: inherit; background: var(--color-accent-soft); }
 
 /* ---------- feedback banners & empty states ---------- */
 .banner {

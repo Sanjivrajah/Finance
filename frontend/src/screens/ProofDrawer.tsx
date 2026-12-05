@@ -746,6 +746,7 @@ export function ProofDrawer({ detail: d, onClose, onChanged, onToast, onOpenAudi
 
         <section className="note-card proof-note">
           <div className="note-title">Note from let jer</div>
+          {d.variance?.unit_price_comparison && <p className="mono-num"><strong>{d.variance?.unit_price_comparison}</strong></p>}
           <p>{d.note}</p>
           <SourcePills sources={citedSources(d.knowledge_used)} />
         </section>

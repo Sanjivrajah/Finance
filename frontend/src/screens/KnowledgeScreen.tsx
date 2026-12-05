@@ -89,7 +89,7 @@ const VIEWS: { key: KnowledgeView; label: string; lede: string }[] = [
   {
     key: 'ask',
     label: 'Ask',
-    lede: 'Type a question to see exactly what an agent would read before answering it, and how well each piece matched.',
+    lede: 'Ask about your business and open the source behind each answer.',
   },
 ]
 

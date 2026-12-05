@@ -17,7 +17,7 @@ The transaction ledger uses FastAPI and Postgres. Local demo capture uses the de
 | Live Voice CFO | Open **Ask Jer** for a cash forecast, pending approvals, or a reminder draft. Confirm by voice, typing, or clicking the card. Scheduled reminders have an eight-second Undo window. |
 | Live Invoice Design | Save templates and drafts, preview branded PDFs, and send invoices with an eight-second Undo window. Invoice requests in **Ask Jer** require confirmation. |
 | Overview and Cashflow | See the briefing, Needs you, and live agent activity. In Cashflow, view bank actuals or open **Projection** to forecast cash, edit commitments, and simulate collections. |
-| Live Knowledge | Upload supplier terms and price lists, search cited passages, edit the company profile, and review or forget what let jer learned from owner corrections. Ask Jer uses the same sources. |
+| Live Knowledge | Upload supplier terms and price lists, ask questions and open the cited clause in place from Knowledge, Ask Jer, or invoice review, edit the company profile, and review or forget what let jer learned from owner corrections. Ask Jer uses the same sources. |
 | Live Records | Browse posted records, inspect reconciliation and supporting evidence, and edit eligible records. |
 
 ## Quick start
