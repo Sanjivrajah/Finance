@@ -51,6 +51,7 @@ def set_transport(transport: httpx.AsyncBaseTransport | None) -> None:
 
 def safety_identifier(workspace_id: int) -> str:
     """Stable, privacy-preserving end-user id (hashed workspace) for OpenAI's abuse monitoring."""
+    # Keep the original hash input so existing workspaces retain their provider safety identifier.
     return hashlib.sha256(f"susunai:workspace:{workspace_id}".encode()).hexdigest()[:32]
 
 

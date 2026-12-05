@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core.events import event_bus
 from backend.models import DEFAULT_WORKSPACE_ID, AuditEvent
 
-_PENDING_KEY = "susunai_pending_events"
+PENDING_EVENTS_KEY = "finance_pending_events"
 
 
 def queue_event(
@@ -27,7 +27,7 @@ def queue_event(
     tier: str | None = None,
     data: dict[str, Any] | None = None,
 ) -> None:
-    session.info.setdefault(_PENDING_KEY, []).append(
+    session.info.setdefault(PENDING_EVENTS_KEY, []).append(
         {"event_type": event_type, "agent": agent, "summary": summary, "tier": tier, "data": data or {}}
     )
 
@@ -114,7 +114,7 @@ async def commit_and_publish(session: AsyncSession) -> None:
 
 
 def publish_pending(session: AsyncSession) -> None:
-    pending = session.info.pop(_PENDING_KEY, [])
+    pending = session.info.pop(PENDING_EVENTS_KEY, [])
     for item in pending:
         event_bus.publish(
             item["event_type"],
@@ -126,4 +126,4 @@ def publish_pending(session: AsyncSession) -> None:
 
 
 def discard_pending(session: AsyncSession) -> None:
-    session.info.pop(_PENDING_KEY, None)
+    session.info.pop(PENDING_EVENTS_KEY, None)

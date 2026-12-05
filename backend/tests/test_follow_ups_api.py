@@ -38,11 +38,29 @@ async def _steps(client: httpx.AsyncClient, code: str) -> list[dict]:
 # --------------------------------------------------------------------------------------- lists & drawer
 
 
+async def test_drawer_displays_historical_assistant_name_without_rewriting_messages(client, session) -> None:
+    detail = await _fu(client, "Kedai Maju")
+    follow_up = await session.get(FollowUp, detail["id"])
+    entry = follow_up.conversation_json[0]
+    follow_up.conversation_json = [
+        dict(entry, who="Susun AI", direction="out"),
+        dict(entry, who="Finance", direction="note"),
+        dict(entry, who="Finance", direction="in"),
+    ]
+    await session.commit()
+
+    response = await client.get(f"/api/follow-ups/{follow_up.id}")
+    assert response.status_code == 200
+    assert [e["who"] for e in response.json()["conversation"]] == ["let jer", "let jer", "Finance"]
+    await session.refresh(follow_up)
+    assert follow_up.conversation_json[0]["who"] == "Susun AI"
+
+
 async def test_customers_tab_matches_the_mockup(client: httpx.AsyncClient) -> None:
     body = await _tab(client)
     s = body["summary"]
     assert (s["headline"], s["open_amount_sen"], s["open_count"]) == ("RM 9,850 owed to you", 985_000, 4)
-    assert s["subline"] == "Susun AI is following up with 4 customers. 1 is over a month late and needs you first."
+    assert s["subline"] == "let jer is following up with 4 customers. 1 is over a month late and needs you first."
     assert [(a["label"], a["amount_sen"]) for a in s["aging"]] == [
         ("Up to a week", 310_000),
         ("1–2 weeks", 535_000),
@@ -331,7 +349,7 @@ async def test_a_bank_payment_closes_the_customer_follow_up(client: httpx.AsyncC
 
 async def test_dashboard_summary_numbers(client: httpx.AsyncClient) -> None:
     s = (await client.get("/api/dashboard/summary")).json()
-    assert s["owed"] == {"amount_sen": 985_000, "count": 4, "subline": "4 invoices · Susun AI is following up"}
+    assert s["owed"] == {"amount_sen": 985_000, "count": 4, "subline": "4 invoices · let jer is following up"}
     approvals = (await client.get("/api/approvals")).json()["counts"]
     assert s["needs_you_total"] == approvals["open"] == 7
     assert s["follow_ups_needing_you"] == 3  # Cafe Bunga, Kedai Maju, Ayam Segar

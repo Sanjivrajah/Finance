@@ -15,11 +15,11 @@ from backend.services import approvals as approvals_svc
 from backend.services import memory as mem_svc
 from backend.testing import sample_pdf
 from backend.core import clock
-from susunai_agents.chaser import ChaserAgent, DraftContext, FakeDrafter, template_draft
-from susunai_agents.collector import CollectorAgent
-from susunai_agents.context import REFERENCE_NOTE, ContextBuilder
-from susunai_agents.extraction import FakeExtractor
-from susunai_agents.learner import Learner, detect_language, sentences
+from finance_agents.chaser import ChaserAgent, DraftContext, FakeDrafter, template_draft
+from finance_agents.collector import CollectorAgent
+from finance_agents.context import REFERENCE_NOTE, ContextBuilder
+from finance_agents.extraction import FakeExtractor
+from finance_agents.learner import Learner, detect_language, sentences
 
 TIER_RANK = {"green": 0, "amber": 1, "red": 2}
 

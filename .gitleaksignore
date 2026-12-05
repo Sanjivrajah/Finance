@@ -1,0 +1,4 @@
+# gitleaks false positives (reviewed). Format: <commit>:<file>:<rule>:<line>
+# test_treasury.py: `include_fixes="..."` query params trip the generic-api-key rule.
+649dd8ab83ca1883ae1722ab910b208d04030410:backend/tests/test_treasury.py:generic-api-key:272
+649dd8ab83ca1883ae1722ab910b208d04030410:backend/tests/test_treasury.py:generic-api-key:278

@@ -2,5 +2,5 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "finance",
   "version": "0.1.1",
-  "description": "Try the Finance MCP connection with a read-only greeting."
+  "description": "Try the let jer MCP connection with a read-only greeting."
 }

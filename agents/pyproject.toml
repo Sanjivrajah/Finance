@@ -10,14 +10,14 @@ dependencies = [
 ]
 
 [project.entry-points."finance.voice"]
-invoice = "finance_agents.voice_cfo:VoiceCFO"
+invoice = "finance_agents.invoice_voice:InvoiceVoiceCFO"
 
 [build-system]
 requires = ["uv_build>=0.11,<0.14"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = ["finance_agents", "susunai_agents"]
+module-name = "finance_agents"
 
 [dependency-groups]
 dev = ["pytest>=8.3", "pytest-asyncio>=1.5.0"]

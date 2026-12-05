@@ -8,8 +8,8 @@ WORKDIR /app
 COPY --from=uv /uv /usr/local/bin/uv
 COPY pyproject.toml uv.lock ./
 COPY agents/pyproject.toml agents/pyproject.toml
-COPY agents/src/ agents/src/
 COPY backend/pyproject.toml backend/pyproject.toml
+COPY agents/src/ agents/src/
 COPY backend/src/ backend/src/
 COPY backend/alembic.ini backend/alembic.ini
 COPY backend/migrations/ backend/migrations/

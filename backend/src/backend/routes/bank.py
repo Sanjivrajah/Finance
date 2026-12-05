@@ -59,7 +59,7 @@ async def import_bank_csv(
 async def _chase_after_import(session: AsyncSession) -> dict[str, Any] | None:
     """Auditor → Chaser: new missing receipts get a follow-up; customer payments close theirs."""
     try:
-        from susunai_agents.orchestrator import Orchestrator  # lazy: backend never imports agents at load
+        from finance_agents.orchestrator import Orchestrator  # lazy: backend never imports agents at load
 
         out = await Orchestrator.from_settings().after_bank_import(session)
     except Exception:  # the import itself already succeeded

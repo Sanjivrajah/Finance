@@ -183,7 +183,14 @@ def approval_view(
         "rule": (
             {"id": rule.id, "name": rule.name, "order_index": rule.order_index, "tier": rule.tier}
             if rule
-            else {"id": None, "name": "Anything else", "order_index": None, "tier": "amber"}
+            else {
+                "id": None,
+                "name": payload.get("rule_name") or (
+                    "Reference document" if payload.get("rule_key") == "reference_document" else "Anything else"
+                ),
+                "order_index": None,
+                "tier": approval.tier,
+            }
         ),
         "decided_by": approval.decided_by,
         "decided_via": approval.decided_via,

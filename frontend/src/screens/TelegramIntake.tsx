@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { fetchTelegramStatus, simulateTelegramReceipt, type TelegramStatus } from '../api/client'
 
 interface Props {
+  refreshKey: number
   onOpenAudit: (recordCode: string) => void
 }
 
-export function TelegramIntake({ onOpenAudit }: Props) {
+export function TelegramIntake({ refreshKey, onOpenAudit }: Props) {
   const [status, setStatus] = useState<TelegramStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [working, setWorking] = useState(false)
@@ -17,7 +18,7 @@ export function TelegramIntake({ onOpenAudit }: Props) {
       .then((data) => { if (!cancelled) setStatus(data) })
       .catch(() => { if (!cancelled) setError('Telegram intake is unavailable. Check the local API configuration.') })
     return () => { cancelled = true }
-  }, [])
+  }, [refreshKey])
 
   async function sendSample() {
     setWorking(true)

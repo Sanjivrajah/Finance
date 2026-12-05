@@ -391,7 +391,7 @@ async def ensure_follow_up(
         fu.recipient_contact = info.get("email") or f"accounts@{slug(who)}.my"
         fu.language = info.get("lang") or "en"
         start_note = f"{txn.reference_no or txn.record_code} for {rm(txn.amount_sen)} was due on {day_label(txn.due_date)}."
-        step = ("Started following up", f"{start_note} Susun AI will chase it politely and ask you before every message.")
+        step = ("Started following up", f"{start_note} let jer will chase it politely and ask you before every message.")
     elif tab == "missing_receipt":
         chat, name = await staff_recipient()
         fu.channel = "telegram"
@@ -401,7 +401,7 @@ async def ensure_follow_up(
         fu.invoice_ref = None
         step = (
             "Started chasing the receipt",
-            f"{rm(txn.amount_sen)} to {who} on {day_label(txn.date)} has no receipt. Susun AI will ask {name} on Telegram.",
+            f"{rm(txn.amount_sen)} to {who} on {day_label(txn.date)} has no receipt. let jer will ask {name} on Telegram.",
         )
     else:
         fu.recipient_name = f"{who} team"
@@ -576,7 +576,7 @@ async def create_message_approval(
     txn = await txn_of(session, fu)
     specs = await policy_store.load_rule_specs(session, fu.workspace_id)
     external = fu.tab != "missing_receipt"  # staff nudges are internal, but still wait for you in v1
-    facts = PolicyFacts(amount_sen=fu.amount_sen, confidence=1.0, is_external_message=external)
+    facts = PolicyFacts(amount_sen=fu.amount_sen, confidence=1.0, is_external_message=external, requires_owner_input=True)
     decision = evaluate_policy(facts, rules=specs)
     # A message sent on your behalf is never automatic — even if rule #4 was switched off.
     tier = "red" if decision.tier == "red" else "amber"
@@ -637,9 +637,9 @@ async def create_message_approval(
             " It's also a message to someone outside the business, which always waits for you." if external else ""
         )
     elif external:
-        policy_summary = "Messages to outsiders: Susun AI wants to message a customer or supplier, so it waits for you."
+        policy_summary = "Messages to outsiders: let jer wants to message a customer or supplier, so it waits for you."
     else:
-        policy_summary = f"Messages on your behalf: Susun AI wants to message {fu.recipient_name or 'your staff'}, so it waits for you."
+        policy_summary = f"Messages on your behalf: let jer wants to message {fu.recipient_name or 'your staff'}, so it waits for you."
     await record_step(
         session,
         actor_type="policy",
@@ -688,7 +688,7 @@ async def on_message_decided(session: AsyncSession, approval: Approval, *, decid
     """Called by ``approvals.decide`` (app, Telegram, voice). With the graph engine the decision is the
     ``Command(resume=…)`` of the follow-up thread; its nodes call :func:`apply_message_decision`."""
     if workflow_engine() == "langgraph":
-        from susunai_agents.graphs import follow_up  # lazy: backend never imports agents at load
+        from finance_agents.graphs import follow_up  # lazy: backend never imports agents at load
 
         await follow_up.resume_decision(session, approval, decided_via=decided_via)
         return
@@ -698,7 +698,7 @@ async def on_message_decided(session: AsyncSession, approval: Approval, *, decid
 async def on_message_reopened(session: AsyncSession, fu: FollowUp, approval: Approval) -> None:
     """An undone send puts the draft back in Needs your OK: the follow-up thread waits for the owner again."""
     if workflow_engine() == "langgraph":
-        from susunai_agents.graphs import follow_up
+        from finance_agents.graphs import follow_up
 
         await follow_up.open_cycle(session, fu.id, approval_id=approval.id)
 
@@ -763,7 +763,7 @@ async def on_message_rejected(session: AsyncSession, approval: Approval, *, now:
             who="You",
             direction="note",
             channel="app",
-            text=f"Not now — Susun AI will check again on {day_label(fu.next_nudge_at)}.",
+            text=f"Not now — let jer will check again on {day_label(fu.next_nudge_at)}.",
             meta=approval.decision_note,
         ),
     )
@@ -1092,7 +1092,7 @@ async def mark_sent(
         if fu.status not in CLOSED_STATUSES:
             fu.status = open_status(fu, at, pending_draft=True)
         fu.updated_at = at
-        append(fu, conversation_entry(at=at, who="Susun AI", direction="note", channel=fu.channel, text=draft.get("body", ""),
+        append(fu, conversation_entry(at=at, who="let jer", direction="note", channel=fu.channel, text=draft.get("body", ""),
                                       meta=f"{channel_label} · couldn't send: {delivery.error}", status="failed", attempt=attempt))  # fmt: skip
         await record_step(
             session, actor_type="channel", actor_name=channel_label, step_title=f"Couldn't send on {channel_label}",
@@ -1134,7 +1134,7 @@ async def mark_sent(
     append(
         fu,
         conversation_entry(
-            at=at, who="Susun AI", direction="out", channel=fu.channel,
+            at=at, who="let jer", direction="out", channel=fu.channel,
             text=(f"{draft['subject']}\n\n" if draft.get("subject") and fu.channel == "email" else "") + draft.get("body", ""),
             meta=meta, status=delivery.status, attempt=attempt, message_id=delivery.message_id,
             to=to_addr, original_to=original_to if delivery.redirected else None, label=label,
@@ -1177,7 +1177,7 @@ async def mark_sent(
         step_title, summary = (
             "Logged the email in the outbox",
             f"To {original_to} · “{draft.get('subject', '')}”. Email sending is off in v1, "
-            "so nothing left Susun AI — copy it from here if you want to send it yourself.",
+            "so nothing left let jer — copy it from here if you want to send it yourself.",
         )
     elif fu.channel == "email":
         redir = f" (demo redirect from {original_to})" if delivery.redirected else ""
@@ -1210,7 +1210,7 @@ async def mark_sent(
             actor_type="agent",
             actor_name=ACTOR,
             step_title=f"Will check again on {day_label(fu.next_nudge_at)}",
-            summary=f"{label}. If nothing changes by then, Susun AI drafts the next nudge for you to check.",
+            summary=f"{label}. If nothing changes by then, let jer drafts the next nudge for you to check.",
             details={"next_nudge_at": fu.next_nudge_at.isoformat(), "follow_up_id": fu.id},
             at=at + timedelta(seconds=1) if seeded else None,
             **common,
@@ -1353,7 +1353,7 @@ async def close(
         ).scalars()
     ):
         approval.status = "rejected"
-        approval.decided_by, approval.decided_via, approval.decided_at = "Susun AI", "policy", stamp
+        approval.decided_by, approval.decided_via, approval.decided_at = "let jer", "policy", stamp
         approval.decision_note = f"Not needed — {reason[0].lower()}{reason[1:]}"
     fu.status = status
     fu.closed_at = stamp
@@ -1361,7 +1361,7 @@ async def close(
     fu.next_nudge_at = None
     fu.draft_json = None
     fu.updated_at = stamp
-    append(fu, conversation_entry(at=stamp, who=actor_name if actor_type == "human" else "Susun AI", direction="note",
+    append(fu, conversation_entry(at=stamp, who=actor_name if actor_type == "human" else "let jer", direction="note",
                                   channel="app", text=reason, meta=title))  # fmt: skip
     await session.flush()
     await record_step(
@@ -1381,7 +1381,7 @@ async def close(
             actor_type="agent",
             actor_name=ACTOR,
             step_title="Closed the missing-receipt follow-up",
-            summary=f"This is the receipt Susun AI asked {fu.recipient_name or 'your staff'} for"
+            summary=f"This is the receipt let jer asked {fu.recipient_name or 'your staff'} for"
             + (f" ({txn.record_code})." if txn else "."),
             details={"follow_up_id": fu.id},
             tier="green",

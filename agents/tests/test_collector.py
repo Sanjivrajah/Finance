@@ -11,8 +11,8 @@ from backend.core.events import event_bus
 from backend.models import Approval, AuditEvent, Document, PolicyRule, Transaction
 from backend.services.intake import Extraction, build_fields, summary_line
 from backend.testing import sample_pdf
-from susunai_agents.collector import CollectorAgent
-from susunai_agents.extraction import FAKE_PROFILES, FakeExtractor
+from finance_agents.collector import CollectorAgent
+from finance_agents.extraction import FAKE_PROFILES, FakeExtractor
 
 
 def _agent() -> CollectorAgent:
@@ -34,7 +34,7 @@ async def test_capture_file_writes_every_table(session) -> None:
 
     assert out.decision.tier == "green"
     assert out.transaction.approval_status == "auto_posted"
-    assert out.approval.status == "auto_posted" and out.approval.decided_by == "Susun AI"
+    assert out.approval.status == "auto_posted" and out.approval.decided_by == "let jer"
     assert out.transaction.document_id == out.document.id
     assert out.document.sha256 and out.document.extracted_json["counterparty_name"] == "99 Speed Mart"
     assert await _count(session, Document) == docs + 1
@@ -116,7 +116,7 @@ async def test_two_distinct_invoices_with_same_reference_post_once(session, monk
                 amount_sen=4_890, days_ago=days, confidence=0.99)
         for name, days in (("first", 60), ("second", 0))
     )
-    monkeypatch.setattr("susunai_agents.extraction.FAKE_PROFILES", profiles)
+    monkeypatch.setattr("finance_agents.extraction.FAKE_PROFILES", profiles)
     agent = _agent()
     _, pdf, media = sample_pdf("speedmart")
     first = await agent.capture_file(session, data=pdf, filename="first.pdf", media_type=media)

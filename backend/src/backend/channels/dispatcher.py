@@ -19,7 +19,7 @@ from backend.core import clock
 from backend.db import get_session_factory
 from backend.services import chaser as chaser_svc
 
-log = logging.getLogger("susunai.chaser")
+log = logging.getLogger("finance.chaser")
 
 TICK_SECONDS = 1.0
 
@@ -30,7 +30,7 @@ async def tick() -> list[int]:
 
 
 async def scan() -> None:
-    from susunai_agents.orchestrator import Orchestrator  # lazy: backend never imports agents at load
+    from finance_agents.orchestrator import Orchestrator  # lazy: backend never imports agents at load
 
     async with get_session_factory()() as session:
         orch = Orchestrator.from_settings()

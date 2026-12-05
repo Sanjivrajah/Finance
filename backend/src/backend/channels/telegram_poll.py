@@ -13,7 +13,7 @@ from backend.channels import telegram_bot
 from backend.channels.telegram import BotApiTelegram, TelegramError, get_telegram
 from backend.config import get_settings
 
-log = logging.getLogger("susunai.telegram")
+log = logging.getLogger("finance.telegram")
 
 POLL_TIMEOUT_SECONDS = 25
 

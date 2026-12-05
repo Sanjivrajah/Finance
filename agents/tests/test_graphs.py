@@ -20,9 +20,9 @@ from backend.services import approvals as approvals_svc
 from backend.services import chaser as svc
 from backend.testing import ledger_pdf, use_engine
 from finance_agents.chaser import ChaserAgent, FakeDrafter
-from susunai_agents.graphs import checkpoint, describe
-from susunai_agents.graphs import follow_up as fg
-from susunai_agents.orchestrator import Orchestrator
+from finance_agents.graphs import checkpoint, describe
+from finance_agents.graphs import follow_up as fg
+from finance_agents.orchestrator import Orchestrator
 
 
 @pytest.fixture
@@ -98,7 +98,7 @@ async def test_capture_graph_runs_every_node_and_pulses_them_live(session, graph
 
 async def test_a_refused_upload_ends_the_capture_graph_with_the_same_error(session, graph_engine) -> None:
     from backend.testing import sample_pdf
-    from susunai_agents.extraction import NotAFinancialDocument
+    from finance_agents.extraction import NotAFinancialDocument
 
     _name, data, media = sample_pdf("speedmart")
     queue = event_bus.subscribe()

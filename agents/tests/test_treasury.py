@@ -15,8 +15,8 @@ from backend.config import Settings
 from backend.core.clock import FrozenClock, set_clock
 from backend.models import Approval, AuditEvent, FollowUp
 from backend.services import treasury as t
-from susunai_agents import treasury as agent_mod
-from susunai_agents.treasury import (
+from finance_agents import treasury as agent_mod
+from finance_agents.treasury import (
     FakeExplainer,
     OpenAIExplainer,
     TreasuryAgentError,
@@ -205,7 +205,7 @@ async def test_check_is_idempotent_on_the_seed(demo) -> None:
 
 
 async def test_orchestrator_runs_the_sentinel_after_the_chaser(demo) -> None:
-    from susunai_agents.orchestrator import AGENT_ROSTER, Orchestrator
+    from finance_agents.orchestrator import AGENT_ROSTER, Orchestrator
 
     orch = Orchestrator.from_settings()
     assert orch.treasury is not None and orch.treasury.chaser is orch.chaser
@@ -253,7 +253,7 @@ async def test_runway_never_waits_for_the_model(monkeypatch) -> None:
 
 
 def test_reasoning_effort_is_only_sent_to_reasoning_models() -> None:
-    from susunai_agents.models import model_settings, supports_reasoning
+    from finance_agents.models import model_settings, supports_reasoning
 
     assert Settings().openai_model_default == "gpt-6-luna" and Settings().openai_reasoning_effort == "low"
     luna = model_settings(Settings(openai_model_default="gpt-6-luna", openai_reasoning_effort="none"))

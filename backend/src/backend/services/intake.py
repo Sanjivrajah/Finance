@@ -138,7 +138,7 @@ def build_fields(
     ]
     if doc_kind not in ("text_note", "voice_note") or reference_no:
         rows.append(FieldReading("reference_no", ref_label, reference_no, clear_or_missing(reference_no)))
-    rows.append(FieldReading("category", "Category", category, clear_or_missing(category), "Suggested by Susun AI"))
+    rows.append(FieldReading("category", "Category", category, clear_or_missing(category), "Suggested by let jer"))
     return rows
 
 
@@ -168,8 +168,20 @@ class CaptureOutcome:
     document: Document
     transaction: Transaction
     approval: Approval
-    decision: PolicyDecision
     duplicate: DuplicateMatch | None
+
+    @property
+    def decision(self) -> PolicyDecision:
+        """The current capture approval, including any subsequent proof check."""
+        payload = self.approval.payload_json
+        return PolicyDecision(
+            tier=self.approval.tier,
+            rule_id=self.approval.matched_rule_id,
+            rule_key=payload["rule_key"],
+            reason=payload["rule_reason"],
+            rule_name=payload["rule_name"],
+            order_index=payload["order_index"],
+        )
 
 
 def _title_and_subtitle(
@@ -319,7 +331,7 @@ async def record_capture(
                 if duplicate
                 else None
             ),
-            "rule_key": decision.rule_key,
+            **decision.approval_metadata(),
             "memory_used": extraction.memory_applied,
         },
         confidence=extraction.confidence,
@@ -328,7 +340,7 @@ async def record_capture(
     if not live:
         approval.created_at = t0
     if decision.tier == "green":
-        approval.decided_by = "Susun AI"
+        approval.decided_by = "let jer"
         approval.decided_via = "policy"
         approval.decided_at = t0 + timedelta(seconds=4)
     session.add(approval)
@@ -426,7 +438,7 @@ async def record_capture(
         )
 
     # 4 · Policy gate
-    rule_label = f"Rule #{decision.order_index} {decision.rule_name}" if decision.order_index else "Anything else"
+    rule_label = f"Rule #{decision.order_index} {decision.rule_name}" if decision.order_index else decision.rule_name
     await record_step(
         session,
         actor_type="policy",
@@ -483,4 +495,4 @@ async def record_capture(
             tier=decision.tier,
             data={"record_code": code, "approval_id": approval.id, "status": approval.status},
         )
-    return CaptureOutcome(document=doc, transaction=txn, approval=approval, decision=decision, duplicate=duplicate)
+    return CaptureOutcome(document=doc, transaction=txn, approval=approval, duplicate=duplicate)

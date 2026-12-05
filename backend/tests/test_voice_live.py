@@ -54,7 +54,7 @@ async def api(day, monkeypatch):
     from backend.app import create_app
 
     settings = _live_settings()
-    monkeypatch.setattr("susunai_agents.voice_cfo.get_settings", lambda: settings)
+    monkeypatch.setattr("finance_agents.voice_cfo.get_settings", lambda: settings)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url="http://test") as c:
         yield c
 
@@ -103,7 +103,7 @@ async def test_live_session_start_returns_no_credential_only_where_to_connect(ap
 
 @pytest.mark.db
 async def test_connect_creates_the_live_call_server_side_with_delegated_tools(api: httpx.AsyncClient) -> None:
-    from susunai_agents.voice_cfo import TOOLS
+    from finance_agents.voice_cfo import TOOLS
 
     sent: list[httpx.Request] = []
     live.set_transport(_mock_live(sent))
@@ -155,7 +155,7 @@ async def test_one_call_per_session_and_only_for_live_sessions(api: httpx.AsyncC
     bad = await connect(api, sid2, sdp="not an sdp offer at all")
     assert bad.status_code == 400 and len(sent) == 1
     # a Realtime or simulated session can't open a Live call
-    monkeypatch.setattr("susunai_agents.voice_cfo.get_settings", lambda: Settings(model_provider="fake", _env_file=None))
+    monkeypatch.setattr("finance_agents.voice_cfo.get_settings", lambda: Settings(model_provider="fake", _env_file=None))
     fake_sid = (await start(api))["session_id"]
     assert (await connect(api, fake_sid)).status_code == 409 and len(sent) == 1
     assert (await connect(api, "vs_0000000000000000")).status_code == 404
@@ -175,7 +175,7 @@ async def test_upstream_errors_never_leak_the_key(api: httpx.AsyncClient, monkey
         res = await connect(api, (await start(api))["session_id"])
         assert res.status_code == 502 and SECRET_KEY not in res.text
     # live mode without a key is a clear 503 before anything is created
-    monkeypatch.setattr("susunai_agents.voice_cfo.get_settings", lambda: _live_settings(openai_api_key=""))
+    monkeypatch.setattr("finance_agents.voice_cfo.get_settings", lambda: _live_settings(openai_api_key=""))
     res = await api.post("/api/voice/session")
     assert res.status_code == 503 and "OPENAI_API_KEY" in res.json()["detail"]
 

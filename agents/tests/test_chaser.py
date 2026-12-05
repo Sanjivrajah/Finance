@@ -20,7 +20,7 @@ from finance_agents.chaser import (
     describe,
     template_draft,
 )
-from susunai_agents.orchestrator import Orchestrator
+from finance_agents.orchestrator import Orchestrator
 
 pytestmark = pytest.mark.usefixtures("engine")  # Slice 6c parity gate: python and langgraph engines
 
@@ -91,7 +91,7 @@ def test_missing_receipt_nudges_are_short_telegram_messages() -> None:
     assert first["body"].startswith("Hi Aisyah, boleh tolong hantar resit untuk bayaran RM 1,250.00 kepada Lim Chong Hardware pada 26 Nov?")
     assert "last call" in template_draft(ctx(**{**staff.__dict__, "attempt": 3}))["body"]
     en = template_draft(ctx(**{**staff.__dict__, "language": "en", "attempt": 2}))
-    assert en["body"].startswith("Hi Aisyah, reminder: Susun AI still needs the Lim Chong Hardware receipt (RM 1,250.00, 26 Nov).")
+    assert en["body"].startswith("Hi Aisyah, reminder: let jer still needs the Lim Chong Hardware receipt (RM 1,250.00, 26 Nov).")
     assert describe(staff)[0] == "Lim Chong Hardware · ask for receipt"
 
 
@@ -196,10 +196,11 @@ async def test_no_message_is_ever_automatic_even_with_rule_4_off(session) -> Non
     apex = (await session.execute(select(FollowUp).where(FollowUp.counterparty_name == "Apex Trading"))).scalar_one()
     approval = await agent.nudge(session, apex.id)
     assert (approval.tier, approval.status) == ("amber", "pending")
-    assert approval.payload_json["rule_key"] == "confident_and_small"  # the gate said green…
+    assert approval.payload_json["rule_key"] == "fallback"
     lim = (await session.execute(select(FollowUp).where(FollowUp.tab == "missing_receipt"))).scalar_one()
     staff = await agent.nudge(session, lim.id)
-    assert (staff.tier, staff.status) == ("amber", "pending")  # …but a message on your behalf always waits for you
+    assert (staff.tier, staff.status) == ("amber", "pending")
+    assert staff.payload_json["rule_key"] == "fallback"
     assert staff.payload_json["facts"]["is_external_message"] is False
 
 

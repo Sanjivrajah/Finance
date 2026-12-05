@@ -459,18 +459,18 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
         <div className="st-topbar">
           <header className="screen-header">
             <div>
-              <div className="breadcrumb">Finance · Configuration</div>
+              <div className="breadcrumb">let jer · Configuration</div>
               <h1 className="screen-title">Settings</h1>
             </div>
           </header>
         </div>
-        <div className="screen-loading muted">{error ? `Error: ${error}` : 'Loading settings…'}</div>
+        <div className="screen-loading muted">{error || 'Loading settings…'}</div>
+        {error && <LocalServices />}
       </div>
     )
   }
 
   const companyLabel = data.workspace.company_name || 'Kopi & Co'
-  const localTelegram = tab === 'telegram'
 
   return (
     <div className="screen settings-screen">
@@ -480,7 +480,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
             <div className="breadcrumb">{companyLabel} · Configuration</div>
             <h1 className="screen-title">Settings</h1>
           </div>
-          {!localTelegram && <div className="header-actions">
+          <div className="header-actions">
             {dirtyCount > 0 && (
               <>
                 <span className="sa-pill sa-pill--ask">
@@ -499,7 +499,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
             >
               <Icon name="check" size={14} /> {saving ? 'Saving…' : 'Save settings'}
             </button>
-          </div>}
+          </div>
         </header>
         <nav className="tabs tabs-flush" aria-label="Settings sections">
           {TABS.map((t) => (
@@ -522,7 +522,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
           {error && <div className="banner banner-danger">{error}</div>}
 
         {/* Status strip */}
-        {!localTelegram && <div className="st-status-strip">
+        <div className="st-status-strip">
           <div className="st-status-chip">
             <span className={`st-dot ${data.ai.model_provider === 'openai' ? 'on' : 'idle'}`} />
             <span>AI: <strong>{data.ai.model_provider === 'openai' ? data.ai.openai_model_default : 'Offline fake'}</strong></span>
@@ -539,7 +539,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
             <span className={`st-dot ${data.email.mail_provider !== 'fake' ? 'on' : 'idle'}`} />
             <span>Email: <strong>{data.email.mail_provider}</strong> / <strong>{data.workers.mail_poll ? 'IMAP live' : data.email.mail_inbound_provider}</strong></span>
           </div>
-        </div>}
+        </div>
 
         {/* ============================================================ TAB 1: AI & SPEED */}
         {tab === 'ai' && (
@@ -616,7 +616,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
                     onChange={(e) => setField('openai_reasoning_effort', e.target.value)}
                   >
                     {data.options.reasoning_efforts.map((o) => (
-                      <option key={o.value || 'default'} value={o.value}>
+                      <option key={o.value} value={o.value}>
                         {o.label}
                       </option>
                     ))}
@@ -698,7 +698,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
                     onChange={(e) => setField('openai_voice_reasoning_effort', e.target.value)}
                   >
                     {data.options.reasoning_efforts.map((o) => (
-                      <option key={o.value || 'default'} value={o.value}>
+                      <option key={o.value} value={o.value}>
                         {o.label}
                       </option>
                     ))}
@@ -734,7 +734,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
                     onChange={(e) => setField('openai_live_backend_reasoning_effort', e.target.value)}
                   >
                     {data.options.reasoning_efforts.map((o) => (
-                      <option key={o.value || 'default'} value={o.value}>
+                      <option key={o.value} value={o.value}>
                         {o.label}
                       </option>
                     ))}
@@ -750,7 +750,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
                     onChange={(e) => setField('openai_live_service_tier', e.target.value)}
                   >
                     {data.options.service_tiers.map((o) => (
-                      <option key={o.value || 'default'} value={o.value}>
+                      <option key={o.value} value={o.value}>
                         {o.label}
                       </option>
                     ))}
@@ -840,8 +840,8 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
         )}
 
         {/* ============================================================ TAB 2: TELEGRAM */}
-        {localTelegram && <TelegramIntake onOpenAudit={onOpenAudit} />}
-        {tab === 'telegram' && !localTelegram && (
+        {tab === 'telegram' && <TelegramIntake refreshKey={refreshKey} onOpenAudit={onOpenAudit} />}
+        {tab === 'telegram' && (
           <div className="st-stack">
             <section className="st-card">
               <div className="st-card-head">
@@ -1447,13 +1447,13 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
                 <div>
                   <h2 className="st-card-title">Orchestrator Engine (Advanced)</h2>
                   <p className="st-card-sub">
-                    Changes apply to this browser preview. Local diagnostic settings are managed separately.
+                    Saved to <code className="mono-id">{data.env_file}</code>. Worker settings take effect immediately.
                   </p>
                 </div>
               </div>
               <div className="st-grid">
                 <div className="st-field st-span-2">
-                  <label className="st-label">Finance Controller Engine</label>
+                  <label className="st-label">Finance controller engine</label>
                   <div className="segmented">
                     <button
                       type="button"

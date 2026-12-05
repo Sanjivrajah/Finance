@@ -7,11 +7,11 @@ Use [local development](local-development.md) to start the API with the demo see
 | Action | Expected result |
 | --- | --- |
 | Use **Capture** to upload the [99 Speed Mart receipt](../samples/99speedmart-cleaning-supplies.pdf). | Green. See the auto-posted record, then select **Open** to inspect its extracted fields, rule, and source in Approvals. |
-| Upload the [faded Econsave receipt](../samples/econsave-faded-receipt.pdf). | Amber. Open the approval, pick one of the proposed amounts, and see the choice recorded in **Audit & Policy → Audit trail**. |
+| Upload the [faded Econsave receipt](../samples/econsave-faded-receipt.pdf). | Amber. Open the approval, pick one of the proposed amounts, and see the choice recorded in **Audit & History → Audit trail**. |
 | Upload the [seeded Syarikat Maju duplicate](../samples/syarikat-maju-INV-204.pdf), or upload the 99 Speed Mart receipt again. | Red. The new capture shows a duplicate hold and links back to the earlier record. An identical file reuses the original stored bytes. |
 | Open **Settings → Telegram → Simulate Telegram receipt**. | The synthetic Lim Chong receipt enters the shared capture flow. Select **Open audit trail** to see its source and recorded steps. |
 | Select **Capture → Simulate invoice email**. | The synthetic email's invoice is filed through the same flow. Select **Open audit trail** to see the email capture. |
-| Select **Capture → Bank statement (CSV)** and upload the [sample Maybank statement](../samples/maybank-statement-nov-2026.csv). | The summary counts new and previously imported lines, matches, missing receipts, and mismatches. Upload the same statement again to verify that it adds zero new lines. The Ledger screen still uses preview data. |
+| Select **Capture → Bank statement (CSV)** and upload the [sample Maybank statement](../samples/maybank-statement-nov-2026.csv). | The summary counts new and previously imported lines, matches, missing receipts, and mismatches. Upload the same statement again to verify that it adds zero new lines. Open Records to see the imported lines and reconciliation results. |
 
 ## How evidence is handled
 
