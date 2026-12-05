@@ -1,7 +1,7 @@
 """Workspace-scoped operations available to a Scheduled Tasks Studio run."""
 
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Literal, TypedDict
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +10,18 @@ from backend.models import Approval, Document, FollowUp, Transaction
 from backend.services import chaser
 from backend.services.audit import record_step
 from backend.services.receivables import Balance, verified_balance
+
+
+class InvoiceFinding(TypedDict):
+    transaction_id: int
+    record_code: str
+    invoice_ref: str
+    customer: str
+    days_overdue: int
+    balance_sen: int | None
+    status: Literal["overdue", "preview", "draft", "pending", "approved", "held", "review", "paid"]
+    reason: str
+    approval_id: int | None
 
 
 async def _draft(session: AsyncSession, fu: FollowUp, balance: int, now: datetime) -> Approval:
@@ -64,12 +76,13 @@ async def _customer_email(session, txn):
     return customer.get("email") if isinstance(customer, dict) else None
 
 
-async def _finding(session, txn, *, now, draft, dry_run):
+async def _finding(session: AsyncSession, txn: Transaction, *, now: datetime, draft: bool,
+                   dry_run: bool) -> InvoiceFinding:
     fu = await chaser.find_for_transaction(session, "ar_overdue", txn.id, txn.workspace_id)
     if draft and not dry_run and fu is not None:
         fu = await chaser.get_follow_up(session, fu.id, txn.workspace_id, lock=True)
     balance = await verified_balance(session, txn)
-    row = {
+    row: InvoiceFinding = {
         "transaction_id": txn.id, "record_code": txn.record_code, "invoice_ref": txn.reference_no or txn.record_code,
         "customer": txn.counterparty_name or "Unknown customer", "days_overdue": (chaser.kl_date(now) - txn.due_date).days,
         "balance_sen": balance.amount_sen, "status": "overdue", "reason": balance.reason, "approval_id": None,
@@ -122,32 +135,64 @@ async def _finding(session, txn, *, now, draft, dry_run):
     return {**row, "status": "draft", "reason": "Drafted a reminder for owner approval.", "approval_id": approval.id}
 
 
-async def execute_steps(session: AsyncSession, workspace_id: int, steps: list[dict[str, Any]], *,
-                        dry_run: bool, now: datetime) -> dict[str, Any]:
-    """Run the validated overdue workflow in the caller's transaction, using a single as-of date."""
-    operations = [step["op"] for step in steps]
-    if operations not in (["list_overdue_invoices"], ["list_overdue_invoices", "draft_reminders"]):
-        raise ValueError("Choose a supported workflow beginning with an overdue-invoice check.")
-    days = steps[0]["days"]
-    if type(days) is not int or days < 0:
-        raise ValueError("Overdue days must be a non-negative whole number.")
-    draft = len(operations) == 2
-    cutoff = chaser.kl_date(now) - timedelta(days=days)
-    invoices = (await session.scalars(select(Transaction).where(
-        Transaction.workspace_id == workspace_id, Transaction.type == "invoice", Transaction.direction == "in",
-        Transaction.due_date < cutoff, Transaction.paid_at.is_(None), Transaction.approval_status.notin_(("rejected", "merged")),
-    ).order_by(Transaction.id))).all()
-    findings = []
-    for invoice in invoices:
-        finding = await _finding(session, invoice, now=now, draft=draft, dry_run=dry_run)
-        if finding["status"] != "paid":
-            findings.append(finding)
-    history = [{"op": operations[0], "status": "completed", "reason": f"Found {len(findings)} invoice(s) more than {days} days overdue."}]
-    if draft:
-        history.append({"op": operations[1], "status": "completed" if findings else "skipped",
-                        "reason": "Checked each finding for a reminder." if findings else "No overdue invoices met the condition."})
-    return {"steps": history, "findings": findings, "approval_ids": [r["approval_id"] for r in findings if r["approval_id"]],
-            "outcome": "incomplete" if any(r["status"] == "review" or r["balance_sen"] is None for r in findings) else "completed"}
+class SkillToolError(ValueError):
+    """A requested tool or record falls outside the owner's activated scope."""
+
+
+class InvoiceSkillTools:
+    """The complete invoice tool surface available to one run, bound to its saved permissions."""
+
+    def __init__(self, session: AsyncSession, workspace_id: int, definition: dict, *, dry_run: bool, now: datetime):
+        self.session = session
+        self.workspace_id = workspace_id
+        self.now = now
+        self.dry_run = dry_run
+        self.days = definition["overdue_days"]
+        if type(self.days) is not int or not 0 <= self.days <= 3650:
+            raise ValueError("Choose an overdue threshold between 0 and 3650 days.")
+        self.allowed_tools = frozenset(definition["allowed_tools"])
+        if not self.allowed_tools <= {"list_overdue_invoices", "inspect_invoice", "draft_reminder"}:
+            raise ValueError("The skill requests an unavailable tool.")
+        self.listed_ids: set[int] = set()
+        self.inspected_ids: set[int] = set()
+
+    def _eligible(self):
+        return select(Transaction).where(
+            Transaction.workspace_id == self.workspace_id, Transaction.type == "invoice", Transaction.direction == "in",
+            Transaction.due_date < chaser.kl_date(self.now) - timedelta(days=self.days),
+            Transaction.paid_at.is_(None), Transaction.approval_status.notin_(("rejected", "merged")),
+        )
+
+    async def invoke(self, tool: str, invoice_id: int | None) -> list[InvoiceFinding] | InvoiceFinding:
+        if tool not in self.allowed_tools:
+            raise SkillToolError("The saved skill has no permission to use this tool.")
+        if tool == "list_overdue_invoices":
+            if invoice_id is not None:
+                raise SkillToolError("The invoice list accepts no record ID.")
+            invoices = (await self.session.scalars(self._eligible().order_by(Transaction.id))).all()
+            rows = []
+            for txn in invoices:
+                row = await _finding(self.session, txn, now=self.now, draft=False, dry_run=True)
+                if row["status"] != "paid":
+                    rows.append(row)
+            self.listed_ids = {row["transaction_id"] for row in rows}
+            return rows
+        if type(invoice_id) is not int or invoice_id not in self.listed_ids:
+            raise SkillToolError("Choose an invoice returned by this run's scoped search.")
+        if tool == "draft_reminder" and invoice_id not in self.inspected_ids:
+            raise SkillToolError("Inspect the invoice and its existing approval before drafting.")
+        txn = await self.session.scalar(self._eligible().where(Transaction.id == invoice_id)
+                                       .execution_options(populate_existing=True))
+        if txn is None:
+            raise SkillToolError("The invoice no longer meets this skill's scope.")
+        # Inspection uses the same checks as a draft, without changing follow-ups or approvals.
+        preview = self.dry_run or tool == "inspect_invoice"
+        row = await _finding(self.session, txn, now=self.now, draft=True, dry_run=preview)
+        if tool == "inspect_invoice":
+            self.inspected_ids.add(invoice_id)
+            if row["status"] == "preview":
+                row = {**row, "status": "overdue", "reason": "Verified unpaid balance. A new reminder can be drafted."}
+        return row
 
 
 async def set_invoice_hold(session: AsyncSession, workspace_id: int, transaction_id: int, reason: str | None, *, now: datetime):

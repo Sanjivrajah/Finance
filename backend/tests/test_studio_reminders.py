@@ -6,8 +6,12 @@ from sqlalchemy import func, select
 from backend.models import Approval, BankLine, Transaction
 from backend.services import chaser, studio_operations as studio
 
+from backend.services.studio_skill import make_overdue_skill
+from finance_agents.studio_runner import run_skill
+
 pytestmark = pytest.mark.db
-STEPS = [{"op": "list_overdue_invoices", "days": 30}, {"op": "draft_reminders", "when": "has_findings"}]
+SKILL = {"skill_file": make_overdue_skill(30, True), "overdue_days": 30,
+         "allowed_tools": ["list_overdue_invoices", "inspect_invoice", "draft_reminder"]}
 
 
 async def _invoice(session, frozen):
@@ -25,7 +29,7 @@ def _payment(txn, amount, key, *, method="reference"):
 
 
 async def _run(session, frozen, txn, dry_run=False):
-    result = await studio.execute_steps(session, txn.workspace_id, STEPS, dry_run=dry_run, now=frozen.now())
+    result = await run_skill(session, txn.workspace_id, SKILL, dry_run=dry_run, now=frozen.now())
     return next(row for row in result["findings"] if row["transaction_id"] == txn.id)
 
 
