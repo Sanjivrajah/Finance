@@ -17,6 +17,7 @@ from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, StringConstraints
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from starlette.applications import Starlette
 
+from backend.ask_jer.workspace_tools import CARD, register_workspace_tools
 from backend.ask_jer.endpoints import IssuerOrigin, McpUrl
 from backend.ask_jer.grants import LetJerTokenVerifier
 from backend.ask_jer.oauth import APPROVALS_SCOPE, JWTVerifier, READ_SCOPE, SUPPORTED_SCOPES
@@ -44,6 +45,7 @@ class AskJerSettings(BaseSettings):
     )
 
     mcp_url: McpUrl
+    shared_files: bool = True
     oauth_issuer: IssuerOrigin | None = None
 
 
@@ -103,6 +105,7 @@ def create_mcp_app(settings: AskJerSettings | None = None) -> Starlette:
 
     ui = Apps()
     ui.add_html_resource(WIDGET_URI, WIDGET_FILE.read_text(encoding="utf-8"), title="Overdue customer invoices")
+    ui.add_html_resource(CARD, Path(__file__).with_name("workspace-action.html").read_text(), title="Review workspace action")
     read_only = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
     security = {"securitySchemes": [{"type": "oauth2", "scopes": [READ_SCOPE]}]}
 
@@ -216,7 +219,7 @@ def create_mcp_app(settings: AskJerSettings | None = None) -> Starlette:
                 total = await chaser.count_customer_invoices(session, workspace_id)
         return CustomerInvoiceCount(total=total)
 
-    @server.tool(annotations=read_only, meta={"securitySchemes": [{"type": "oauth2", "scopes": list(SUPPORTED_SCOPES)}]})
+    @server.tool(annotations=read_only, meta={"ui": {"resourceUri": CARD}, "securitySchemes": [{"type": "oauth2", "scopes": [READ_SCOPE, APPROVALS_SCOPE]}]})
     async def list_pending_approvals(
         limit: Annotated[int, Field(ge=1, le=50)] = 20,
         offset: Annotated[int, Field(ge=0, le=2147483647)] = 0,
@@ -226,7 +229,7 @@ def create_mcp_app(settings: AskJerSettings | None = None) -> Starlette:
         if token is None or APPROVALS_SCOPE not in token.scopes:
             metadata_url = build_resource_metadata_url(settings.mcp_url)
             challenge = (
-                f'Bearer error="insufficient_scope", scope="{" ".join(SUPPORTED_SCOPES)}", '
+                f'Bearer error="insufficient_scope", scope="{" ".join((READ_SCOPE, APPROVALS_SCOPE))}", '
                 f'resource_metadata="{metadata_url}"'
             )
             return CallToolResult(is_error=True, content=[TextContent(
@@ -249,6 +252,8 @@ def create_mcp_app(settings: AskJerSettings | None = None) -> Starlette:
         """Identify the signed-in Ask Jer account."""
         subject, _ = await authorized_identity()
         return Profile(id=sha256(f"{identity_issuer}\0{subject}".encode()).hexdigest())
+
+    register_workspace_tools(server, authorized_identity, settings.mcp_url, shared_files=settings.shared_files)
 
     app = server.streamable_http_app(
         stateless_http=True,

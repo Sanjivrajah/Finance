@@ -16,7 +16,7 @@ from mcp.client.streamable_http import streamable_http_client
 from sqlalchemy import text
 
 from backend.app import create_app
-from backend.ask_jer.oauth import APPROVALS_SCOPE, READ_SCOPE
+from backend.ask_jer.oauth import APPROVALS_SCOPE, READ_SCOPE, SUPPORTED_SCOPES
 from backend.ask_jer.server import create_mcp_app
 from backend.config import get_settings
 from backend.db import get_database_engine
@@ -170,7 +170,7 @@ async def test_chatgpt_connects_to_the_signed_in_owners_invoices(connection, ses
 
         async with httpx.AsyncClient(transport=web_transport, base_url=ISSUER) as client:
             metadata = (await client.get("/.well-known/oauth-authorization-server")).json()
-            assert metadata["scopes_supported"] == [READ_SCOPE, APPROVALS_SCOPE]
+            assert metadata["scopes_supported"] == list(SUPPORTED_SCOPES)
             assert metadata["issuer"] == ISSUER
             assert metadata["authorization_endpoint"] == ISSUER + "/api/oauth/authorize"
             assert metadata["token_endpoint"] == ISSUER + "/api/oauth/token"

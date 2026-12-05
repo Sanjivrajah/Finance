@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.tenancy import current_workspace
+from backend.tenancy import current_workspace, request_source
 from backend.core.events import event_bus
 from backend.models import AuditEvent
 
@@ -50,6 +50,8 @@ async def record_step(
     publish: bool = True,
 ) -> AuditEvent:
     workspace_id = current_workspace() if workspace_id is None else workspace_id
+    if source := request_source():
+        details = {**(details or {}), "source_channel": source}
     event = AuditEvent(
         workspace_id=workspace_id,
         record_code=record_code,

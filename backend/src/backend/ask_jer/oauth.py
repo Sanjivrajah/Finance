@@ -7,7 +7,9 @@ from mcp.server.auth.provider import AccessToken
 
 READ_SCOPE = "finance:invoices:read"
 APPROVALS_SCOPE = "finance:approvals:read"
-SUPPORTED_SCOPES = (READ_SCOPE, APPROVALS_SCOPE)
+WORKSPACE_READ = "finance:workspace:read"
+WORKSPACE_WRITE = "finance:workspace:write"
+SUPPORTED_SCOPES = (READ_SCOPE, APPROVALS_SCOPE, WORKSPACE_READ, WORKSPACE_WRITE)
 
 
 def canonical_scope(value: str) -> str | None:
