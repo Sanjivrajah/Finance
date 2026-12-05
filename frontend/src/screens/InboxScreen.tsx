@@ -93,7 +93,8 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
   const [tab, setTab] = useState<InboxTab>('all')
   const [composingInvoice, setComposingInvoice] = useState(false)
   const [search, setSearch] = useState('')
-  const [list, setList] = useState<InboxListResponse | null>(null)
+  const [loadedList, setLoadedList] = useState<{ response: InboxListResponse; refreshKey: number } | null>(null)
+  const list = loadedList?.response
   const [mailStatus, setMailStatus] = useState<MailStatus | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [detail, setDetail] = useState<InboxThreadDetail | null>(null)
@@ -141,10 +142,10 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
     fetchInboxThreads(tab, search)
       .then((res) => {
         if (cancelled) return
-        setList(res)
+        setLoadedList({ response: res, refreshKey })
         setError(null)
-        if (!composing && res.threads.length > 0) {
-          setSelectedId((cur) => (cur && res.threads.some((t) => t.id === cur) ? cur : res.threads[0].id))
+        if (!composing) {
+          setSelectedId((cur) => (cur && res.threads.some((t) => t.id === cur) ? cur : res.threads[0]?.id ?? null))
         }
       })
       .catch((err: unknown) => !cancelled && setError(err instanceof Error ? err.message : 'Could not load inbox'))
@@ -153,10 +154,14 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
     }
   }, [tab, search, refreshKey, composing])
 
+  const activeThreadId = loadedList?.refreshKey === refreshKey && list?.threads.some((thread) => thread.id === selectedId)
+    ? selectedId
+    : null
+
   useEffect(() => {
-    if (!selectedId || composing) return
+    if (!activeThreadId || composing) return
     let cancelled = false
-    fetchInboxThread(selectedId)
+    fetchInboxThread(activeThreadId)
       .then((d) => {
         if (!cancelled) setDetail(d)
       })
@@ -166,7 +171,7 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
     return () => {
       cancelled = true
     }
-  }, [selectedId, refreshKey, composing])
+  }, [activeThreadId, composing])
 
   const shownDetail = !composing && detail && detail.id === selectedId ? detail : null
 
