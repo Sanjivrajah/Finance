@@ -140,6 +140,7 @@ class AuditEvent(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspace_settings.id"), index=True)
+    investigation_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
     record_code: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)
     transaction_id: Mapped[int | None] = mapped_column(ForeignKey("transactions.id"), nullable=True)
     # channel | agent | policy | human | system

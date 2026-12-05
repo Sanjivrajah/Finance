@@ -93,11 +93,12 @@ async def test_audit_is_idempotent(session) -> None:
     links = await _count(session, ProofLink)
     summary = await _auditor().audit(session)
     assert (summary.matched, summary.created, summary.merged, summary.evaluated) == (0, 0, 0, [])
-    assert await _count(session, AuditEvent) == events and await _count(session, ProofLink) == links
-    # even when told to re-check a transaction, an unchanged proof state writes nothing
+    assert await _count(session, AuditEvent) == events + 1 and await _count(session, ProofLink) == links
+    # Each execution gets a run receipt. Rechecking unchanged proof adds no transaction steps.
     ayam = await _txn(session, "SA-0414")
     again = await _auditor().audit(session, hint_txn_ids=[ayam.id])
-    assert again.evaluated == [] and await _count(session, AuditEvent) == events
+    assert again.evaluated == [] and await _count(session, AuditEvent) == events + 2
+    assert summary.run_id != again.run_id
 
 
 # ------------------------------------------------------------------------------------ policy gate
@@ -318,6 +319,9 @@ async def test_model_failure_degrades_to_exact_rules(session, monkeypatch) -> No
     await _import(session, f"Date,Description,Debit,Credit\n{_dmy(day)},TRF 7712,\"700.00\",\n{_dmy(day)},DuitNow to Lim Chong Hardware,\"1,251.00\",\n")
     summary = await _auditor(reasoner).audit(session)
     assert summary.llm_error and "network down" in summary.llm_error
+    run = await session.get(AuditEvent, int(summary.run_id.removeprefix("RUN-")))
+    assert run.details_json["outcome"] == "incomplete"
+    assert "SA-9003" in run.details_json["record_codes"]
     assert summary.matched == 1 and summary.by_method == {"amount_date": 1}  # exact rules still worked
     assert summary.created == 1
     skipped = (await session.execute(select(AuditEvent).where(AuditEvent.step_title == "Skipped the AI matching step"))).scalars().all()
@@ -376,3 +380,26 @@ def test_openai_reasoner_uses_the_agents_sdk_with_structured_output(monkeypatch)
     assert captured["kw"]["run_config"].tracing_disabled is True
     schema = agents.AgentOutputSchema(auditor_mod._Plan).json_schema()
     assert schema["required"] == ["matches"]
+
+
+async def test_failed_commit_leaves_one_failed_run(session, monkeypatch) -> None:
+    commit = session.commit
+    attempts = 0
+
+    async def fail_once():
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise RuntimeError("could not commit")
+        await commit()
+
+    monkeypatch.setattr(session, "commit", fail_once)
+    with pytest.raises(RuntimeError, match="could not commit"):
+        await _auditor().audit(session, trigger="manual")
+    runs = list(await session.scalars(select(AuditEvent).where(
+        AuditEvent.investigation_id == "bank-reconciliation",
+        AuditEvent.details_json["trigger"].astext == "manual",
+    )))
+    assert len(runs) == 1
+    assert runs[0].details_json["outcome"] == "failed"
+    assert runs[0].details_json["finding_count"] is None

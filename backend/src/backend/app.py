@@ -15,7 +15,7 @@ from backend.email_intake import email_intake_lifespan, register_email_intake
 from backend.follow_up_runtime import follow_up_lifespan
 from backend.invoice_integration import invoice_lifespan, mount_invoicing
 from backend.receipt_capture import initialize_workspace, register_capture_routes
-from backend.routes import agents, dashboard, follow_ups, treasury
+from backend.routes import agents, brain, dashboard, follow_ups, treasury, voice
 from backend.telegram_intake import register_telegram_routes, telegram_lifespan
 
 
@@ -64,7 +64,7 @@ def create_app() -> FastAPI:
     register_capture_routes(application)
     register_telegram_routes(application)
     register_email_intake(application)
-    for module in (follow_ups, dashboard, treasury, agents):
+    for module in (follow_ups, dashboard, treasury, agents, voice, brain):
         application.include_router(module.router, prefix="/api")
     mount_invoicing(application)
     return application

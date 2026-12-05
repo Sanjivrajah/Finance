@@ -2,12 +2,13 @@ import type { InvoiceDraftInput, InvoiceRecord, InvoiceTemplatePatch, InvoiceTem
 import { invoiceTotals } from './invoiceAmounts'
 // The invoice design screen is an explicit, session-only design preview.
 let currentTemplate: InvoiceTemplate = {
-  layout_style: 'classic', accent_color: '#1B6FD0', company_name: 'Finance',
-  ssm_number: '', company_address: '', company_email: '', company_phone: '',
-  logo_url: null, show_logo: true, invoice_prefix: 'INV-', next_number: 1,
-  next_invoice_number: 'INV-1', default_terms_days: 14, default_sst_pct: 0,
-  bank_name: '', bank_account_name: '', bank_account_no: '', show_duitnow_qr: false,
-  duitnow_id: '', footer_notes: '', updated_at: null,
+  layout_style: 'classic', accent_color: '#1D4ED8', company_name: 'Kopi & Co Sdn Bhd',
+  ssm_number: '', company_address: '', company_email: 'billing@kopico.example', company_phone: '',
+  logo_url: null, show_logo: true, invoice_prefix: 'INV-', next_number: 1052,
+  next_invoice_number: 'INV-1052', default_terms_days: 14, default_sst_pct: 0,
+  bank_name: '', bank_account_name: '', bank_account_no: '', show_duitnow_qr: true,
+  duitnow_id: '', updated_at: null,
+  footer_notes: 'Thank you for your business. Please include the invoice number in your payment reference.',
 }
 let drafts: InvoiceRecord[] = []
 

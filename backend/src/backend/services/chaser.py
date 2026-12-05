@@ -29,7 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.config import get_settings
 from backend.core import clock
 from backend.core.policy import PolicyFacts, evaluate_policy
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, BankLine, Document, EmailMessage, FollowUp, ProofLink, Transaction
+from backend.models import DEFAULT_WORKSPACE_ID, Approval, AuditEvent, BankLine, Document, EmailMessage, FollowUp, ProofLink, Transaction
 from backend.services import policy_store
 from backend.services.audit import queue_event, record_step
 
@@ -211,6 +211,29 @@ async def pending_approval(session: AsyncSession, fu: FollowUp) -> Approval | No
         .limit(1)
     )
     return (await session.execute(stmt)).scalar_one_or_none()
+
+
+async def changed_reminder_state(
+    session: AsyncSession, fu_id: int, after_event: int, approval_id: int | None, workspace_id: int,
+) -> str | None:
+    """Hold the decision lock through confirmation. Report intervening decisions, including an Undo."""
+    fu = await get_follow_up(session, fu_id, workspace_id, lock=True)
+    stmt = (
+        select(Approval.status)
+        .join(AuditEvent, AuditEvent.details_json["approval_id"].as_integer() == Approval.id)
+        .where(
+            Approval.follow_up_id == fu.id, Approval.action_type.in_(MESSAGE_ACTIONS),
+            AuditEvent.workspace_id == workspace_id, AuditEvent.id > after_event, AuditEvent.actor_type == "human",
+        )
+        .order_by(AuditEvent.id.desc()).limit(1)
+    )
+    state = await session.scalar(stmt)
+    if state is not None or approval_id is None:
+        return state
+    current = await pending_approval(session, fu)
+    if current is not None and current.id == approval_id and current.status == "pending":
+        return None
+    return await session.scalar(select(Approval.status).where(Approval.id == approval_id)) or "unavailable"
 
 
 async def approval_in_state(session: AsyncSession, fu: FollowUp, *states: str) -> Approval | None:
@@ -1305,11 +1328,19 @@ async def close(
 ) -> None:
     assert status in CLOSED_STATUSES
     stamp = at or now
+    txn = await txn_of(session, fu)
     if fu.send_after is not None:
         scheduled = await approval_in_state(session, fu, "scheduled")
         if scheduled is not None:
             scheduled.payload_json = {**(scheduled.payload_json or {}), "send_state": "cancelled", "send_after": None}
             scheduled.decision_note = reason
+            await record_step(
+                session, actor_type=actor_type, actor_name=actor_name,
+                step_title="Cancelled the approved reminder", summary=reason,
+                details={"follow_up_id": fu.id, "approval_id": scheduled.id, "reason": reason,
+                         "send_state": "cancelled"},
+                at=at, **_common(fu, txn, publish),
+            )
     for approval in list(
         (
             await session.execute(
@@ -1333,7 +1364,6 @@ async def close(
     append(fu, conversation_entry(at=stamp, who=actor_name if actor_type == "human" else "Susun AI", direction="note",
                                   channel="app", text=reason, meta=title))  # fmt: skip
     await session.flush()
-    txn = await txn_of(session, fu)
     await record_step(
         session,
         actor_type=actor_type,

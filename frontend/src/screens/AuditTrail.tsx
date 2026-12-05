@@ -39,6 +39,7 @@ interface Crumb {
 }
 
 function crumbFor(step: AuditStep): Crumb {
+  if (step.details?.send_state === 'cancelled') return { label: 'Cancelled', icon: 'x' }
   switch (step.actor_type) {
     case 'channel':
       return { label: step.actor_name, icon: CHANNEL_ICONS[step.actor_name] ?? 'globe' }
@@ -87,21 +88,6 @@ function actorClass(step: AuditStep): string {
 /** Display audit ID for a step: record code + its position in the append-only trail (SA-0412-03). */
 function stepAuditId(recordCode: string, index: number): string {
   return `${recordCode}-${String(index + 1).padStart(2, '0')}`
-}
-
-function exportCsv(rec: AuditRecord) {
-  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const header = ['record_code', 'time', 'actor_type', 'actor', 'step', 'summary', 'tier']
-  const lines = rec.steps.map((s) =>
-    [rec.record_code, s.at, s.actor_type, s.actor_name, s.step_title, s.summary, s.tier].map(esc).join(','),
-  )
-  const blob = new Blob([[header.join(','), ...lines].join('\n')], { type: 'text/csv' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `${rec.record_code}-audit-trail.csv`
-  link.click()
-  URL.revokeObjectURL(url)
 }
 
 export function AuditTrail({ refreshKey, focus, onOpenLedger }: Props) {
@@ -160,7 +146,7 @@ export function AuditTrail({ refreshKey, focus, onOpenLedger }: Props) {
             <Icon name="search" size={14} />
             <input
               type="search"
-              placeholder="Search ID, supplier, agent or person"
+              placeholder="Search records, runs or people"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Search audit records"
@@ -205,7 +191,7 @@ export function AuditTrail({ refreshKey, focus, onOpenLedger }: Props) {
                 </span>
                 <span className="record-sub">
                   <span>
-                    <span className="mono-num">{formatRM(r.amount_sen)}</span> · {r.step_count} steps
+                    {r.amount_sen === null ? 'Investigation run' : <span className="mono-num">{formatRM(r.amount_sen)}</span>} · {r.step_count} {r.step_count === 1 ? 'step' : 'steps'}
                   </span>
                   {r.last_at && (
                     <span className="record-when" title={r.last_at}>
@@ -228,6 +214,7 @@ export function AuditTrail({ refreshKey, focus, onOpenLedger }: Props) {
 
 function RecordDetail({ record, onOpenLedger }: { record: AuditRecord; onOpenLedger?: (transactionId: number) => void }) {
   const [preview, setPreview] = useState<{ url: string; mediaType: string | null } | null>(null)
+  const transactionId = record.transaction_id
   const crumbs = pipeline(record.steps)
   const fileStep = record.steps.find((s) => s.actor_type === 'channel')
   const mediaType = (fileStep?.details?.media_type as string | null | undefined) ?? null
@@ -238,24 +225,24 @@ function RecordDetail({ record, onOpenLedger }: { record: AuditRecord; onOpenLed
         <div>
           <div className="record-meta">
             <span>
-              Record <span className="mono-id">{record.record_code.replace('SA-', '')}</span>
+              {record.transaction_id === null ? 'Investigation run' : 'Record'} <span className="mono-id">{record.record_code}</span>
             </span>
             <span className="lock-pill">
               <AuditSealVisual recordKey={record.record_code} /> Can’t be edited
             </span>
           </div>
           <h2 className="detail-title">
-            {record.title} · <span className="mono-num">{formatRM(record.amount_sen)}</span>
+            {record.title}{record.amount_sen !== null && <> · <span className="mono-num">{formatRM(record.amount_sen)}</span></>}
           </h2>
-          {onOpenLedger && (
-            <button type="button" className="link-btn ap-ledger-link" onClick={() => onOpenLedger(record.transaction_id)}>
+          {onOpenLedger && transactionId !== null && (
+            <button type="button" className="link-btn ap-ledger-link" onClick={() => onOpenLedger(transactionId)}>
               Open in Ledger <Icon name="external" size={12} />
             </button>
           )}
         </div>
-        <button type="button" className="btn-secondary ap-export" onClick={() => exportCsv(record)}>
+        <a className="btn-secondary ap-export" href={`/api/audit/${encodeURIComponent(record.record_code)}/export.csv`} download>
           <Icon name="download" size={14} /> Export trail
-        </button>
+        </a>
       </div>
 
       <div className="pipeline" aria-label="Agent pipeline">
@@ -297,6 +284,11 @@ function RecordDetail({ record, onOpenLedger }: { record: AuditRecord; onOpenLed
                 </span>
               </div>
               {s.summary && <div className="muted">{s.summary}</div>}
+              {typeof s.details?.investigation_id === 'string' && <RunDetails details={s.details} />}
+              {s.details?.send_state === 'cancelled' && (
+                <a className="link-btn" href={`#approvals/${s.details.approval_id}`}>Approval #{String(s.details.approval_id)}</a>
+              )}
+              {s.details?.changes != null && <FieldChanges changes={s.details.changes} />}
               {Array.isArray(s.details?.fields) && (
                 <ExtractionTable
                   fields={s.details!.fields as FieldReading[]}
@@ -331,6 +323,40 @@ function RecordDetail({ record, onOpenLedger }: { record: AuditRecord; onOpenLed
         </div>
       )}
     </div>
+  )
+}
+
+function FieldChanges({ changes }: { changes: unknown }) {
+  if (!changes || typeof changes !== 'object') return null
+  const rows = Object.entries(changes).flatMap(([field, change]) => {
+    if (!change || typeof change !== 'object') return []
+    const values = 'from' in change ? [change.from, change.to] : [change.before, change.after]
+    if (values.every(value => value === undefined)) return []
+    const formatted = values.map(value =>
+      field === 'amount_sen' && typeof value === 'number' ? formatRM(value) : String(value ?? '—')
+    )
+    return (
+      <div key={field}>
+        <dt>{field === 'amount_sen' ? 'Amount' : field.replaceAll('_', ' ')}</dt>
+        <dd>{formatted.join(' → ')}</dd>
+      </div>
+    )
+  })
+  return rows.length ? <dl className="audit-facts">{rows}</dl> : null
+}
+
+function RunDetails({ details }: { details: Record<string, unknown> }) {
+  const records = details.record_codes as string[]
+  const approvals = details.approval_ids as number[]
+  return (
+    <dl className="audit-facts">
+      <div><dt>Investigation</dt><dd>{String(details.investigation_id)} · Version {String(details.version)}</dd></div>
+      <div><dt>Trigger</dt><dd>{String(details.trigger).replaceAll('_', ' ')}</dd></div>
+      {records.length > 0 && <div><dt>Related records</dt><dd>{records.map(code =>
+        <a key={code} href={`#audit/${code}`}>{code}</a>)}</dd></div>}
+      {approvals.length > 0 && <div><dt>Related approvals</dt><dd>{approvals.map(id =>
+        <a key={id} href={`#approvals/${id}`}>#{id}</a>)}</dd></div>}
+    </dl>
   )
 }
 
