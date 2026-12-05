@@ -26,7 +26,7 @@ In a terminal, start the API with the demo seed and the two inbound simulators e
 
 ## Start the web app
 
-In another terminal, run these commands and open [Finance](http://localhost:5173).
+In another terminal, run these commands and open the [local finance workspace](http://localhost:5173/#mission-control). The [account landing page](http://localhost:5173/auth) previews email sign-in and sign-up.
 
 ```bash
 (cd frontend && npm ci && VITE_RECEIPT_API=true npm run dev)

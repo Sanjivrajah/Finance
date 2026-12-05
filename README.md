@@ -30,7 +30,20 @@ Start the API and Postgres using [Local development](docs/local-development.md).
 
 Set `VOICE_PROVIDER=fake` on the API for typed Voice CFO sessions without credentials. Use `openai` for Realtime or `live` for GPT-Live with a configured OpenAI key. Ask Finance uses `/api/voice`. Set `FINANCE_INVOICE_WORKER=1` for invoice delivery and the invoice-specific `/api/invoices/voice` endpoints.
 
-Open [Finance](http://localhost:5173). Select **Capture** to add evidence or **Ask Finance** to open the assistant.
+Open [let jer](http://localhost:5173) for the account landing page. Open the [local finance workspace](http://localhost:5173/#mission-control) to capture evidence or use the assistant while backend authentication is in development.
+
+### Email and password frontend
+
+The public pages are `/auth`, `/auth/sign-in`, and `/auth/sign-up`. The default frontend preview validates sample entries locally and shows a completion message. It sends no credentials and creates no account or session. Existing workspace deep links still open directly during this frontend phase.
+
+To connect the forms, set `VITE_AUTH_API=true` when starting Vite or building the frontend. The existing Vite proxy forwards same-origin `/api` requests to FastAPI.
+
+| Request | Expected backend behavior |
+| --- | --- |
+| `POST /api/auth/sign-up` | Accept JSON with `email` and `password`, create the account, and start its session. The form requires at least eight password characters and a matching confirmation. Only email and password are sent. |
+| `POST /api/auth/sign-in` | Accept the same JSON and start a session for valid credentials. |
+
+Both endpoints should return **204 No Content** with an HttpOnly session cookie on success. The frontend then opens `/#mission-control`. The forms handle 401 for invalid credentials, 409 for a sign-up conflict, 422 for invalid input, 429 for too many attempts, and service or connection failures in place. The backend owns password validation, session handling, and authorization for workspace data.
 
 For the live demo, follow [Local development](docs/local-development.md) to start Postgres, the API, and Vite and try Follow-ups, Inbox, and Invoice Design. Follow [Intake and approvals](docs/intake-and-approvals.md) to try a clean receipt, review an ambiguous total, and repeat a bank import using the [synthetic samples](samples/).
 
