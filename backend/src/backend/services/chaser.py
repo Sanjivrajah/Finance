@@ -456,7 +456,7 @@ async def sync(
     )
     for fu in list((await session.execute(stmt.order_by(FollowUp.id))).scalars()):
         txn = await txn_of(session, fu)
-        if txn is None or fu.send_after is not None:
+        if txn is None or (fu.send_after is not None and fu.tab != "missing_receipt"):
             continue
         if fu.tab == "ar_overdue":
             reason = await _receivable_payment_reason(session, fu, txn)
