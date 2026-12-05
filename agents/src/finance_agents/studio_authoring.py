@@ -107,6 +107,7 @@ class Proposal(BaseModel):
 # Business phrases that point to evidence or app capabilities even when an owner uses
 # different words from the catalog. All returned IDs must also exist on the running app.
 INTENTS = {
+    "decide_follow_up_send": r"\b(?:send|deliver)\b[^.;\n]{0,40}\breminders?\b",
     "list_overdue_invoices": r"\boverdue\b|\bpast[- ]due\b|\blate invoices?\b",
     "inspect_invoice": r"\b(?:outstanding|invoice|unpaid) balances?\b",
     "view_commitments": r"\b(?:upcoming|recurring|list|view|review)(?: financial)? commitments?\b",
