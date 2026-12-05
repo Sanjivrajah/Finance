@@ -5,6 +5,8 @@
 !uv.lock
 !agents/
 !agents/pyproject.toml
+!agents/src/
+!agents/src/**
 !backend/
 !backend/pyproject.toml
 !backend/alembic.ini
