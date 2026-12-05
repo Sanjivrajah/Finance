@@ -370,6 +370,8 @@ async def test_dashboard_summary_numbers(client: httpx.AsyncClient) -> None:
     assert ws["follow_ups_needing_you"] == 3 and ws["open_approvals"] == 7
 
     fin = s["finances"]
+    totals = (await client.get("/api/dashboard/totals")).json()
+    assert totals == {k: v for k, v in fin.items() if k not in {"cash_on_hand_sen", "cash_subline"}}
     assert isinstance(fin["month_label"], str) and fin["month_label"]
     assert isinstance(fin["cash_on_hand_sen"], int) and fin["cash_on_hand_sen"] == hu["cash_today_sen"]
     assert isinstance(fin["money_in_sen"], int) and isinstance(fin["money_in_count"], int)
