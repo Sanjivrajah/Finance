@@ -238,7 +238,7 @@ def extract_upload(filename: str, data: bytes) -> tuple[str, str]:
 
 
 SCANNED_PDF = (
-    "This PDF has no text layer — it looks like a scan or a photo, so Susun AI can't read it here. "
+    "This PDF has no text layer — it looks like a scan or a photo, so let jer can't read it here. "
     "Paste the text into the editor, or upload a .md, .txt or a PDF exported with selectable text."
 )
 
@@ -259,7 +259,7 @@ def _pdf_text(data: bytes) -> str:
     except KnowledgeError:
         raise
     except (PdfReadError, ValueError, KeyError, TypeError) as exc:
-        raise KnowledgeError("Susun AI couldn't open that PDF (it may be damaged).", 422) from exc
+        raise KnowledgeError("let jer couldn't open that PDF (it may be damaged).", 422) from exc
     text = _clean_text("\n\n".join(pages))
     readable = sum(1 for ch in text if ch.isalnum())
     if readable < max(40, 20 * len(pages)):

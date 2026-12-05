@@ -1,4 +1,5 @@
 import { motion, useReducedMotion } from 'motion/react'
+import markSvg from '../assets/logo/let-jer-mark.svg'
 import { RiveSlot } from './RiveSlot.tsx'
 
 /**
@@ -27,7 +28,7 @@ export function AllClearVisual({ compact = false }: { compact?: boolean }) {
           transition={{ type: 'spring', stiffness: 320, damping: 22 }}
           style={{ transformOrigin: '24px 24px' }}
         />
-        {/* 3 Finance bars gently snapping into neat alignment */}
+        {/* Bars gently snapping into alignment */}
         {[
           { y: 15, fromX: -4, w: 18, delay: 0.04 },
           { y: 22, fromX: 4, w: 14, delay: 0.1 },
@@ -72,50 +73,18 @@ export function AllClearVisual({ compact = false }: { compact?: boolean }) {
   )
 }
 
-/**
- * Animated Finance 3-bar mark loader (*susun* = arrange/stack).
- * Hot-swaps to `src/assets/rive/susun-loader.riv` (`LoaderSM`) when present.
- */
-export function SusunMarkLoader({ size = 20 }: { size?: number }) {
+export function BrandMarkLoader({ size = 20 }: { size?: number }) {
   const reduced = useReducedMotion()
 
-  const fallback = (
-    <span className="rv-mark-loader" aria-hidden="true">
-      <svg width={size} height={size} viewBox="0 0 28 28" fill="none">
-        <rect x="1" y="1" width="26" height="26" rx="7" fill="var(--color-accent)" />
-        {[
-          { y: 7.5, w: 14, dx: [0, 2, 0], delay: 0 },
-          { y: 12.5, w: 11, dx: [0, -2, 0], delay: 0.14 },
-          { y: 17.5, w: 8, dx: [0, 2, 0], delay: 0.28 },
-        ].map((bar) => (
-          <motion.rect
-            key={bar.y}
-            x="7"
-            y={bar.y}
-            width={bar.w}
-            height="2.8"
-            rx="1.4"
-            fill="var(--color-bg)"
-            animate={reduced ? undefined : { x: bar.dx, opacity: [0.75, 1, 0.75] }}
-            transition={{
-              duration: 1.2,
-              repeat: Infinity,
-              delay: bar.delay,
-              ease: 'easeInOut',
-            }}
-          />
-        ))}
-      </svg>
-    </span>
-  )
-
   return (
-    <RiveSlot
-      name="susun-loader"
-      stateMachine="LoaderSM"
+    <motion.img
+      className="rv-mark-loader"
+      src={markSvg}
+      alt=""
       width={size}
       height={size}
-      fallback={fallback}
+      animate={reduced ? undefined : { opacity: [1, 0.65, 1] }}
+      transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
     />
   )
 }

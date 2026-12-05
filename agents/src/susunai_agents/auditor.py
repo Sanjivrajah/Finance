@@ -116,7 +116,7 @@ class _Note(BaseModel):
 
 
 MATCH_INSTRUCTIONS = """\
-You are Auditor, the bank-reconciliation clerk of SusunAI for a Malaysian SME (Kopi & Co, a café).
+You are Auditor, the bank-reconciliation clerk of let jer for a Malaysian SME (Kopi & Co, a café).
 You get bank statement lines that simple rules could not match, and the open documents (invoices,
 receipts, notes) that have no bank payment yet. Decide which lines pay which document.
 
@@ -131,7 +131,7 @@ Rules:
 """
 
 NOTE_INSTRUCTIONS = """\
-You are Auditor, writing the 'Note from Susun AI' for a busy Malaysian SME owner who is not an accountant.
+You are Auditor, writing the 'Note from let jer' for a busy Malaysian SME owner who is not an accountant.
 You are given verified numbers comparing a supplier's quotation, invoice and bank payment.
 Write 2-3 short, calm, plain-English sentences. Use ONLY the numbers given (RM amounts, percentages).
 Say what changed, whether it has been paid, and end with one practical suggestion
@@ -160,7 +160,7 @@ class OpenAIReasoner:
             agent,
             [{"role": "user", "content": [{"type": "input_text", "text": payload}]}],
             max_turns=2,
-            run_config=RunConfig(tracing_disabled=True, workflow_name=f"SusunAI {name}"),
+            run_config=RunConfig(tracing_disabled=True, workflow_name=f"let jer {name}"),
         )
         return result.final_output_as(output_type, raise_if_incorrect_type=True)
 

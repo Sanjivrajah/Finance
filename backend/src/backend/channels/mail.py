@@ -172,7 +172,7 @@ def default_from_addr(settings: Settings | None = None) -> str:
         return s.mail_from.strip()
     if s.smtp_user.strip():
         return s.smtp_user.strip()
-    return "SusunAI <noreply@susunai.local>"
+    return "let jer <noreply@susunai.local>"
 
 
 def make_message_id(from_addr: str, tag: str) -> str:
@@ -184,7 +184,7 @@ def make_message_id(from_addr: str, tag: str) -> str:
 
 def _effective_body(email: OutboundEmail) -> str:
     if email.redirected and email.original_to:
-        banner = f"[SusunAI Demo Redirect — originally addressed to {email.original_to}]\n\n"
+        banner = f"[let jer Demo Redirect — originally addressed to {email.original_to}]\n\n"
         return banner + email.body
     return email.body
 
@@ -290,7 +290,7 @@ def render_email_html(
         "</div>"
         '<div style="padding:14px 26px;background:#F7F9FC;border-top:1px solid #ECEFF3;'
         'font-size:11.5px;color:#5B5F73;line-height:1.5;">'
-        f"Sent by {safe_company} via Susun AI · Reply directly to this email if you have any questions."
+        f"Sent by {safe_company} via let jer · Reply directly to this email if you have any questions."
         "</div>"
         "</div></body></html>"
     )

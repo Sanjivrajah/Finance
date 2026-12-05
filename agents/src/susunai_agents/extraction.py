@@ -362,7 +362,7 @@ FAKE_PROFILES: tuple[_Profile, ...] = (
         rationale="Syarikat Maju invoice INV-204 for coffee beans. All fields were clear.",
     ),
     _Profile(
-        # Slice 6a: a clean Econsave receipt — the third one, filed under the category the owner taught Susun AI
+        # Slice 6a: a clean Econsave receipt — the third one, filed under the category the owner taught let jer
         keys=("econsave-receipt-dec", "econsave-dec", "econsave_dec"),
         doc_kind="receipt",
         tx_type="expense",
@@ -660,7 +660,7 @@ class CollectorOutput(BaseModel):
 
 
 COLLECTOR_INSTRUCTIONS = """\
-You are Collector, the intake clerk of SusunAI — an AI finance back-office for a Malaysian SME
+You are Collector, the intake clerk of let jer — an AI finance back-office for a Malaysian SME
 (Kopi & Co Sdn Bhd, a café). You read receipts, supplier invoices, quotations, DuitNow / bank transfer
 slips, short text instructions and voice-note transcripts written in English, Bahasa Melayu or Manglish.
 
@@ -735,7 +735,7 @@ class OpenAIExtractor:
                 self._agent(),
                 [{"role": "user", "content": content}],
                 max_turns=2,
-                run_config=RunConfig(tracing_disabled=True, workflow_name="SusunAI Collector"),
+                run_config=RunConfig(tracing_disabled=True, workflow_name="let jer Collector"),
             )
             out = result.final_output_as(CollectorOutput, raise_if_incorrect_type=True)
         except Exception as exc:  # network / auth / schema errors surface as one clean error

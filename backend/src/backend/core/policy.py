@@ -156,7 +156,7 @@ def _match(rule: RuleSpec, facts: PolicyFacts) -> str | None:
         return None
     if key == "talking_to_outsiders":
         if facts.is_external_message:
-            return "Susun AI wants to message a customer or supplier."
+            return "let jer wants to message a customer or supplier."
         return None
     if key == "price_creep":
         pct = float(p.get("pct", 10.0))

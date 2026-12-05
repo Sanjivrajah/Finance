@@ -1,4 +1,4 @@
-"""Wire the receipt and ledger APIs into Finance."""
+"""Wire the receipt and ledger APIs into let jer."""
 
 from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy.dialects.postgresql import insert
@@ -15,7 +15,7 @@ from backend.services.policy_store import default_policy_rows
 async def initialize_workspace() -> None:
     async with get_session_factory()() as session, session.begin():
         statement = insert(WorkspaceSettings).values(
-            id=DEFAULT_WORKSPACE_ID, company_name="Finance", owner_name="Owner",
+            id=DEFAULT_WORKSPACE_ID, company_name="let jer", owner_name="Owner",
             safety_buffer_sen=PolicyConfig().safety_buffer_sen,
         ).on_conflict_do_nothing(index_elements=["id"]).returning(WorkspaceSettings.id)
         if (await session.scalar(statement)) is not None:

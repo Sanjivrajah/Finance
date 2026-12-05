@@ -1,7 +1,7 @@
 """Invoice-scoped subset of SusunAI2 Voice CFO at 42699f7.
 
 The invoice draft and confirmation methods use the pinned audit-backed
-voice service. Finance supplies the fake session and customer entry points.
+voice service. let jer supplies the fake session and customer entry points.
 """
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ class FakeVoiceCFO:
     _EXPENSE = re.compile(r"\b(log|record|catat|rekod|i paid|paid|bayar|spent|belanja)\b")
     _INVOICE = re.compile(r"\b(invoice|bill|charge|hantar invois|buat invois)\b")
     _REMEMBER = re.compile(
-        r"^\s*(?:(?:ok(?:ay)?|hey|please|tolong|susun(?:\s+ai)?)[,\s]+)*(?:remember|ingat(?:kan)?|take note|note)\b[,:]?\s*"
+        r"^\s*(?:(?:ok(?:ay)?|hey|please|tolong|let\s+jer|susun(?:\s+ai)?)[,\s]+)*(?:remember|ingat(?:kan)?|take note|note)\b[,:]?\s*"
         r"(?:that\s+|bahawa\s+)?(?P<fact>.+)$",
         re.IGNORECASE,
     )
@@ -88,7 +88,7 @@ class FakeVoiceCFO:
         r"\b(company knowledge|(?:my|our) knowledge|terms?|syarat|agreed|agreement|perjanjian|price list|harga|sop|procedure|prosedur|contact|hubungi|"
         r"credit[- ]notes?|outlets?|cawangan|what do we sell|opening hours|waktu buka|receipts? within|48 ?h(ours)?|"
         r"who (do|should) (we|i) (email|call|contact)|when (does|do|will) .+ pay|bila .+ bayar|"
-        r"what (do|does) (you|we|susun ai) know about|what did we agree)\b"
+        r"what (do|does) (you|we|let jer|susun ai) know about|what did we agree)\b"
     )
 
     def plan(self, text: str, *, names: list[str], pending: bool) -> list[tuple[str, dict[str, Any]]]:

@@ -10,7 +10,7 @@ source row:
 * **Money in · customer invoices** — open ``follow_ups`` (``ar_overdue``) and invoices not yet due, placed on the
   date the customer usually pays: ``due date + customer_habit.avg_days_late`` (never before tomorrow — today's bar
   is what the bank shows). An overdue invoice that is already *later than the customer usually pays* is not
-  counted: Susun AI doesn't bank on money that has broken its pattern until it's chased.
+  counted: let jer doesn't bank on money that has broken its pattern until it's chased.
 * **Money out** — supplier bills with no bank line yet (due date, else 7 days after the bill date) and recurring
   ``commitments`` (payroll, rent, EPF/SOCSO; day 29–31 falls on the last day of shorter months).
 * **With fixes** — the same forecast if the selected overdue invoices were collected now (tomorrow at the earliest).

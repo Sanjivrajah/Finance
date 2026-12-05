@@ -288,7 +288,7 @@ EMBEDDING_DIM = 1536  # text-embedding-3-small; the fake embedder uses the same 
 
 
 class Memory(Base):
-    """Slice 6a: one thing Susun AI knows about the business (learned from the owner, or told by them).
+    """Slice 6a: one thing let jer knows about the business (learned from the owner, or told by them).
 
     A memory never changes the Policy Gate's facts (amount, confidence) or tier — it only shapes categories,
     payee names, drafts and prompt context. ``memory_evidence`` links it to the audit events it came from.

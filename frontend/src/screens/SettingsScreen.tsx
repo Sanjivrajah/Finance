@@ -459,7 +459,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
         <div className="st-topbar">
           <header className="screen-header">
             <div>
-              <div className="breadcrumb">Finance · Configuration</div>
+              <div className="breadcrumb">let jer · Configuration</div>
               <h1 className="screen-title">Settings</h1>
             </div>
           </header>
@@ -1453,7 +1453,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
               </div>
               <div className="st-grid">
                 <div className="st-field st-span-2">
-                  <label className="st-label">Finance Controller Engine</label>
+                  <label className="st-label">Finance controller engine</label>
                   <div className="segmented">
                     <button
                       type="button"

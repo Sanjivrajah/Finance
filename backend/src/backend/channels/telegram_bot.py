@@ -33,7 +33,7 @@ from backend.services.audit import commit_and_publish, discard_pending, queue_ev
 log = logging.getLogger("susunai.telegram")
 
 HELP = (
-    "Hi! I'm Susun AI, the finance assistant for {company}.\n\n"
+    "Hi! I'm let jer, the finance assistant for {company}.\n\n"
     "• Send a photo or PDF of a receipt or invoice and I'll file it and match it to the bank.\n"
     "• Send a voice note (\"bayar pomen RM 350 semalam\") and I'll log it.\n"
     "{owner_line}"
@@ -95,7 +95,7 @@ async def handle_update(
             await _reply(
                 chat_id,
                 "Sorry, this is a private bot. Nothing you send here is processed.\n"
-                f"Your chat id is {chat_id} — the owner can allow-list it in SusunAI.",
+                f"Your chat id is {chat_id} — the owner can allow-list it in let jer.",
                 result["replies"],
             )
             result["kind"] = "rejected"
@@ -198,7 +198,7 @@ async def _capture(
 
         orchestrator = Orchestrator.from_settings()
     except Exception as exc:
-        await _reply(chat_id, f"Sorry, Susun AI can't read files right now ({exc}).", result["replies"])
+        await _reply(chat_id, f"Sorry, let jer can't read files right now ({exc}).", result["replies"])
         return result
     async with factory() as session:
         try:

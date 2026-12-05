@@ -1259,7 +1259,7 @@ export const deleteCommitment = (id: number) =>
 export const fetchDashboard = () => request<DashboardSummary>('/api/dashboard/summary')
 export const fetchActivity = (limit = 60) => request<{ items: ActivityItem[] }>(`/api/dashboard/activity?limit=${limit}`)
 
-// ---------------------------------------------------------------- Slice 6c · Finance Controller graphs
+// ---------------------------------------------------------------- Slice 6c · Finance controller graphs
 
 export interface GraphNode {
   id: string // '__start__' | '__end__' | node name

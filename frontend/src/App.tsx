@@ -12,7 +12,7 @@ import {
   type NeedsYouItem,
   type WorkspaceSummary,
 } from './api/client.ts'
-import markSvg from './assets/logo/susunai-mark.svg'
+import markSvg from './assets/logo/let-jer-mark.svg'
 import { CaptureModal } from './components/CaptureModal.tsx'
 import { Icon, type IconName } from './components/Icon.tsx'
 import { NavIconVisual, type NavIconKind } from './components/NavIconVisual.tsx'
@@ -82,7 +82,7 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Inbox',
     icon: 'mail',
     slice: 'Slice 3',
-    summary: 'Read all business emails, ask Finance to draft or reply, or write and send directly.',
+    summary: 'Read all business emails, ask Jer to draft or reply, or write and send directly.',
   },
   {
     key: 'invoice-design',
@@ -110,7 +110,7 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Knowledge',
     icon: 'navKnowledge',
     slice: 'Slice 6',
-    summary: 'What Finance has learned from your decisions — confirm, edit or forget it.',
+    summary: 'What let jer has learned from your decisions — confirm, edit or forget it.',
   },
   { key: 'audit-policy', label: 'Audit & History', icon: 'navAudit', slice: 'Slice 1', summary: '' },
 ]
@@ -501,7 +501,7 @@ export default function App() {
       {
         id: 'act-voice',
         group: 'Actions',
-        label: 'Ask Finance',
+        label: 'Ask Jer',
         hint: 'Open the finance assistant',
         icon: 'mic',
         shortcut: '⌘J',
@@ -616,8 +616,8 @@ export default function App() {
       <aside className="sidebar" aria-label="Workspace navigation">
         <div className="sidebar-brand">
           <div className="finance-brand">
-            <img src={markSvg} alt={collapsed ? 'Finance' : ''} className="brand-logo" />
-            {!collapsed && <span>Finance</span>}
+            <img src={markSvg} alt={collapsed ? 'let jer' : ''} className="brand-logo" />
+            {!collapsed && <span>let jer</span>}
           </div>
           <button
             type="button"
@@ -631,9 +631,9 @@ export default function App() {
           </button>
         </div>
 
-        <div className="workspace-pill" title={workspace?.workspace_name ?? 'Finance'}>
-          <span className="workspace-avatar">{workspace?.workspace_initials ?? 'F'}</span>
-          <span className="workspace-name">{workspace?.workspace_name ?? 'Finance'}</span>
+        <div className="workspace-pill" title={workspace?.workspace_name ?? 'let jer'}>
+          <span className="workspace-avatar">{workspace?.workspace_initials ?? 'LJ'}</span>
+          <span className="workspace-name">{workspace?.workspace_name ?? 'let jer'}</span>
           <Icon name="switcher" size={13} className="muted push-right workspace-chevron" />
         </div>
 

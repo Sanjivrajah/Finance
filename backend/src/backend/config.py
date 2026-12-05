@@ -29,7 +29,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "Finance"
+    app_name: str = "let jer"
     database_url: str = "postgresql+asyncpg://finance:finance@127.0.0.1:5432/finance"
     upload_dir: Path = Path("uploads")
     cors_origins: str = "http://localhost:5173"

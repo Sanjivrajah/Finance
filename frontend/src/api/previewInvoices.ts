@@ -2,7 +2,7 @@ import type { InvoiceDraftInput, InvoiceRecord, InvoiceTemplatePatch, InvoiceTem
 import { invoiceTotals } from './invoiceAmounts'
 // The invoice design screen is an explicit, session-only design preview.
 let currentTemplate: InvoiceTemplate = {
-  layout_style: 'classic', accent_color: '#1B6FD0', company_name: 'Finance',
+  layout_style: 'classic', accent_color: '#1B6FD0', company_name: 'let jer',
   ssm_number: '', company_address: '', company_email: '', company_phone: '',
   logo_url: null, show_logo: true, invoice_prefix: 'INV-', next_number: 1,
   next_invoice_number: 'INV-1', default_terms_days: 14, default_sst_pct: 0,

@@ -242,7 +242,7 @@ function agentLabelForCard(card: VoiceCard): string {
     case 'approval':
       return 'Auditor'
     default:
-      return 'Finance'
+      return 'let jer'
   }
 }
 
@@ -411,12 +411,12 @@ function answerFromToolResult(res: VoiceToolResult): IslandAnswer | null {
 
   if (res.say) {
     const sources = sourcesOf([res])
-    return { kind: 'text', title: 'Finance', body: res.say, sources: sources.length ? sources : undefined }
+    return { kind: 'text', title: 'let jer', body: res.say, sources: sources.length ? sources : undefined }
   }
   return null
 }
 
-/** 7-state Dynamic Island ("Ask Finance"): Resting → Prompt/Listening → Thinking → List/Approval/Chart → Done. */
+/** 7-state Dynamic Island ("Ask Jer"): Resting → Prompt/Listening → Thinking → List/Approval/Chart → Done. */
 export function VoiceCFO(props: Props) {
   const { ref, agentPulse, onStatus, onNavigate } = props
   const reduced = Boolean(useReducedMotion())
@@ -793,7 +793,7 @@ export function VoiceCFO(props: Props) {
             setAnswer((prev) =>
               prev && (prev.kind === 'chart' || prev.kind === 'list')
                 ? prev
-                : { kind: 'text', title: 'Finance', body: text, sources: sources.length ? sources : undefined },
+                : { kind: 'text', title: 'let jer', body: text, sources: sources.length ? sources : undefined },
             )
             postVoiceTranscript(sid, 'assistant', text, 'speech', String(ev.item_id ?? '')).catch(() => undefined)
           }
@@ -882,7 +882,7 @@ export function VoiceCFO(props: Props) {
     invoiceVoiceSession.current = sid
     const result = await turnInvoiceVoice(sid, text)
     for (const tool of result.results) applyResult(tool)
-    if (!result.results.length && result.reply) setAnswer({ kind: 'text', title: 'Finance', body: result.reply })
+    if (!result.results.length && result.reply) setAnswer({ kind: 'text', title: 'let jer', body: result.reply })
     return true
   }, [applyResult])
 
@@ -906,7 +906,7 @@ export function VoiceCFO(props: Props) {
       setAnswer((prev) =>
         prev && (prev.kind === 'chart' || prev.kind === 'list')
           ? prev
-          : { kind: 'text', title: 'Finance', body: line.text, sources: sources.length ? sources : undefined },
+          : { kind: 'text', title: 'let jer', body: line.text, sources: sources.length ? sources : undefined },
       )
       if (activityRef.current === 'speaking') setActivity('listening')
       void track(postVoiceTranscript(sid, 'assistant', line.text, 'speech', `live:${line.startMs}`)).then((res) => {
@@ -1304,18 +1304,18 @@ export function VoiceCFO(props: Props) {
           setAnswer(null)
         } else if (!handledResult && res.reply) {
           const sources = sourcesOf(res.results)
-          setAnswer({ kind: 'text', title: 'Finance', body: res.reply, sources: sources.length ? sources : undefined })
+          setAnswer({ kind: 'text', title: 'let jer', body: res.reply, sources: sources.length ? sources : undefined })
         } else if (res.reply) {
           const sources = sourcesOf(res.results)
           // If tool returned text-only or no rich view, ensure reply is visible
-          setAnswer((prev) => prev ?? { kind: 'text', title: 'Finance', body: res.reply, sources: sources.length ? sources : undefined })
+          setAnswer((prev) => prev ?? { kind: 'text', title: 'let jer', body: res.reply, sources: sources.length ? sources : undefined })
         }
         setActivity('typing')
       }
     } catch (err) {
       setAnswer({
         kind: 'text',
-        title: 'Could not reach Finance',
+        title: 'Could not reach let jer',
         body: err instanceof Error ? err.message : 'Something went wrong. Please try again.',
         tone: 'bad',
       })
@@ -1505,7 +1505,7 @@ export function VoiceCFO(props: Props) {
                   className="island-resting-main"
                   onClick={openCard}
                   aria-expanded={false}
-                  aria-label={`Finance is ${muted ? 'muted' : 'listening'} — open (Command J)`}
+                  aria-label={`let jer is ${muted ? 'muted' : 'listening'} — open (Command J)`}
                 >
                   <span className="island-kira">
                     <KiraAvatar state={!muted ? 'listening' : 'idle'} size="mini" gaze={dockGaze} muted={muted} />
@@ -1543,7 +1543,7 @@ export function VoiceCFO(props: Props) {
                 onPointerMove={onDockPointerMove}
                 onPointerLeave={resetDockGaze}
                 aria-expanded={false}
-                aria-label="Ask Finance (Command J)"
+                aria-label="Ask Jer (Command J)"
                 initial={reduced ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={reduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
@@ -1554,7 +1554,7 @@ export function VoiceCFO(props: Props) {
                 <span className="island-kira">
                   <KiraAvatar state={agentPulse ? 'listening' : 'idle'} size="mini" gaze={dockGaze} />
                 </span>
-                <span className="island-resting-label">Ask Finance</span>
+                <span className="island-resting-label">Ask Jer</span>
                 <kbd className="island-kbd">⌘J</kbd>
               </motion.button>
             )
@@ -1574,7 +1574,7 @@ export function VoiceCFO(props: Props) {
                 <KiraAvatar state="thinking" size="mini" />
               </span>
               <span className="island-thinking-text">
-                {phase === 'connecting' ? 'Connecting to Finance…' : (thinkingLabel ?? 'Thinking…')}
+                {phase === 'connecting' ? 'Connecting to let jer…' : (thinkingLabel ?? 'Thinking…')}
               </span>
               <span className="island-call-controls">
                 <button
@@ -1639,7 +1639,7 @@ export function VoiceCFO(props: Props) {
                     type="button"
                     className="island-collapse"
                     onClick={collapseCard}
-                    aria-label="Collapse Ask Finance"
+                    aria-label="Collapse Ask Jer"
                     title="Collapse · stays online"
                   >
                     <Icon name="chevronDown" size={15} />
@@ -1769,7 +1769,7 @@ export function VoiceCFO(props: Props) {
                     type="button"
                     className="island-collapse"
                     onClick={collapseCard}
-                    aria-label="Collapse Ask Finance"
+                    aria-label="Collapse Ask Jer"
                     title="Collapse · stays online"
                   >
                     <Icon name="chevronDown" size={15} />
@@ -1921,7 +1921,7 @@ export function VoiceCFO(props: Props) {
               className={`island island--prompt ${mode === 'live' && !muted ? 'is-listening' : ''}`}
               onSubmit={sendText}
               role="search"
-              aria-label="Ask Finance"
+              aria-label="Ask Jer"
               initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={reduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
@@ -1948,7 +1948,7 @@ export function VoiceCFO(props: Props) {
                       ? 'Listening… or type a question'
                       : 'Ask anything — e.g. “Can we make payroll?”'
                 }
-                aria-label="Ask Finance"
+                aria-label="Ask Jer"
                 maxLength={500}
                 autoComplete="off"
                 autoFocus

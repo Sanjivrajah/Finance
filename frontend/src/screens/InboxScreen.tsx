@@ -588,7 +588,7 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
               <div className="inbox-compose-head">
                 <div>
                   <h2 className="inbox-detail-title">New email</h2>
-                  <p className="muted small">Ask Finance to draft it for you, or write and send directly (8s Undo applies).</p>
+                  <p className="muted small">Ask Jer to draft it for you, or write and send directly (8s Undo applies).</p>
                 </div>
                 <button
                   type="button"
@@ -603,7 +603,7 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
               <div className="inbox-ai-bar">
                 <div className="inbox-ai-bar-head">
                   <Icon name="sparkle" size={14} className="inbox-ai-icon" />
-                  <strong>Ask Finance to draft</strong>
+                  <strong>Ask Jer to draft</strong>
                 </div>
                 <div className="inbox-ai-input-row">
                   <input
@@ -685,7 +685,7 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
                 <textarea
                   className="fu-draft-body"
                   rows={10}
-                  placeholder="Write your email here, or use Ask Finance above…"
+                  placeholder="Write your email here, or use Ask Jer above…"
                   value={composeForm.body}
                   onChange={(e) => {
                     setComposeForm((prev) => ({ ...prev, body: e.target.value }))
@@ -938,7 +938,7 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
                 <div className="inbox-ai-bar">
                   <div className="inbox-ai-bar-head">
                     <Icon name="sparkle" size={14} className="inbox-ai-icon" />
-                    <strong>Reply — ask Finance to draft, or type your own below</strong>
+                    <strong>Reply — ask Jer to draft, or type your own below</strong>
                   </div>
                   <div className="inbox-ai-input-row">
                     <input

@@ -56,7 +56,7 @@ async def health(request: Request, response: Response) -> Health:
 
 
 def create_app() -> FastAPI:
-    application = FastAPI(title="Finance API", lifespan=lifespan)
+    application = FastAPI(title="let jer API", lifespan=lifespan)
     application.add_api_route(
         "/api/health", health, methods=["GET"],
         responses={503: {"model": Health, "description": "Database unavailable"}},

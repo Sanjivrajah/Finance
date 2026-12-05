@@ -16,7 +16,7 @@ import { CapturePolicyVisual, type CaptureGatePhase } from './CapturePolicyVisua
 import { Icon } from './Icon.tsx'
 import { VoiceRecorderOrb } from './RiveExtras.tsx'
 import { StatusPill } from './Status.tsx'
-import { SusunMarkLoader } from './SusunVisuals.tsx'
+import { BrandMarkLoader } from './SusunVisuals.tsx'
 
 type Mode = 'file' | 'text' | 'voice' | 'bank'
 
@@ -267,7 +267,7 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
             />
             <label className="sa-modal-field" htmlFor="capture-note">
               <span>
-                Note for Finance <span className="muted">(optional)</span>
+                Note for let jer <span className="muted">(optional)</span>
               </span>
               <input
                 id="capture-note"
@@ -291,7 +291,7 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
                   ) : (
                     <>
                       <strong>Email intake (fake mode)</strong>
-                      <div className="muted">Test a supplier emailing an invoice PDF straight into Finance.</div>
+                      <div className="muted">Test a supplier emailing an invoice PDF straight into let jer.</div>
                     </>
                   )}
                   {mailNotice && <div className="cap-mail-notice" role="status">{mailNotice}</div>}
@@ -362,7 +362,7 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
         {mode === 'text' && (
           <div className="capture-pane" role="tabpanel">
             <label className="sa-modal-field" htmlFor="capture-text">
-              <span>Tell Finance what happened — English, BM or Manglish</span>
+              <span>Tell let jer what happened — English, BM or Manglish</span>
               <textarea
                 id="capture-text"
                 className="sa-textarea"
@@ -534,7 +534,7 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
                   {row.state === 'working' && (
                     <>
                       <span className="cap-result-icon" aria-hidden="true">
-                        <SusunMarkLoader size={20} />
+                        <BrandMarkLoader size={20} />
                       </span>
                       <span className="cap-result-main">
                         <strong>{row.label}</strong>

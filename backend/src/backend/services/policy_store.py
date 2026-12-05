@@ -67,7 +67,7 @@ async def rule_counts_this_month(
 async def workspace_owner(session: AsyncSession) -> str:
     workspace = await get_workspace(session)
     if workspace is None:
-        raise ValueError("Finance workspace is not initialized")
+        raise ValueError("Workspace is not initialized")
     return workspace.owner_name
 
 

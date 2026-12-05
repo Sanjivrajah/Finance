@@ -89,7 +89,7 @@ function Lane(props: { graph: AgentGraph; pulse: GraphPulse | null; active: bool
   )
 }
 
-/** Mission Control · "How Finance works": the Finance Controller's two graphs, with the running node lit live. */
+/** Mission Control · "How let jer works": the finance controller's two graphs, with the running node lit live. */
 export function HowItWorks(props: { refreshKey: number }) {
   const [data, setData] = useState<AgentGraphs | null>(null)
   const [pulses, setPulses] = useState<Partial<Record<AgentGraph['key'], GraphPulse>>>({})
@@ -133,7 +133,7 @@ export function HowItWorks(props: { refreshKey: number }) {
     <section className="mc-flow" aria-labelledby="mc-flow-title">
       <div className="sa-needs-header">
         <h2 id="mc-flow-title" className="sa-section-title mc-section-title">
-          How Finance works
+          How let jer works
         </h2>
       </div>
       <p className="mc-flow-engine">{engineNote}</p>

@@ -41,11 +41,15 @@ function summarize(e: ConversationEntry): string {
   return `${label}: “${quote.length > 170 ? `${quote.slice(0, 167)}…` : quote}”`
 }
 
+function isAssistantSender(name: string): boolean {
+  return name === 'let jer' || name === 'Susun AI' || name === 'Finance'
+}
+
 function Avatar({ entry }: { entry: ConversationEntry }) {
-  const isUs = entry.who === 'Finance'
+  const isUs = isAssistantSender(entry.who)
   return (
     <span className={`conv-avatar ${isUs ? 'us' : entry.who === 'You' ? 'you' : 'them'}`} aria-hidden="true">
-      {isUs ? 'S' : entry.who === 'You' ? 'Y' : initials(entry.who)}
+      {isUs ? 'J' : entry.who === 'You' ? 'Y' : initials(entry.who)}
     </span>
   )
 }
@@ -196,7 +200,7 @@ export function FollowUpDrawer({
                   <div className="fu-tl-head">
                     <span className="fu-tl-sender">
                       <Avatar entry={e} />
-                      <strong>{e.who}</strong>
+                      <strong>{isAssistantSender(e.who) ? 'let jer' : e.who}</strong>
                     </span>
                     <span className="mono-num">
                       {formatDay(e.at)} · {formatTime(e.at)}
@@ -215,8 +219,8 @@ export function FollowUpDrawer({
                 <li className="conv-item fu-tl-item conv-draft">
                   <div className="fu-tl-head">
                     <span className="fu-tl-sender">
-                      <span className="conv-avatar us" aria-hidden="true">S</span>
-                      <strong>Finance</strong>
+                      <span className="conv-avatar us" aria-hidden="true">J</span>
+                      <strong>let jer</strong>
                     </span>
                     <span>Now</span>
                   </div>
@@ -330,7 +334,7 @@ export function FollowUpDrawer({
             <div>
               <strong>Fake email mode · simulate a reply</strong>
               <p className="muted small">
-                Pretend {d.recipient.name ?? d.counterparty_name} replied by email. Finance reads it, updates the schedule, and
+                Pretend {d.recipient.name ?? d.counterparty_name} replied by email. let jer reads it, updates the schedule, and
                 drafts an Amber reply for your OK.
               </p>
               <div className="sim-reply-actions">

@@ -321,7 +321,7 @@ export function LedgerScreen({ refreshKey, focus, search = null, onChanged, onTo
             <div className="ledger-empty-import">
               <h3>Start with your bank statement</h3>
               <p>
-                Drop a CSV from Maybank, CIMB, Public Bank, RHB or Hong Leong. Finance matches every line to a quotation, bill or
+                Drop a CSV from Maybank, CIMB, Public Bank, RHB or Hong Leong. let jer matches every line to a quotation, bill or
                 receipt and shows what’s missing.
               </p>
               <button type="button" className="btn-primary" onClick={() => fileInput.current?.click()}>

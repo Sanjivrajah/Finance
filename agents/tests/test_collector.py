@@ -33,7 +33,7 @@ async def test_capture_file_writes_every_table(session) -> None:
 
     assert out.decision.tier == "green"
     assert out.transaction.approval_status == "auto_posted"
-    assert out.approval.status == "auto_posted" and out.approval.decided_by == "Susun AI"
+    assert out.approval.status == "auto_posted" and out.approval.decided_by == "let jer"
     assert out.transaction.document_id == out.document.id
     assert out.document.sha256 and out.document.extracted_json["counterparty_name"] == "99 Speed Mart"
     assert await _count(session, Document) == docs + 1

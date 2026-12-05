@@ -87,7 +87,7 @@ class _ExplainOut(BaseModel):
 
 
 EXPLAIN_INSTRUCTIONS = """\
-You are Treasury Sentinel, the cash-flow assistant of SusunAI for a Malaysian SME (a café).
+You are Treasury Sentinel, the cash-flow assistant of let jer for a Malaysian SME (a café).
 Explain the cash forecast to the owner in 2–4 short, calm, plain-English sentences, using ONLY the JSON facts.
 
 Rules:
@@ -142,7 +142,7 @@ class OpenAIExplainer:
             agent,
             [{"role": "user", "content": [{"type": "input_text", "text": payload}]}],
             max_turns=2,
-            run_config=RunConfig(tracing_disabled=True, workflow_name="SusunAI Treasury explanation"),
+            run_config=RunConfig(tracing_disabled=True, workflow_name="let jer Treasury explanation"),
         )
         return result.final_output_as(_ExplainOut, raise_if_incorrect_type=True)
 

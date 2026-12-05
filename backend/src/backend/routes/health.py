@@ -66,7 +66,7 @@ async def workspace_summary() -> WorkspaceSummaryResponse:
     async with get_session_factory()() as session:
         ws = await policy_store.get_workspace(session)
         if ws is None:
-            raise HTTPException(503, "Workspace unavailable. Run the Finance database migrations and restart the API.")
+            raise HTTPException(503, "Workspace unavailable. Run the database migrations and restart the API.")
         company, owner, buffer = ws.company_name, ws.owner_name, ws.safety_buffer_sen
         open_count = (await approvals_svc.counts(session))["open"]
         fu_count = await chaser_svc.needs_you_count(session)
