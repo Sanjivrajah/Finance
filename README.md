@@ -4,7 +4,7 @@
 
 ## Project status
 
-The React preview covers the Finance web workspace with synthetic data. It runs with the API and Postgres stopped. The local development scaffold also provides Postgres and a FastAPI health endpoint.
+The React preview covers the Finance web workspace with synthetic data. It runs with the API and Postgres stopped. Local development also runs receipt capture, approvals, and the audit trail against FastAPI and Postgres.
 
 ## Build roadmap
 
@@ -48,16 +48,20 @@ uv sync --locked --all-packages
 In one terminal, start the API on port 8000.
 
 ```bash
-(cd backend && uv run uvicorn backend.app:app --reload)
+(cd backend && AUTO_SEED_DEMO=true MODEL_PROVIDER=fake uv run uvicorn backend.app:app --reload)
 ```
 
 In a second terminal, start the web app on port 5173.
 
 ```bash
-(cd frontend && npm ci && npm run dev)
+(cd frontend && npm ci && VITE_RECEIPT_API=true npm run dev)
 ```
 
 Open [the web app](http://localhost:5173). Under **Settings → Local services**, select **Check local services**. The API and Postgres should show **Connected**. The [health endpoint](http://localhost:8000/api/health) returns HTTP 503 with a database status of `unavailable` if Postgres cannot be reached.
+
+Use **Capture** to upload the PDFs in [`samples/`](samples/). The 99 Speed Mart receipt auto-posts, the faded Econsave receipt asks you to pick an amount, and the seeded Syarikat Maju duplicate is blocked. **Open** shows the decision and original document in Approvals. **Audit trail** shows the recorded steps. A repeat upload reuses the stored file and records a separate duplicate hold.
+
+`AUTO_SEED_DEMO=true` seeds an empty migrated database with synthetic workspace data. Keep the same `UPLOAD_DIR` (default `backend/uploads/` when starting the API from `backend/`) to retain the original files. With `VITE_RECEIPT_API=true`, Capture, Approvals, and Audit & Policy use the database. Other screens use preview data.
 
 The default database is the local Compose service. To use another database, export `DATABASE_URL` before running the API and Alembic. Use `backend/.env.example` as a reference for the connection format.
 

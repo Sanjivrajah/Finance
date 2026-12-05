@@ -6,8 +6,14 @@ dependencies = [
     "alembic>=1.14",
     "asyncpg>=0.30",
     "fastapi>=0.115",
+    "fpdf2>=2.8.0",
+    "openai-agents==0.26.0",
     "pgvector==0.5.1",
+    "pydantic-settings>=2.16.3",
+    "pypdf==7.2.0",
+    "python-multipart>=0.0.20",
     "sqlalchemy[asyncio]>=2.0.36",
+    "sse-starlette>=3.7.1",
     "uvicorn>=0.32",
 ]
 
@@ -19,10 +25,15 @@ build-backend = "uv_build"
 module-name = "backend"
 
 [dependency-groups]
-dev = ["httpx>=0.28", "pytest>=8.3"]
+dev = ["httpx>=0.28", "pytest>=8.3", "pytest-asyncio>=1.5.0"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+filterwarnings = ["ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning:langsmith"]
+markers = ["db: requires local Postgres 16"]
 
 [tool.vercel]
 entrypoint = "src.backend.app:app"

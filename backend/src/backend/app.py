@@ -9,7 +9,8 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from backend.db import create_database_engine
+from backend.db import close_database, create_database_engine, set_database_engine
+from backend.receipt_capture import register_capture_routes, seed_capture_demo
 
 
 class Health(BaseModel):
@@ -21,19 +22,14 @@ class Health(BaseModel):
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = create_database_engine()
     app.state.database = engine
+    set_database_engine(engine)
     try:
+        await seed_capture_demo()
         yield
     finally:
-        await engine.dispose()
+        await close_database()
 
 
-app = FastAPI(title="Finance API", lifespan=lifespan)
-
-
-@app.get(
-    "/api/health",
-    responses={503: {"model": Health, "description": "Database unavailable"}},
-)
 async def health(request: Request, response: Response) -> Health:
     response.headers["Cache-Control"] = "no-store"
     try:
@@ -46,3 +42,17 @@ async def health(request: Request, response: Response) -> Health:
         response.status_code = 503
         return Health(status="degraded", database="unavailable")
     return Health(status="ok", database="ready")
+
+
+
+def create_app() -> FastAPI:
+    application = FastAPI(title="Finance API", lifespan=lifespan)
+    application.add_api_route(
+        "/api/health", health, methods=["GET"],
+        responses={503: {"model": Health, "description": "Database unavailable"}},
+    )
+    register_capture_routes(application)
+    return application
+
+
+app = create_app()

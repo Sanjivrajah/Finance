@@ -1,6 +1,8 @@
 import { previewLedgerExport, previewRequest } from './preview'
 
-// API contracts retained by the Finance UI. The preview transport serves local fixtures.
+import { usesReceiptApi } from './receiptTransport'
+
+// Capture and its review screens can use the local API. Other screens use preview fixtures.
 
 export interface HealthStatus {
   status: string
@@ -390,6 +392,21 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  if (usesReceiptApi(path)) {
+    const res = await fetch(path, init)
+    if (!res.ok) {
+      let message = `${res.status} ${res.statusText}`
+      try {
+        const body = (await res.json()) as { detail?: unknown }
+        if (typeof body.detail === 'string') message = body.detail
+        else if (Array.isArray(body.detail)) message = body.detail.map((d: { msg?: string }) => d.msg).join('; ')
+      } catch {
+        // non-JSON error body
+      }
+      throw new ApiError(res.status, message)
+    }
+    return (await res.json()) as T
+  }
   try {
     return await previewRequest<T>(path, init)
   } catch (error) {

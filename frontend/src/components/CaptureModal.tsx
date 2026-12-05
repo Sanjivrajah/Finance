@@ -12,6 +12,7 @@ import {
   type CaptureResult,
   type MailStatus,
 } from '../api/client.ts'
+import { receiptApiEnabled } from '../api/receiptTransport'
 import { CapturePolicyVisual, type CaptureGatePhase } from './CapturePolicyVisual.tsx'
 import { Icon } from './Icon.tsx'
 import { VoiceRecorderOrb } from './RiveExtras.tsx'
@@ -65,6 +66,7 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
   const [mailNotice, setMailNotice] = useState<string | null>(null)
 
   useEffect(() => {
+    if (receiptApiEnabled) return
     let cancelled = false
     fetchMailStatus()
       .then((st) => !cancelled && setMailStatus(st))
@@ -216,7 +218,7 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
               ['voice', 'mic', 'Voice note'],
               ['bank', 'bank', 'Bank statement (CSV)'],
             ] as const
-          ).map(([key, icon, label]) => (
+          ).filter(([key]) => key !== 'bank' || !receiptApiEnabled).map(([key, icon, label]) => (
             <button
               key={key}
               type="button"
