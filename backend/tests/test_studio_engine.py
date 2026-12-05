@@ -194,3 +194,59 @@ async def test_pinned_legacy_versions_keep_their_exact_tool_scope(session, execu
     assert run["version"] == 1
     assert executor[-1][2] == first["active_definition"]
     assert (await session.get(StudioTaskVersion, (task.id, 1))).definition == legacy
+
+
+async def test_provider_failure_keeps_call_history_and_rolls_back_drafts(session, frozen, monkeypatch):
+    from httpx import Request
+    from openai import APIConnectionError
+
+    from backend.models import Approval, Transaction
+    from backend.seed_studio import main as add_demo_invoice
+    from backend.services.studio_skill import make_overdue_skill
+    from finance_agents.studio_runner import Decision, run_skill
+
+    frozen.set(MONDAY - timedelta(minutes=1))
+    await add_demo_invoice()
+    invoice_id = await session.scalar(select(Transaction.id).where(Transaction.record_code == "STUDIO-DEMO-001"))
+    original_count = await session.scalar(select(func.count(Approval.id)))
+    skill = {**DEFINITION, "allowed_tools": [*DEFINITION["allowed_tools"], "draft_reminder"],
+             "skill_file": make_overdue_skill(30, True)}
+    task = await studio.save_version(session, WORKSPACE, skill)
+    await studio.activate(session, WORKSPACE, task["id"], 1)
+
+    provider_available = False
+
+    async def planner(context):
+        if not context.observations:
+            return Decision(tool="list_overdue_invoices")
+        if len(context.observations) == 1:
+            return Decision(tool="inspect_invoice", invoice_id=invoice_id)
+        if len(context.observations) == 2:
+            return Decision(tool="draft_reminder", invoice_id=invoice_id)
+        if provider_available:
+            return Decision(tool="finish")
+        raise APIConnectionError(request=Request("POST", "https://example.invalid/responses"))
+
+    async def interrupted(session, workspace_id, definition, **kwargs):
+        return await run_skill(session, workspace_id, definition, planner=planner, **kwargs)
+
+    monkeypatch.setattr(studio, "run_skill", interrupted)
+    simulated = (await studio.preview(session, WORKSPACE, skill))["example"]
+    assert simulated["outcome"] == "incomplete" and simulated["activation_blocked"]
+    assert [s["status"] for s in simulated["steps"]] == ["completed"] * 3
+    frozen.set(MONDAY)
+    await studio.tick(session)
+    first, = await studio.list_runs(session, WORKSPACE, task["id"])
+    assert first["outcome"] == "retrying"
+    assert [(s["op"], s["status"]) for s in first["result"]["steps"]] == [
+        ("list_overdue_invoices", "completed"), ("inspect_invoice", "completed"), ("draft_reminder", "rolled_back")]
+    assert first["result"]["findings"] == first["result"]["approval_ids"] == []
+    assert await session.scalar(select(func.count(Approval.id))) == original_count
+
+    # A successful retry commits exactly once and preserves the failed attempt's trace.
+    provider_available = True
+    await studio.tick(session)
+    retried, = await studio.list_runs(session, WORKSPACE, task["id"])
+    assert retried["id"] == first["id"] and retried["outcome"] == "completed"
+    assert retried["result"]["previous_attempts"][0]["steps"] == first["result"]["steps"]
+    assert await session.scalar(select(func.count(Approval.id))) == original_count + 1

@@ -7,15 +7,14 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from agents.exceptions import MaxTurnsExceeded, ModelBehaviorError, ModelRefusalError, ModelTimeoutError
 from croniter import CroniterError, croniter
-from openai import APIConnectionError, APIError, AuthenticationError, PermissionDeniedError, RateLimitError
 from sqlalchemy import Integer, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core import clock
 from backend.models import Approval, StudioRun, StudioTask, StudioTaskVersion
 from backend.services import audit
+from backend.services.studio_failures import PROVIDER_ERRORS, InterruptedSkill, provider_failure_result
 from backend.services.studio_skill import Definition, stored_definition
 
 log = logging.getLogger(__name__)
@@ -87,17 +86,8 @@ async def preview(session: AsyncSession, workspace_id: int, definition: dict, *,
     task = await _task(session, workspace_id, task_id) if task_id is not None else None
     try:
         result = await run_skill(session, workspace_id, definition, dry_run=True, now=clock.now())
-    except (APIError, MaxTurnsExceeded, ModelBehaviorError, ModelRefusalError, ModelTimeoutError) as exc:
-        if isinstance(exc, (AuthenticationError, PermissionDeniedError)):
-            reason = "Check the configured API key and model access, then preview again."
-        elif isinstance(exc, RateLimitError):
-            reason = "Check the model provider quota or retry after its rate limit clears."
-        elif isinstance(exc, (APIConnectionError, ModelTimeoutError)):
-            reason = "Check the connection to the model provider and preview again."
-        else:
-            reason = "Check the configured model and skill instructions, then preview again."
-        result = {"planner": "openai", "outcome": "incomplete", "summary": f"Preview could not finish. {reason}",
-                  "steps": [], "findings": [], "approval_ids": []}
+    except (InterruptedSkill, *PROVIDER_ERRORS) as exc:
+        result = provider_failure_result(exc, outcome="incomplete", dry_run=True)
     return {"task_id": task_id, "version": task.latest_version + 1 if task else 1, "definition": definition,
             "next_occurrences": [at.isoformat() for at in upcoming], "example": result}
 
@@ -222,6 +212,10 @@ async def _execute(session: AsyncSession, task: StudioTask, key: str, trigger: s
     elif run.outcome != "retrying":
         return run
     version = await _version(session, task.id, run.version)
+    previous = dict(run.result)
+    previous_attempts = list(previous.pop("previous_attempts", []))
+    if run.attempts:
+        previous_attempts.append({"attempt": run.attempts, **previous})
     run.attempts += 1
     await session.flush()
     # Local effects share this transaction with the run. On rollback also remove
@@ -237,9 +231,15 @@ async def _execute(session: AsyncSession, task: StudioTask, key: str, trigger: s
         log.exception("Studio task %s run %s failed", task.id, run.id)
         session.info[audit.PENDING_EVENTS_KEY] = previous_events
         run.outcome = "failed" if run.attempts >= MAX_ATTEMPTS or trigger == "manual" else "retrying"
-        run.result = {"error": f"The task could not finish ({type(exc).__name__}).", "evaluated_at": evaluated_at.isoformat(),
-                      "timezone": version.definition["timezone"],
+        if isinstance(exc, (InterruptedSkill, *PROVIDER_ERRORS)):
+            failed = provider_failure_result(exc, outcome=run.outcome, dry_run=False)
+            failed["error"] = failed["summary"]
+        else:
+            failed = {"error": f"The task could not finish ({type(exc).__name__}).", "outcome": run.outcome,
                       "steps": [], "findings": [], "approval_ids": []}
+        run.result = {**failed, "evaluated_at": evaluated_at.isoformat(), "timezone": version.definition["timezone"]}
+    if previous_attempts:
+        run.result = {**run.result, "previous_attempts": previous_attempts}
     await _event(session, task, f"Task run {run.outcome}", run_id=run.id, version=run.version, trigger=run.trigger,
                  attempt=run.attempts, outcome=run.outcome)
     return run

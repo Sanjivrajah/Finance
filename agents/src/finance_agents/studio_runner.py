@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.config import get_settings
 from backend.services.chaser import rm
+from backend.services.studio_failures import PROVIDER_ERRORS, InterruptedSkill
 from backend.services.studio_operations import InvoiceSkillTools, SkillToolError
 from backend.services.studio_skill import make_overdue_skill
 from finance_agents.models import model_settings
@@ -203,7 +204,10 @@ async def run_skill(session: AsyncSession, workspace_id: int, definition: dict, 
 
     seen = set()
     while len(trace) < MAX_TOOL_CALLS:
-        decision = await planner(context)
+        try:
+            decision = await planner(context)
+        except PROVIDER_ERRORS as exc:
+            raise InterruptedSkill(provider, trace) from exc
         if decision.tool in {"finish", "incomplete"}:
             unfinished = decision.tool == "incomplete" or not context.observations
             if decision.tool == "finish" and not context.observations:
@@ -224,6 +228,9 @@ async def run_skill(session: AsyncSession, workspace_id: int, definition: dict, 
             if key in seen:
                 raise SkillToolError("The agent repeated a tool call with the same inputs.")
             observed = await tools.invoke(decision.tool, decision.invoice_id)
+        except PROVIDER_ERRORS as exc:
+            trace.append({**entry, "status": "failed", "reason": "The model provider interrupted this tool call."})
+            raise InterruptedSkill(provider, trace) from exc
         except SkillToolError as exc:
             trace.append({**entry, "status": "blocked", "reason": str(exc)})
             return result(str(exc), incomplete=True)
