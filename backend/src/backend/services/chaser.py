@@ -1,6 +1,6 @@
 """Chaser domain service (Slice 3): follow-up loops, message approvals, the 8s Undo window and sending.
 
-The Chaser *agent* (``susunai_agents.chaser``) decides what to say and when to nudge. This module owns the
+The Chaser *agent* (``finance_agents.chaser``) decides what to say and when to nudge. This module owns the
 deterministic part every caller shares (agent, approvals, routes, Telegram bot, seed and tests):
 
 * **sync** — build / close follow-ups from data that already exists: overdue customer invoices, the
