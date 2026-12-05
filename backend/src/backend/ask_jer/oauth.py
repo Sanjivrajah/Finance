@@ -6,6 +6,18 @@ from mcp.server.auth.provider import AccessToken
 
 
 READ_SCOPE = "finance:invoices:read"
+APPROVALS_SCOPE = "finance:approvals:read"
+WORKSPACE_READ = "finance:workspace:read"
+WORKSPACE_WRITE = "finance:workspace:write"
+SUPPORTED_SCOPES = (READ_SCOPE, APPROVALS_SCOPE, WORKSPACE_READ, WORKSPACE_WRITE)
+
+
+def canonical_scope(value: str) -> str | None:
+    """Invoice access is the baseline. Approval access requires additional consent."""
+    requested = set(value.split(" "))
+    if READ_SCOPE not in requested or not requested.issubset(SUPPORTED_SCOPES):
+        return None
+    return " ".join(scope for scope in SUPPORTED_SCOPES if scope in requested)
 
 
 class JWTVerifier:

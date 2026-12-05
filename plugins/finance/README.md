@@ -61,10 +61,22 @@ Use this Railway start command for the MCP service.
 
 ### Connect ChatGPT
 
-1. Check `/.well-known/oauth-protected-resource/mcp` on the Railway host. Its authorization server must match the web origin. Open `/.well-known/oauth-authorization-server` on the web origin and verify it lists the authorization and token endpoints, the invoice read scope and S256.
+1. Check `/.well-known/oauth-protected-resource/mcp` on the Railway host. Its authorization server must match the web origin. Open `/.well-known/oauth-authorization-server` on the web origin and verify it lists the authorization and token endpoints, the invoice and approval read scopes, and S256.
 2. In ChatGPT, add a custom MCP server with the Railway URL ending in `/mcp`. Select OAuth and configure the predefined client ID and secret. Copy the displayed callback to the web API's redirect allowlist.
 3. In a new chat, select Ask Jer and ask “Which customer invoices are overdue?” Follow the connection prompt, sign in with your existing let jer account, and allow read access to invoices. If you already have a web session, the consent screen opens directly.
 4. Compare the card with **Owed to you** in the same workspace. Select an invoice reference to inspect its details. An account with no overdue invoices should see an empty result. The scope for both operations is `finance:invoices:read`.
+
+Ask “How many customer invoices do I have?” to count incoming invoice records in the ledger across payment states. Ask “What needs my approval?” to see the pending queue and its total, including receipts and policy checks. The queue returns up to 50 items per page. Both tools are read-only.
+
+To enable approval reads for an existing connection, refresh its tool list and request both `finance:invoices:read` and `finance:approvals:read` when reconnecting. If the client uses manually configured default scopes, add the approvals scope there. The consent screen lists both permissions. Invoice-only connections retain their existing access.
+
+### Workspace tools in ChatGPT
+
+For the full owner workflow, refresh the tools in the existing Ask Jer plugin and reconnect. The consent screen shows workspace records and workspace changes. A manually configured client can request `finance:invoices:read finance:approvals:read finance:workspace:read finance:workspace:write`. Existing grants keep their approved permissions.
+
+Ask “What needs my approval?”, “Show my 30-day cash runway”, “Find the proof for this ledger entry”, or “Draft an invoice”. The plugin calls the same workspace-scoped handlers used by the web app. Changes open a review card. The owner checks the action and confirms it before the app applies it. Each review expires after ten minutes and can be used once. File imports use the file picker in the card. With a text-only client, complete a proposed change in the web app.
+
+The app catalog covers receipts and bank imports, ledger and proof, approvals, audit and policy, treasury and commitments, inbox and follow-ups, invoice design and delivery, company knowledge and memory, and scheduled tasks. Provider management, demo utilities and voice transport remain host controls. When running the MCP server on a separate replica, set `FINANCE_INVOICE_API=1` to serve invoice tools. Use the same evidence storage and provider configuration as the web app for file and delivery workflows. On staging replicas without the web app’s evidence volume, set `ASK_JER_SHARED_FILES=false` so uploads and invoice delivery direct the owner to the web app. Keep delivery workers on the deployment that owns dispatch.
 
 The web API issues a resource-bound access token and a rotating refresh token. The MCP server checks the token signature, grant, expiry, scope and account. ChatGPT can use a predefined client with PKCE. [OpenAI plugin authentication guide](https://developers.openai.com/plugins/build/auth)
 

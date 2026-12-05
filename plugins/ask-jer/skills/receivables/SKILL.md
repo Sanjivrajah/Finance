@@ -1,7 +1,9 @@
 ---
 name: receivables
-description: Use when a let jer owner asks which customer invoices are overdue, who owes them money, or for details of an invoice by source reference.
+description: Use when a let jer owner asks how many customer invoices they have, which are overdue, who owes them money, or for details of an invoice by source reference.
 ---
+
+For a total customer invoice count, call `count_customer_invoices`. It counts active customer invoice records across payment states in the ledger.
 
 Use Ask Jer’s `list_overdue_invoices` to retrieve current overdue receivables. Include the as-of date and the source reference for each row you cite. Show MYR amounts in RM to two decimal places.
 

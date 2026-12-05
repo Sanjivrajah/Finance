@@ -105,7 +105,8 @@ async def invoice_lifespan() -> AsyncIterator[None]:
 
 
 def mount_invoicing(app: FastAPI) -> None:
-    app.state.invoices_enabled = os.getenv("FINANCE_INVOICE_WORKER") == "1"
+    # Web and MCP replicas can serve invoice requests while one designated worker handles delivery.
+    app.state.invoices_enabled = os.getenv("FINANCE_INVOICE_API") == "1" or os.getenv("FINANCE_INVOICE_WORKER") == "1"
     app.include_router(router, prefix="/api")
     for module in (invoices, invoice_voice):
         app.include_router(module.router, prefix="/api", dependencies=[Depends(invoices_enabled)])

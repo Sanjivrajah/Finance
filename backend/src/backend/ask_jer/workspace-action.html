@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Review workspace action</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.5 system-ui}body{margin:0;padding:16px}h2{margin:0 0 8px;font-size:18px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto;background:color-mix(in srgb,currentColor 6%,transparent);padding:10px;border-radius:6px}
+button,a{font:inherit;padding:6px 12px}button{cursor:pointer}button:disabled{cursor:default}input{display:block;margin:10px 0}
+</style><main><h2 id="title">Workspace action</h2><p id="status" role="status">Loading…</p><pre id="detail" hidden></pre>
+<section id="queue"></section><label id="upload" hidden>Choose a file<input type="file" id="file"></label>
+<button id="confirm" hidden>Confirm</button> <button id="cancel" hidden>Cancel</button><a id="download" hidden>Download file</a></main>
+<script>
+const byId = id => document.getElementById(id);
+const host = window.parent;
+let origin, ticket, busy = false, required = false, maxBytes = 0, objectUrl;
+function send(message) { host.postMessage({jsonrpc:"2.0", ...message}, origin || "*"); }
+function hideControls() { for (const id of ["confirm","cancel","upload"]) byId(id).hidden = true; }
+function message(text) { byId("status").textContent = text; }
+function show(result) {
+  hideControls(); ticket = null; busy = false; byId("queue").replaceChildren(); byId("cancel").disabled = false;
+  byId("detail").hidden = true; byId("download").hidden = true; byId("file").value = "";
+  if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+  const meta = result?._meta || {};
+  const text = result?.content?.filter(x => x.type === "text").map(x => x.text).join("\n");
+  if (result?.isError) { message(text || "The action failed."); return; }
+  const queue = result?.structuredContent;
+  if (Array.isArray(queue?.items) && Number.isInteger(queue.total)) {
+    byId("title").textContent = "Pending approvals";
+    message(queue.total + (queue.total === 1 ? " item" : " items") + " waiting for your decision.");
+    for (const item of queue.items) {
+      const row = document.createElement("p");
+      const label = document.createElement("strong");
+      label.textContent = item.title + " · " + new Intl.NumberFormat("en-MY",{style:"currency", currency:"MYR"}).format(item.amount_sen/100);
+      row.append(label,document.createElement("br"));
+      for (const decision of ["approve","reject"]) {
+        const button = document.createElement("button"); button.textContent = decision === "approve" ? "Review approval" : "Review rejection";
+        button.onclick = () => {
+          byId("queue").replaceChildren(); message("Loading the decision for review…");
+          send({id:3,method:"tools/call",params:{name:"decide_approval",arguments:{approval_id:item.id,body:{decision}}}});
+        };
+        row.append(button);
+      }
+      byId("queue").append(row);
+    }
+    return;
+  }
+  if (meta.review && meta.ticket) {
+    ticket = meta.ticket; required = !!meta.upload?.required; maxBytes = meta.upload?.maxBytes || 0;
+    const action = meta.review.operation.replaceAll("_"," ");
+    byId("title").textContent = "Review " + action;
+    message("Check the details before confirming.");
+    const lines = [];
+    function fields(value, indent = "") {
+      for (const [key, val] of Object.entries(value || {})) {
+        if (val == null || val === "" || (typeof val === "object" && !Object.keys(val).length)) continue;
+        const label = key.replaceAll("_", " ");
+        if (typeof val === "object") { lines.push(indent + label); fields(val, indent + "  "); }
+        else if (key.endsWith("_sen") && Number.isInteger(val)) {
+          lines.push(indent + label.replace(/ sen$/, "") + "  RM " + (val/100).toFixed(2));
+        } else { lines.push(indent + label + "  " + val); }
+      }
+    }
+    fields(meta.review.arguments); if (meta.review.record) fields(meta.review.record);
+    byId("detail").textContent = lines.join("\n");
+    byId("detail").hidden = false; byId("upload").hidden = !meta.upload;
+    byId("confirm").textContent = "Confirm " + action;
+    byId("confirm").hidden = false; byId("cancel").hidden = false; byId("confirm").disabled = required; return;
+  }
+  if (meta.download) {
+    const binary = Uint8Array.from(atob(meta.download.data), c => c.charCodeAt(0));
+    objectUrl = URL.createObjectURL(new Blob([binary],{type:"application/octet-stream"}));
+    const link = byId("download"); link.href = objectUrl; link.download = meta.download.filename; link.hidden = false;
+  }
+  byId("title").textContent = "Workspace result"; message(text || "Done.");
+}
+byId("file").onchange = () => {
+  const file = byId("file").files[0];
+  const tooLarge = file && maxBytes && file.size > maxBytes;
+  message(tooLarge ? "Choose a file smaller than " + (maxBytes / 1024**2) + " MB." : "Check the details before confirming.");
+  byId("confirm").disabled = busy || tooLarge || (required && !file);
+};
+byId("cancel").onclick = () => { ticket = null; hideControls(); message("Cancelled."); };
+byId("confirm").onclick = async () => {
+  if (!ticket || busy) return;
+  busy = true; byId("confirm").disabled = true; byId("cancel").disabled = true;
+  const args = {ticket}; const file = byId("file").files[0];
+  try {
+    if (file) {
+      const data = await new Promise((resolve,reject) => { const r=new FileReader();r.onload=()=>resolve(r.result.split(",")[1]);r.onerror=reject;r.readAsDataURL(file); });
+      args.attachment={filename:file.name,media_type:file.type || "application/octet-stream",data};
+    }
+    hideControls(); message("Submitting…");
+    send({id:2,method:"tools/call",params:{name:"apply_reviewed_action",arguments:args}});
+  } catch { busy=false; byId("confirm").disabled=false; byId("cancel").disabled=false; message("Couldn’t read the file. Choose it again."); }
+};
+window.addEventListener("message", event => {
+  if (event.source !== host || event.data?.jsonrpc !== "2.0" || (origin && origin !== "*" && event.origin !== origin)) return;
+  const m = event.data;
+  if (!origin && m.id === 1 && m.result) {
+    origin = event.origin === "null" ? "*" : event.origin;
+    send({method:"ui/notifications/initialized"});
+    new ResizeObserver(()=>send({method:"ui/notifications/size-changed",params:{height:document.body.scrollHeight}})).observe(document.body);
+  } else if (origin && m.method === "ui/notifications/tool-result") { show(m.params); }
+  else if (origin && (m.id === 2 || m.id === 3)) { if (m.error) message(m.error.message || "Check the workspace before trying again."); else show(m.result); }
+});
+send({id:1,method:"ui/initialize",params:{appInfo:{name:"Ask Jer workspace",version:"1.0"},appCapabilities:{},protocolVersion:"2026-01-26"}});
+</script></html>

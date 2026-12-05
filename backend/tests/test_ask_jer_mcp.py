@@ -14,14 +14,16 @@ from mcp.client.streamable_http import streamable_http_client
 from sqlalchemy import text
 
 from backend.app import create_app
+from backend.ask_jer.oauth import SUPPORTED_SCOPES
 from backend.config import get_settings
 from backend.db import get_database_engine
 from backend.services import auth
 from backend.ask_jer.server import READ_SCOPE, WIDGET_URI, AskJerSettings, create_mcp_app
-from backend.models import BankLine, Transaction
+from backend.models import Approval, BankLine, Transaction
 from backend.services.chaser import kl_date
 
 RESOURCE = "https://ask-jer.example.test/mcp"
+APPROVALS_SCOPE = "finance:approvals:read"
 PROJECT = "https://identity.example.test"
 ISSUER = PROJECT + "/auth/v1"
 OWNERS = {name: uuid5(NAMESPACE_DNS, name + ".example.test")
@@ -66,7 +68,7 @@ async def test_oauth_discovery_and_invalid_tokens(ask_jer):
             assert metadata.status_code == 200
             assert metadata.json()["resource"] == RESOURCE
             assert metadata.json()["authorization_servers"] == [ISSUER]
-            assert metadata.json()["scopes_supported"] == [READ_SCOPE]
+            assert set(metadata.json()["scopes_supported"]) == set(SUPPORTED_SCOPES)
 
             call = {
                 "jsonrpc": "2.0", "id": 1, "method": "tools/call",
@@ -175,9 +177,12 @@ async def test_overdue_tool_returns_only_the_signed_in_workspace(ask_jer, receiv
         async with signed_in_client(app, token(subject)) as mcp:
             if inspect_resources:
                 tools = {tool.name: tool for tool in (await mcp.list_tools()).tools}
-                assert set(tools) == {"list_overdue_invoices", "get_receivable_invoice", "get_profile"}
+                assert set(tools) >= {
+                    "list_overdue_invoices", "get_receivable_invoice", "get_profile",
+                    "count_customer_invoices", "list_pending_approvals",
+                }
                 assert tools["list_overdue_invoices"].meta["ui"]["resourceUri"] == WIDGET_URI
-                resource = (await mcp.list_resources()).resources[0]
+                resource = next(r for r in (await mcp.list_resources()).resources if str(r.uri) == WIDGET_URI)
                 assert str(resource.uri) == WIDGET_URI
                 assert resource.mime_type == "text/html;profile=mcp-app"
                 widget = (await mcp.read_resource(resource.uri)).contents[0]
@@ -269,3 +274,151 @@ async def test_receivable_invoice_lookup(ask_jer, receivables, accounts):
         async with signed_in_client(app, token("unassigned-owner")) as mcp:
             denied = await mcp.call_tool(name, {"source_reference": "AJ-0001"})
             assert denied.is_error and denied.structured_content is None
+
+
+@pytest.mark.db
+async def test_count_customer_invoices_across_payment_states(ask_jer, receivables):
+    app, token = ask_jer
+    async with app.router.lifespan_context(app):
+        for owner, total in (("kopi-owner", 4), ("kedai-owner", 2), ("empty-owner", 0)):
+            async with signed_in_client(app, token(owner)) as mcp:
+                result = await mcp.call_tool("count_customer_invoices", {})
+                assert not result.is_error, result.content
+                assert result.structured_content == {"total": total}
+
+
+@pytest.mark.db
+async def test_pending_approvals_are_paginated_and_scoped(ask_jer, accounts, session):
+    app, token = ask_jer
+
+    def approval(owner, title, status):
+        return Approval(
+            workspace_id=accounts[owner], title=title, status=status,
+            tier="amber", agent_name="Collector", action_type="pick_amount",
+            payload_json={"amount_sen": 14850, "draft": {"body": "Private draft"}},
+        )
+
+    session.add_all([
+        approval("kopi-owner", "Review faded receipt", "pending"),
+        approval("kopi-owner", "Review salary advance", "pending"),
+        approval("kopi-owner", "Previously approved", "approved"),
+        approval("kopi-owner", "Duplicate on hold", "blocked"),
+        approval("kedai-owner", "Review supplier receipt", "pending"),
+    ])
+    await session.commit()
+
+    tool_name = "list_pending_approvals"
+    scopes = f"{READ_SCOPE} {APPROVALS_SCOPE}"
+    async with app.router.lifespan_context(app):
+        async with signed_in_client(app, token("kopi-owner")) as mcp:
+            denied = await mcp.call_tool(tool_name, {})
+            assert denied.is_error and denied.structured_content is None
+            assert APPROVALS_SCOPE in str(denied.meta["mcp/www_authenticate"])
+            assert "Review faded receipt" not in denied.content[0].text
+
+        async with signed_in_client(app, token("kopi-owner", scope=scopes)) as mcp:
+            tool = next(t for t in (await mcp.list_tools()).tools if t.name == tool_name)
+            assert tool.annotations.read_only_hint
+            assert APPROVALS_SCOPE in tool.meta["securitySchemes"][0]["scopes"]
+            assert set(tool.input_schema["properties"]) == {"limit", "offset"}
+            first = await mcp.call_tool(tool_name, {"limit": 1})
+            assert not first.is_error, first.content
+            page = first.structured_content
+            assert page["total"] == 2 and page["next_offset"] == 1
+            assert [row["title"] for row in page["items"]] == ["Review salary advance"]
+            assert page["items"][0]["amount_sen"] == 14850
+            assert "Review salary advance" in first.content[0].text
+            assert "RM 148.50" in first.content[0].text
+            assert "Private draft" not in str(first.content)
+            assert "draft" not in page["items"][0]
+
+            second = await mcp.call_tool(tool_name, {"limit": 1, "offset": page["next_offset"]})
+            page = second.structured_content
+            assert page["total"] == 2 and page["next_offset"] is None
+            assert [row["title"] for row in page["items"]] == ["Review faded receipt"]
+
+            after_last = await mcp.call_tool(tool_name, {"offset": 10})
+            assert after_last.structured_content == {"total": 2, "next_offset": None, "items": []}
+            for arguments in ({"limit": 0}, {"limit": 51}, {"offset": -1}):
+                invalid = await mcp.call_tool(tool_name, arguments)
+                assert invalid.is_error and invalid.structured_content is None
+
+        async with signed_in_client(app, token("kedai-owner", scope=scopes)) as mcp:
+            result = await mcp.call_tool(tool_name, {})
+            assert result.structured_content["total"] == 1
+            assert [row["title"] for row in result.structured_content["items"]] == ["Review supplier receipt"]
+
+        async with signed_in_client(app, token("empty-owner", scope=scopes)) as mcp:
+            result = await mcp.call_tool(tool_name, {})
+            assert result.structured_content == {"total": 0, "items": [], "next_offset": None}
+
+        async with signed_in_client(app, token("unassigned-owner", scope=scopes)) as mcp:
+            result = await mcp.call_tool(tool_name, {})
+            assert result.is_error and result.structured_content is None
+
+
+@pytest.mark.db
+async def test_workspace_tools_review_is_owner_bound_and_single_use(ask_jer, accounts, session):
+    from backend.ask_jer.oauth import WORKSPACE_READ, WORKSPACE_WRITE
+    app, token = ask_jer
+    approval = Approval(workspace_id=accounts["kopi-owner"], title="Check receipt", status="pending",
+                        tier="amber", agent_name="Collector", action_type="pick_amount", payload_json={"amount_sen": 14850})
+    session.add(approval)
+    await session.commit()
+    item = {"approval_id": approval.id}
+    decision = {**item, "body": {"decision": "reject", "reason": "Incorrect receipt"}}
+    full = " ".join((READ_SCOPE, WORKSPACE_READ, WORKSPACE_WRITE))
+    async with app.router.lifespan_context(app):
+        async with signed_in_client(app, token("kopi-owner", scope=f"{READ_SCOPE} {WORKSPACE_READ}")) as reader:
+            denied = await reader.call_tool("decide_approval", decision)
+            assert denied.is_error and WORKSPACE_WRITE in str(denied.meta)
+        async with signed_in_client(app, token("kopi-owner", scope=full)) as owner:
+            tools = {t.name: t for t in (await owner.list_tools()).tools}
+            assert {"list_commitments","list_threads","search_company_knowledge","list_transactions",
+                    "create_invoice","list_scheduled_tasks","get_cash_runway","capture_file"} <= tools.keys()
+            assert tools["apply_reviewed_action"].meta["ui"]["visibility"] == ["app"]
+            assert "telegram_chat_id" not in str(tools["update_workspace_settings"].input_schema)
+            assert not {"reset","outbox","poll_now","open_session","status"} & tools.keys()
+            review = await owner.call_tool("decide_approval", decision)
+            assert not review.is_error, review.content
+            assert review.meta["review"]["record"]["status"] == "pending"
+            assert "apply_reviewed_action" not in str(review.content)
+            assert review.meta["ticket"] not in str(review.content)
+            ticket = {"ticket": review.meta["ticket"]}
+            async with signed_in_client(app, token("kedai-owner", scope=full)) as other:
+                assert (await other.call_tool("get_approval", item)).is_error
+                assert (await other.call_tool("apply_reviewed_action", ticket)).is_error
+            applied = await owner.call_tool("apply_reviewed_action", ticket)
+            assert not applied.is_error, applied.content
+            assert (await owner.call_tool("apply_reviewed_action", ticket)).is_error
+            current = await owner.call_tool("get_approval", item)
+            assert json.loads(current.content[0].text)["status"] == "rejected"
+
+
+@pytest.mark.db
+async def test_workspace_attachment_and_download_use_the_same_evidence(ask_jer, accounts, monkeypatch):
+    import base64
+    from backend.ask_jer.oauth import WORKSPACE_READ, WORKSPACE_WRITE
+    app, token = ask_jer
+    scopes = " ".join((READ_SCOPE, WORKSPACE_READ, WORKSPACE_WRITE))
+    monkeypatch.setattr(get_settings(), "finance_local_admin", True)
+    data = b"Supplier terms: invoices fall due in 30 days."
+    async with app.router.lifespan_context(app):
+        async with signed_in_client(app, token("kopi-owner", scope=scopes)) as owner:
+            prepared = await owner.call_tool("upload_knowledge", {"title":"Test terms","kind":"supplier_terms","counterparty_name":"Test supplier"})
+            assert not prepared.is_error, prepared.content
+            assert prepared.meta["upload"]["required"]
+            applied = await owner.call_tool("apply_reviewed_action", {
+                "ticket": prepared.meta["ticket"],
+                "attachment":{"filename":"terms.txt","media_type":"text/plain","data":base64.b64encode(data).decode()},
+            })
+            assert not applied.is_error, applied.content
+            document_id = json.loads(applied.content[0].text)["document"]["document_id"]
+            evidence = await owner.call_tool("document_file", {"document_id": document_id})
+            assert base64.b64decode(evidence.meta["download"]["data"]) == data
+            docs = await owner.call_tool("list_knowledge", {})
+            assert "Test terms" in docs.content[0].text
+        async with signed_in_client(app, token("kedai-owner", scope=scopes)) as other:
+            assert (await other.call_tool("document_file", {"document_id": document_id})).is_error
+            docs = await other.call_tool("list_knowledge", {})
+            assert "Test terms" not in docs.content[0].text
