@@ -51,6 +51,7 @@ The local demo also includes runtime Settings, connection tests, worker reloads,
 | [Intake and approvals](docs/intake-and-approvals.md) | Capture, policy decisions, audit, and reconciliation |
 | [Design guidelines](design-guidelines.md) | Web design system and interaction patterns |
 | [Product plan](docs/PLAN.md) and [slice roadmap](specs/00-slice-roadmap.md) | Product flows, architecture, and acceptance criteria |
+| [Working with Codex](AGENTS.md#working-with-codex) | Planning a ticket, implementing and debugging a change, verifying it, and preparing it for team review |
 | [Repository guide](AGENTS.md) | Jira workflow, coding conventions, and verification |
 
 ## Roadmap
