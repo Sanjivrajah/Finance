@@ -2,14 +2,14 @@
 
 ## Scope and workflow
 
-- Read the Jira ticket and its acceptance criteria before editing. Review the relevant material in `docs/` and `specs/` as it lands.
+- Read the Jira ticket and its acceptance criteria before editing. Start with [Architecture](docs/architecture.md) for package boundaries, [Local development](docs/local-development.md) for setup and checks, and [Intake and approvals](docs/intake-and-approvals.md) for the live capture flow.
 - Build one vertical slice at a time. A slice includes the migration, backend service and API, agent behavior, UI, and tests it needs to run end to end. Add or update a synthetic demo fixture when the flow needs one.
 - Use Finance as the working title until the team confirms the product name.
 - Keep the initial build local-first. Defer MyInvois, enterprise approval chains, and production infrastructure unless the ticket explicitly includes them.
 
 ## Git and Jira
 
-Track work in Jira project `OH` on [Jira board 35](https://forge-testing-jt.atlassian.net/jira/software/projects/OH/boards/35). Branch from `main` using `<type>/OH-<number>`. Use a lowercase branch type, uppercase `OH`, and the number from your assigned ticket. For the initial documentation ticket, use `docs/OH-2`. The table shows the supported branch types.
+Track work in Jira project `OH` on [Jira board 35](https://forge-testing-jt.atlassian.net/jira/software/projects/OH/boards/35). Branch from `main` using `<type>/OH-<number>`. Use a lowercase branch type, uppercase `OH`, and the number from your assigned ticket. The table shows the supported branch types.
 
 | Branch | Use |
 | --- | --- |
@@ -31,6 +31,7 @@ Track work in Jira project `OH` on [Jira board 35](https://forge-testing-jt.atla
 - **Agents** (`agents/`): Keep prompts, orchestration, specialists, and tool wrappers in the agents package. Agents call backend services directly. Wire agents into the backend through dispatch entry points or dependency injection to avoid circular imports.
 - **Web** (`frontend/`): Use React, TypeScript, and Vite. Access business data through `/api/*`. Use shared CSS tokens and primitives. Use tabular figures for RM amounts and monospace for record IDs.
   - Use the [Susun AI web skill](.agents/skills/susunai-web/SKILL.md) for visual design, components, navigation, and owner-facing copy.
+  - The web app defaults to synthetic preview data. When wiring a slice to the backend, check the route registration and the frontend transport for every request in the flow. Update the [README](README.md) when a screen's data source changes.
 - **iOS** (`ios/`, once added): Keep SwiftUI views and presentation state in the app. Use the same backend API for access and business rules. Follow the repository's iOS design guidance once it is present.
 - **Money**: Store and calculate MYR amounts as integer sen (`amount_sen`). Format amounts as RM at the display boundary.
 - **Financial actions**: Route agent-initiated mutations and external messages through the Policy Gate. Green may auto-post, Amber requires explicit owner approval, and Red holds the action with a reason. External messages require owner approval. Use the same controls across web, Telegram, and voice.
@@ -39,7 +40,7 @@ Track work in Jira project `OH` on [Jira board 35](https://forge-testing-jt.atla
 
 ## Verification
 
-Once the corresponding package lands, run its checks from the repository root after the final edit.
+Run the package checks from the repository root after the final edit. Start the Compose Postgres service before running the Python suites so database-backed checks run against their dedicated test database.
 
 ```bash
 (cd backend && uv run pytest)
