@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { formatRM } from '../api/client.ts'
-import { operationNames, setInvoiceHold, studioError, type StudioFinding, type StudioResult } from '../api/studio.ts'
+import { operationNames, setInvoiceHold, studioError, type StudioFinding, type StudioResult, type StudioTrace } from '../api/studio.ts'
 import { Icon, type IconName } from '../components/Icon.tsx'
 
 const findingLabels: Record<StudioFinding['status'], string> = {
@@ -59,24 +59,38 @@ function InvoiceFinding({ item, onApproval, holds }: {
   </li>
 }
 
-export function StudioResults({ result, outcome = result.outcome, onApproval, holds }: {
-  result: StudioResult; outcome?: string; onApproval: (id: number) => void; holds?: HoldActions
-}) {
+function ToolTrace({ result }: { result: StudioTrace }) {
   return <>
     {result.planner === 'fake' && <p className="studio-secondary">Local simulator</p>}
     {result.planner === 'openai' && <p className="studio-secondary">Model-selected tools</p>}
-    {result.summary && <p>{result.summary}</p>}
-    {result.steps.length > 0 && <h4 className="studio-trace-title">Tools used</h4>}
-    <ol className="studio-step-results">{result.steps.map((step, index) => <li key={index}>
+    {result.error && <p className="banner banner-danger">{result.error}</p>}
+    {result.summary && result.summary !== result.error && <p>{result.summary}</p>}
+    {!!result.steps?.length && <h4 className="studio-trace-title">Tools used</h4>}
+    <ol className="studio-step-results">{result.steps?.map((step, index) => <li key={index}>
       <Icon name={traceIcons[step.status] ?? 'cornerDownRight'} size={15}/>
       <div><strong>{operationNames[step.op] ?? step.op} · {step.status.replaceAll('_', ' ')}</strong>
-        {step.transaction_id != null && <span className="studio-secondary"> · {result.findings.find(f => f.transaction_id === step.transaction_id)?.invoice_ref || 'Invoice ' + step.transaction_id}</span>}
+        {step.transaction_id != null && <span className="studio-secondary"> · {result.findings?.find(f => f.transaction_id === step.transaction_id)?.invoice_ref || 'Invoice ' + step.transaction_id}</span>}
         {step.decision_reason && <p><b>Why Jer chose this tool</b> · {step.decision_reason}</p>}
         <p>{step.decision_reason && <><b>Tool outcome</b> · </>}{step.reason}</p>
       </div>
     </li>)}</ol>
+  </>
+}
+
+export function StudioResults({ result, outcome = result.outcome, onApproval, holds }: {
+  result: StudioResult; outcome?: string; onApproval: (id: number) => void; holds?: HoldActions
+}) {
+  return <>
+    <ToolTrace result={result}/>
     {result.findings.length > 0
       ? <ul className="studio-findings">{result.findings.map(item => <InvoiceFinding key={item.transaction_id} item={item} onApproval={onApproval} holds={holds}/>)}</ul>
       : (outcome === 'completed' || outcome === undefined) && result.steps.some(step => step.op === 'list_overdue_invoices' && step.status === 'completed') ? <p className="studio-secondary">No invoice findings.</p> : null}
+    {!!result.previous_attempts?.length && <details className="studio-previous-attempts">
+      <summary>Previous attempts ({result.previous_attempts.length})</summary>
+      {result.previous_attempts.map(attempt => <section key={attempt.attempt}>
+        <h4>Attempt {attempt.attempt}{attempt.outcome && ' · ' + attempt.outcome.replaceAll('_', ' ')}</h4>
+        <ToolTrace result={attempt}/>
+      </section>)}
+    </details>}
   </>
 }

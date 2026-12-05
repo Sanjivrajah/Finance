@@ -25,15 +25,29 @@ export interface StudioFinding {
   approval_id: number | null
 }
 
-export interface StudioResult {
+interface StudioToolCall {
+  op: StudioTool | 'draft_reminders'
+  status: string
+  reason: string
+  decision_reason?: string
+  transaction_id?: number
+}
+
+export interface StudioTrace {
   error?: string
   reason?: string
   planner?: 'fake' | 'openai' | 'injected'
   outcome?: 'completed' | 'incomplete' | 'failed' | 'retrying' | 'activation_blocked'
   summary?: string
-  steps: { op: StudioTool | 'draft_reminders'; status: string; reason: string; decision_reason?: string; transaction_id?: number }[]
+  steps?: StudioToolCall[]
+  findings?: StudioFinding[]
+}
+
+export interface StudioResult extends StudioTrace {
+  steps: StudioToolCall[]
   findings: StudioFinding[]
   approval_ids: number[]
+  previous_attempts?: (StudioTrace & { attempt: number })[]
 }
 export interface TaskPreview {
   definition: TaskDefinition

@@ -122,7 +122,7 @@ function TaskDetail({ task, focusRun, refreshKey, navigate, onEdit, onRefresh, o
           <small>{run.timezone} · {run.trigger.replaceAll('_', ' ')} · v{run.version} · <span className="mono-id">Run {run.id}</span></small></span><span className="studio-chip">{run.outcome}</span></button>
         {focusRun === run.id && <div className="studio-run-body">
           <a href={versionSkillUrl(task.id, run.version)} className="link-btn studio-history-file" download="SKILL.md"><Icon name="download" size={14}/>SKILL.md · v{run.version}</a>
-          {(run.error || run.result?.error) && <p role="alert" className="banner banner-danger">{run.error || run.result?.error}</p>}
+          {!run.result?.steps && (run.error || run.result?.error) && <p role="alert" className="banner banner-danger">{run.error || run.result?.error}</p>}
           {(run.reason || run.result?.reason) && <p>{run.reason || run.result?.reason}</p>}
           {run.result?.steps && <StudioResults result={run.result} outcome={run.outcome} onApproval={onApproval} holds={run.id === runs.find(r => r.result?.findings?.length)?.id ? {
             reasons: holds, onChange: (invoiceId, reason) => setHolds(before => {

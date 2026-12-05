@@ -71,3 +71,7 @@ fieldset.studio-actions, .studio-editor { min-width: 0; padding: 0; margin: 0; b
 .studio-history-file { margin-bottom: 10px; }
 .studio-trace-title { margin: 10px 0; font: var(--text-data); }
 .studio-step-results svg { flex: 0 0 auto; color: var(--color-accent); margin-top: 2px; }
+.studio-previous-attempts { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--color-line); }
+.studio-previous-attempts summary { cursor: pointer; font: var(--text-data); }
+.studio-previous-attempts section { padding-inline-start: 14px; border-inline-start: 2px solid var(--color-line); }
+.studio-previous-attempts h4 { margin: 12px 0 6px; }
