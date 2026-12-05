@@ -14,6 +14,11 @@ from backend.services import dashboard
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
 
+@router.get("/totals")
+async def totals(session: AsyncSession = Depends(get_session), clk: Clock = Depends(get_clock)) -> dict[str, Any]:
+    return await dashboard.overview_totals(session, now=clk.now())
+
+
 @router.get("/summary")
 async def summary(session: AsyncSession = Depends(get_session), clk: Clock = Depends(get_clock)) -> dict[str, Any]:
     return await dashboard.summary(session, now=clk.now())

@@ -393,9 +393,11 @@ export default function App() {
   useEffect(() => {
     const stream = new EventSource('/api/events/stream')
     if (stream) {
+      let reconnecting = false
       stream.onopen = () => {
         setEventsConnected(true)
-        bump()
+        if (reconnecting) bump()
+        reconnecting = true
       }
       stream.onerror = () => setEventsConnected(false)
     }

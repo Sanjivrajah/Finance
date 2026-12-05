@@ -1297,6 +1297,8 @@ export const updateCommitment = (id: number, body: Partial<CommitmentInput>) =>
 export const deleteCommitment = (id: number) =>
   request<CommitmentList & { deleted: number }>(`/api/commitments/${id}`, { method: 'DELETE' })
 
+export type OverviewTotals = Omit<DashboardFinances, 'cash_on_hand_sen' | 'cash_subline'>
+export const fetchOverviewTotals = () => request<OverviewTotals>('/api/dashboard/totals')
 export const fetchDashboard = () => request<DashboardSummary>('/api/dashboard/summary')
 export const fetchActivity = (limit = 60) => request<{ items: ActivityItem[] }>(`/api/dashboard/activity?limit=${limit}`)
 
