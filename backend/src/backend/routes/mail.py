@@ -17,12 +17,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.channels import mail, mail_inbound, mail_poll
 from backend.config import get_settings
 from backend.core.clock import Clock, get_clock
 from backend.db import get_session, get_session_factory
 from backend.demo_docs import demo_documents, ledger_documents, render_pdf
-from backend.models import DEFAULT_WORKSPACE_ID, EmailMessage, FollowUp
+from backend.models import EmailMessage, FollowUp
 from backend.services import chaser as chaser_svc
 from backend.services import inbox as inbox_svc
 from backend.services import ledger
@@ -57,7 +58,7 @@ async def list_messages(limit: int = Query(default=30, ge=1, le=100)) -> dict[st
             (
                 await session.execute(
                     select(EmailMessage)
-                    .where(EmailMessage.workspace_id == DEFAULT_WORKSPACE_ID)
+                    .where(EmailMessage.workspace_id == current_workspace())
                     .order_by(EmailMessage.id.desc())
                     .limit(limit)
                 )
@@ -128,8 +129,8 @@ async def ai_draft_reply(
         thread = await inbox_svc.get_thread(session, thread_id, now=clk.now())
     except inbox_svc.InboxError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
-    company = await chaser_svc._company(session, DEFAULT_WORKSPACE_ID)
-    owner = await chaser_svc._owner(session, DEFAULT_WORKSPACE_ID)
+    company = await chaser_svc._company(session, current_workspace())
+    owner = await chaser_svc._owner(session, current_workspace())
     result = await mail_drafter.draft_reply(
         thread=thread,
         instruction=body.instruction if body else None,
@@ -154,13 +155,13 @@ async def ai_draft_new(
     """Ask let jer to draft a new outbound business email from a short prompt."""
     from finance_agents import mail_drafter  # lazy: backend never imports agents at load
 
-    company = await chaser_svc._company(session, DEFAULT_WORKSPACE_ID)
-    owner = await chaser_svc._owner(session, DEFAULT_WORKSPACE_ID)
+    company = await chaser_svc._company(session, current_workspace())
+    owner = await chaser_svc._owner(session, current_workspace())
     ctx: dict[str, Any] | None = None
     to_addr = body.to.strip()
     if body.follow_up_id is not None:
         fu = await session.get(FollowUp, body.follow_up_id)
-        if fu is not None and fu.workspace_id == DEFAULT_WORKSPACE_ID:
+        if fu is not None and fu.workspace_id == current_workspace():
             ctx = {
                 "name": fu.counterparty_name,
                 "contact_name": fu.recipient_name,
@@ -175,7 +176,7 @@ async def ai_draft_new(
             (
                 await session.execute(
                     select(FollowUp)
-                    .where(FollowUp.workspace_id == DEFAULT_WORKSPACE_ID, FollowUp.channel == "email")
+                    .where(FollowUp.workspace_id == current_workspace(), FollowUp.channel == "email")
                     .order_by(FollowUp.updated_at.desc())
                 )
             ).scalars()
@@ -284,7 +285,7 @@ async def simulate_reply(
 
     async with get_session_factory()() as session:
         fu = await session.get(FollowUp, follow_up_id)
-        if fu is None or fu.workspace_id != DEFAULT_WORKSPACE_ID:
+        if fu is None or fu.workspace_id != current_workspace():
             raise HTTPException(status_code=404, detail="Follow-up not found")
         if fu.status in chaser_svc.CLOSED_STATUSES:
             raise HTTPException(status_code=409, detail=f"Follow-up is already {fu.status}.")

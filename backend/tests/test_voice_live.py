@@ -55,7 +55,7 @@ async def api(day, monkeypatch):
 
     settings = _live_settings()
     monkeypatch.setattr("finance_agents.voice_cfo.get_settings", lambda: settings)
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url="http://test") as c:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url="http://localhost") as c:
         yield c
 
 

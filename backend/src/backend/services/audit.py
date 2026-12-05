@@ -12,8 +12,9 @@ from typing import Any, Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.core.events import event_bus
-from backend.models import DEFAULT_WORKSPACE_ID, AuditEvent
+from backend.models import AuditEvent
 
 PENDING_EVENTS_KEY = "finance_pending_events"
 
@@ -45,9 +46,10 @@ async def record_step(
     details: dict[str, Any] | None = None,
     tier: str | None = None,
     at: datetime | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
     publish: bool = True,
 ) -> AuditEvent:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     event = AuditEvent(
         workspace_id=workspace_id,
         record_code=record_code,

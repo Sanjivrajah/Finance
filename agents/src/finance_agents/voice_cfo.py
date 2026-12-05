@@ -41,9 +41,10 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.config import Settings, get_settings
 from backend.core import clock
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, EmailMessage, FollowUp, Invoice, Transaction
+from backend.models import Approval, EmailMessage, FollowUp, Invoice, Transaction
 from backend.services import approvals as approvals_svc
 from backend.services import chaser as chaser_svc
 from backend.services import dashboard as dashboard_svc
@@ -555,7 +556,7 @@ def _amount_from(text_: str) -> int | None:
 @dataclass
 class VoiceCFO:
     tool_names = TOOL_NAMES
-    workspace_id: int = DEFAULT_WORKSPACE_ID
+    workspace_id: int = field(default_factory=current_workspace)
     chaser: Any | None = None
     sentinel: Any | None = None
     orchestrator: Any | None = None

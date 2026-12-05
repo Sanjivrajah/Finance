@@ -13,8 +13,9 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.core import clock
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, AuditEvent, BankLine, FollowUp, Transaction
+from backend.models import Approval, AuditEvent, BankLine, FollowUp, Transaction
 from backend.services import chaser as c
 from backend.services import policy_store, treasury
 
@@ -116,7 +117,8 @@ def activity_view(ev: AuditEvent) -> dict[str, Any]:
 NOT_A_TRANSCRIPT_LINE = AuditEvent.details_json["kind"].astext.is_distinct_from("voice_line")
 
 
-async def activity(session: AsyncSession, *, limit: int = 40, workspace_id: int = DEFAULT_WORKSPACE_ID) -> list[dict[str, Any]]:
+async def activity(session: AsyncSession, *, limit: int = 40, workspace_id: int | None = None) -> list[dict[str, Any]]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = (
         select(AuditEvent)
         .where(AuditEvent.workspace_id == workspace_id, NOT_A_TRANSCRIPT_LINE)
@@ -126,7 +128,8 @@ async def activity(session: AsyncSession, *, limit: int = 40, workspace_id: int 
     return [activity_view(ev) for ev in (await session.execute(stmt)).scalars()]
 
 
-async def summary(session: AsyncSession, *, now: datetime | None = None, workspace_id: int = DEFAULT_WORKSPACE_ID) -> dict[str, Any]:
+async def summary(session: AsyncSession, *, now: datetime | None = None, workspace_id: int | None = None) -> dict[str, Any]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     now = now or clock.now()
     ws = await policy_store.get_workspace(session, workspace_id)
     since = now - timedelta(days=WINDOW_DAYS)

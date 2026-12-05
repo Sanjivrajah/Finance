@@ -30,8 +30,9 @@ from typing import Any
 from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.config import get_settings
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, AuditEvent, FollowUp, Memory, Transaction, WorkspaceSettings
+from backend.models import Approval, AuditEvent, FollowUp, Memory, Transaction, WorkspaceSettings
 from backend.services import memory as mem_svc
 from backend.services.audit import commit_and_publish, discard_pending, record_step
 from backend.services.memory import Signal
@@ -127,7 +128,7 @@ class LearnSummary:
 
 @dataclass
 class Learner:
-    workspace_id: int = DEFAULT_WORKSPACE_ID
+    workspace_id: int = field(default_factory=current_workspace)
 
     @classmethod
     def from_settings(cls) -> Learner:

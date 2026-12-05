@@ -6,8 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.db import get_session
-from backend.models import DEFAULT_WORKSPACE_ID, Document
+from backend.models import Document
 from backend.services import ledger
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -16,7 +17,7 @@ router = APIRouter(prefix="/documents", tags=["documents"])
 @router.get("/{document_id}/file")
 async def document_file(document_id: int, session: AsyncSession = Depends(get_session)) -> FileResponse:
     doc = await session.get(Document, document_id)
-    if doc is None or doc.workspace_id != DEFAULT_WORKSPACE_ID or not doc.file_path:
+    if doc is None or doc.workspace_id != current_workspace() or not doc.file_path:
         raise HTTPException(status_code=404, detail="Document not found")
     path = ledger.resolve_document_path(doc.file_path)
     if path is None:

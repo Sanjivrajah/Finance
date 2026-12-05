@@ -23,11 +23,11 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.channels import duitnow_qr, mail
 from backend.config import get_settings
 from backend.core import clock
 from backend.models import (
-    DEFAULT_WORKSPACE_ID,
     Document,
     EmailMessage,
     FollowUp,
@@ -88,8 +88,9 @@ def _valid_hex(color: str | None) -> str:
 
 
 async def get_or_create_template(
-    session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID, *, lock: bool = False
+    session: AsyncSession, workspace_id: int | None = None, *, lock: bool = False
 ) -> InvoiceTemplate:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(InvoiceTemplate).where(InvoiceTemplate.workspace_id == workspace_id)
     if lock:
         stmt = stmt.with_for_update().execution_options(populate_existing=True)
@@ -151,8 +152,9 @@ async def update_template(
     session: AsyncSession,
     data: dict[str, Any],
     *,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> dict[str, Any]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     tpl = await get_or_create_template(session, workspace_id, lock=True)
 
     if "layout_style" in data and data["layout_style"] is not None:
@@ -238,8 +240,9 @@ async def save_template_logo(
     data: bytes,
     media_type: str,
     filename: str | None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> dict[str, Any]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     if media_type not in LOGO_TYPES:
         raise InvoiceError("Logo must be PNG, JPEG, or WebP.")
     if not data or len(data) > 2 * 1024 * 1024:
@@ -277,9 +280,10 @@ async def suggest_customers(
     session: AsyncSession,
     *,
     q: str | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> list[dict[str, Any]]:
     """Suggest customer name + email pairs from invoices, follow-ups, AR transactions, and emails."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     by_name: dict[str, dict[str, Any]] = {}
 
     def _put(name: str | None, email: str | None, address: str | None, source: str) -> None:
@@ -420,10 +424,11 @@ def compute_totals(
 async def get_invoice(
     session: AsyncSession,
     invoice_id: int,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
     *,
     lock: bool = False,
 ) -> Invoice:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(Invoice).where(Invoice.id == invoice_id, Invoice.workspace_id == workspace_id)
     if lock:
         stmt = stmt.with_for_update().execution_options(populate_existing=True)
@@ -488,9 +493,10 @@ async def list_invoices(
     *,
     status: str | None = None,
     q: str | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
     now: datetime | None = None,
 ) -> list[dict[str, Any]]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(Invoice).where(Invoice.workspace_id == workspace_id)
     if status and status != "all":
         stmt = stmt.where(Invoice.status == status)
@@ -529,10 +535,11 @@ async def create_invoice(
     payload: dict[str, Any],
     *,
     created_via: str = "ui",
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
     now: datetime | None = None,
     commit: bool = True,
 ) -> Invoice:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     now = now or clock.now()
     tpl = await get_or_create_template(session, workspace_id, lock=True)
 
@@ -637,9 +644,10 @@ async def update_invoice(
     invoice_id: int,
     payload: dict[str, Any],
     *,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
     now: datetime | None = None,
 ) -> Invoice:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     now = now or clock.now()
     inv = await get_invoice(session, invoice_id, workspace_id, lock=True)
     if inv.status != "draft":
@@ -758,8 +766,9 @@ async def render_invoice_pdf_bytes(
     session: AsyncSession,
     invoice_id: int,
     *,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> tuple[bytes, str]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     inv = await get_invoice(session, invoice_id, workspace_id)
     tpl = await get_or_create_template(session, workspace_id)
     qr_bytes = _build_qr_bytes(inv, tpl)
@@ -780,8 +789,9 @@ async def schedule_send_invoice(
     email_body: str | None = None,
     decided_via: str = "ui",
     now: datetime | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> dict[str, Any]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     now = now or clock.now()
     inv = await get_invoice(session, invoice_id, workspace_id, lock=True)
     if inv.status not in ("draft", "pending_approval"):
@@ -877,8 +887,9 @@ async def undo_send_invoice(
     invoice_id: int,
     *,
     now: datetime | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> dict[str, Any]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     now = now or clock.now()
     inv = await get_invoice(session, invoice_id, workspace_id, lock=True)
     if inv.status != "scheduled" or inv.send_after is None:
@@ -941,7 +952,7 @@ async def dispatch_due_invoices(session: AsyncSession, *, now: datetime | None =
     dispatched: list[int] = []
 
     for inv_id in candidate_ids:
-        inv = await get_invoice(session, inv_id, DEFAULT_WORKSPACE_ID, lock=True)
+        inv = await get_invoice(session, inv_id, current_workspace(), lock=True)
         sa = _aware(inv.send_after)
         if inv.status != "scheduled" or sa is None or sa > now:
             await session.commit()

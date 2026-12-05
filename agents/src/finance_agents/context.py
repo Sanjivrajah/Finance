@@ -17,7 +17,8 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.models import DEFAULT_WORKSPACE_ID, Memory, Transaction
+from backend.tenancy import current_workspace
+from backend.models import Memory, Transaction
 from backend.services import knowledge as kb_svc
 from backend.services import memory as mem_svc
 from backend.services import policy_store
@@ -103,7 +104,7 @@ class AgentContext:
 
 @dataclass
 class ContextBuilder:
-    workspace_id: int = DEFAULT_WORKSPACE_ID
+    workspace_id: int = field(default_factory=current_workspace)
 
     async def build(
         self,

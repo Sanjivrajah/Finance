@@ -8,8 +8,9 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.db import get_session
-from backend.models import DEFAULT_WORKSPACE_ID, Approval
+from backend.models import Approval
 from backend.routes.agent_deps import describe_graphs
 from backend.services.chaser import MESSAGE_ACTIONS
 
@@ -26,7 +27,7 @@ async def graph(session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
             select(func.count())
             .select_from(Approval)
             .where(
-                Approval.workspace_id == DEFAULT_WORKSPACE_ID,
+                Approval.workspace_id == current_workspace(),
                 Approval.action_type.in_(MESSAGE_ACTIONS),
                 Approval.status.in_(("pending", "blocked")),
             )

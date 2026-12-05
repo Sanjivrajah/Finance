@@ -26,10 +26,11 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.config import get_settings
 from backend.core import clock
 from backend.core.policy import PolicyFacts, evaluate_policy
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, AuditEvent, BankLine, Document, EmailMessage, FollowUp, ProofLink, Transaction
+from backend.models import Approval, AuditEvent, BankLine, Document, EmailMessage, FollowUp, ProofLink, Transaction
 from backend.services import policy_store
 from backend.services.audit import queue_event, record_step
 
@@ -175,8 +176,9 @@ def _event_data(fu: FollowUp, txn: Transaction | None, **extra: Any) -> dict[str
 
 
 async def get_follow_up(
-    session: AsyncSession, fu_id: int, workspace_id: int = DEFAULT_WORKSPACE_ID, *, lock: bool = False
+    session: AsyncSession, fu_id: int, workspace_id: int | None = None, *, lock: bool = False
 ) -> FollowUp:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(FollowUp).where(FollowUp.id == fu_id, FollowUp.workspace_id == workspace_id)
     if lock:
         stmt = stmt.with_for_update().execution_options(populate_existing=True)
@@ -336,6 +338,8 @@ async def dispute_candidates(session: AsyncSession, workspace_id: int) -> list[t
 
 async def staff_recipient() -> tuple[str | None, str]:
     """(chat id, name) of the allow-listed staff chat that receives missing-receipt nudges."""
+    if current_workspace() != 1:
+        return None, "your staff"
     staff = get_settings().telegram_staff
     if staff:
         chat, name = next(iter(staff.items()))
@@ -447,8 +451,9 @@ async def sync(
     at: datetime | None = None,
     publish: bool = True,
     tabs: tuple[str, ...] = TABS,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> SyncResult:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     now = now or clock.now()
     result = SyncResult()
 
@@ -506,8 +511,9 @@ async def sync(
     return result
 
 
-async def link_credit_notes(session: AsyncSession, *, now: datetime, workspace_id: int = DEFAULT_WORKSPACE_ID) -> list[int]:
+async def link_credit_notes(session: AsyncSession, *, now: datetime, workspace_id: int | None = None) -> list[int]:
     """Attach credit-note approvals queued from the Proof check (Slice 2) to their supplier dispute."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(Approval).where(
         Approval.workspace_id == workspace_id,
         Approval.action_type == "request_credit_note",
@@ -778,9 +784,10 @@ async def approve_send(
     decided_via: str = "ui",
     decided_by: str | None = None,
     now: datetime | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> FollowUp:
     """Approve the waiting draft (optionally edited) and start the Undo window."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     from backend.services import approvals as approvals_svc  # local: approvals imports this module lazily too
 
     now = now or clock.now()
@@ -832,9 +839,10 @@ async def undo_send(
     *,
     via: str = "ui",
     now: datetime | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> FollowUp:
     """Cancel an approved message inside its Undo window. Impossible once it has gone out."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     now = now or clock.now()
     fu = await get_follow_up(session, fu_id, workspace_id, lock=True)
     approval = await approval_in_state(session, fu, "scheduled")
@@ -1047,7 +1055,7 @@ async def deliver(
         )
     from backend.channels import telegram  # local: channels import services
 
-    chat = fu.recipient_contact or (await staff_recipient())[0] or get_settings().telegram_owner
+    chat = fu.recipient_contact or (await staff_recipient())[0] or (get_settings().telegram_owner if current_workspace() == 1 else None)
     if not chat:
         return Delivery("failed", error="No Telegram chat is set up for your staff yet (TELEGRAM_STAFF_CHAT_IDS).")
     try:
@@ -1403,9 +1411,10 @@ async def close(
 
 
 async def mark_paid(
-    session: AsyncSession, fu_id: int, *, now: datetime | None = None, workspace_id: int = DEFAULT_WORKSPACE_ID
+    session: AsyncSession, fu_id: int, *, now: datetime | None = None, workspace_id: int | None = None
 ) -> FollowUp:
     """Owner says it's settled: a customer paid (AR) or the credit note arrived (dispute)."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     now = now or clock.now()
     fu = await get_follow_up(session, fu_id, workspace_id, lock=True)
     if fu.status in CLOSED_STATUSES:
@@ -1474,7 +1483,8 @@ async def record_reply(
 # --------------------------------------------------------------------------------------
 
 
-async def needs_you_count(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID) -> int:
+async def needs_you_count(session: AsyncSession, workspace_id: int | None = None) -> int:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(func.count()).select_from(FollowUp).where(
         FollowUp.workspace_id == workspace_id, FollowUp.status.in_(("needs_ok", "over_month"))
     )

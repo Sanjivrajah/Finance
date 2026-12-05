@@ -27,10 +27,11 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.config import get_settings
 from backend.core import clock
 from backend.core.embeddings import Embedder, embed_one, get_embedder
-from backend.models import DEFAULT_WORKSPACE_ID, AuditEvent, Memory, MemoryEvidence
+from backend.models import AuditEvent, Memory, MemoryEvidence
 from backend.services.audit import queue_event, record_step
 
 ACTOR = "Learner"
@@ -186,10 +187,11 @@ async def apply_signal(
     *,
     at: datetime | None = None,
     publish: bool = True,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
     embedder: Embedder | None = None,
 ) -> SignalResult:
     """Record one supporting owner decision. Idempotent per (memory, audit event)."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     key = subject_key(sig.scope, sig.label)
     vhash = value_hash(sig.value)
     when = _now(at)
@@ -303,8 +305,9 @@ async def recall(
     *,
     kinds: tuple[str, ...] | None = None,
     statuses: tuple[str, ...] = ("active",),
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> list[Memory]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     if not subject_keys:
         return []
     stmt = select(Memory).where(
@@ -317,13 +320,15 @@ async def recall(
     return rows
 
 
-async def best(session: AsyncSession, key: str, kind: str, workspace_id: int = DEFAULT_WORKSPACE_ID) -> Memory | None:
+async def best(session: AsyncSession, key: str, kind: str, workspace_id: int | None = None) -> Memory | None:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     found = await recall(session, [key], kinds=(kind,), workspace_id=workspace_id)
     return found[0] if found else None
 
 
-async def top(session: AsyncSession, kinds: tuple[str, ...], *, limit: int = 12, workspace_id: int = DEFAULT_WORKSPACE_ID) -> list[Memory]:
+async def top(session: AsyncSession, kinds: tuple[str, ...], *, limit: int = 12, workspace_id: int | None = None) -> list[Memory]:
     """The best-supported active memories of these kinds across every subject (prompt hints before a subject is known)."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = (
         select(Memory)
         .where(Memory.workspace_id == workspace_id, Memory.status == "active", Memory.kind.in_(kinds))
@@ -340,11 +345,12 @@ async def search(
     k: int = 5,
     statuses: tuple[str, ...] = ("active",),
     scopes: tuple[str, ...] | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
     embedder: Embedder | None = None,
 ) -> list[tuple[Memory, float]]:
     """Memories closest in meaning to ``query`` (cosine similarity, 1.0 = identical). Only vectors from the same
     embedding model are compared: another model's vectors are noise (run ``python -m backend.kb_reindex``)."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     vector, model = await embed_one(query, embedder or get_embedder())
     if vector is None:
         return []
@@ -423,7 +429,8 @@ async def mark_used(
 # --------------------------------------------------------------------------------------------------- owner actions
 
 
-async def get(session: AsyncSession, memory_id: int, workspace_id: int = DEFAULT_WORKSPACE_ID) -> Memory:
+async def get(session: AsyncSession, memory_id: int, workspace_id: int | None = None) -> Memory:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     mem = await session.get(Memory, memory_id)
     if mem is None or mem.workspace_id != workspace_id:
         raise BrainError("Memory not found", 404)
@@ -454,9 +461,10 @@ async def add_fact(
     value: dict[str, Any] | None = None,
     by: str = "Chuan Zhe",
     via: str = "ui",
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> Memory:
     """An owner-told fact, active at once. ``via='voice'`` when the owner said yes to a Voice CFO card (Slice 6b)."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     statement = " ".join((statement or "").split())
     if not 3 <= len(statement) <= 300:
         raise BrainError("Write the fact in 3–300 characters.")
@@ -617,8 +625,9 @@ async def list_memories(
     status: str | None = None,
     scope: str | None = None,
     q: str | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> list[dict[str, Any]]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(Memory).where(Memory.workspace_id == workspace_id)
     if status:
         stmt = stmt.where(Memory.status == status)
@@ -632,7 +641,8 @@ async def list_memories(
     return [{**view(m), "evidence_codes": codes.get(m.id, [])} for m in rows]
 
 
-async def counts(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID) -> dict[str, int]:
+async def counts(session: AsyncSession, workspace_id: int | None = None) -> dict[str, int]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(Memory.status, func.count()).where(Memory.workspace_id == workspace_id).group_by(Memory.status)
     found = dict((await session.execute(stmt)).all())
     return {"active": found.get("active", 0), "proposed": found.get("proposed", 0), "archived": found.get("archived", 0)}

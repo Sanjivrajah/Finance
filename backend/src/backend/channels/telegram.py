@@ -18,6 +18,7 @@ from typing import Any, Protocol
 
 import httpx
 
+from backend.tenancy import current_workspace
 from backend.config import get_settings
 
 log = logging.getLogger("finance.telegram")
@@ -254,4 +255,4 @@ def set_telegram(client: TelegramClient | None) -> None:
 
 def is_fake() -> bool:
     settings = get_settings()
-    return settings.telegram_simulator_enabled and settings.telegram_provider == "fake"
+    return current_workspace() == 1 and settings.telegram_simulator_enabled and settings.telegram_provider == "fake"

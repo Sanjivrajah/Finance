@@ -31,11 +31,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.config import Settings, get_settings
 from finance_agents.models import model_settings
 from backend.core.events import event_bus
 from backend.core.policy import PolicyFacts, evaluate_policy
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, AuditEvent, BankLine, Transaction
+from backend.models import Approval, AuditEvent, BankLine, Transaction
 from backend.services import knowledge, ledger, matcher, proof, reconcile
 from backend.services.audit import commit_and_publish, discard_pending, publish_pending, queue_event, record_investigation_run, record_step
 from backend.services.matcher import LineView, Match, TxnView
@@ -336,7 +337,7 @@ class AuditSummary:
 @dataclass
 class AuditorAgent:
     reasoner: Reasoner
-    workspace_id: int = DEFAULT_WORKSPACE_ID
+    workspace_id: int = field(default_factory=current_workspace)
     use_knowledge: bool = True  # Slice 6b: cite the supplier's agreed price in the note
 
     @classmethod

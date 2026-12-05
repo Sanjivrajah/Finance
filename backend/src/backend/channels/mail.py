@@ -28,6 +28,7 @@ from typing import Any, Protocol
 
 import httpx
 
+from backend.tenancy import current_workspace
 from backend.config import Settings, get_settings
 
 log = logging.getLogger("finance.mail")
@@ -578,4 +579,4 @@ def is_fake_mail() -> bool:
 
 def is_fake_inbound() -> bool:
     settings = get_settings()
-    return settings.mail_simulator_enabled and (settings.mail_inbound_provider or "disabled").strip().lower() == "fake"
+    return current_workspace() == 1 and settings.mail_simulator_enabled and (settings.mail_inbound_provider or "disabled").strip().lower() == "fake"
