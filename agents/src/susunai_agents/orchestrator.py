@@ -316,7 +316,7 @@ class Orchestrator:
                     first_doc_id = imp.document_id
                 if self.auditor is not None:
                     try:
-                        await self.auditor.audit(session)
+                        await self.auditor.audit(session, trigger="email_import")
                     except Exception as exc:
                         log.warning("Auditor failed after emailed bank CSV %s: %s", att.filename, exc)
                 await self.after_bank_import(session)

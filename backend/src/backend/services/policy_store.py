@@ -72,11 +72,16 @@ async def workspace_owner(session: AsyncSession) -> str:
 
 
 async def simulate_history(session: AsyncSession, specs: list[RuleSpec]) -> dict[str, Any]:
-    statement = select(Approval.payload_json["facts"]).where(
+    statement = select(Approval.payload_json["facts"], Approval.payload_json["alternatives_sen"], Approval.action_type).where(
         Approval.workspace_id == DEFAULT_WORKSPACE_ID,
         Approval.payload_json.has_key("facts"),
     )
-    sample = [PolicyFacts.from_dict(row) for row in await session.scalars(statement) if isinstance(row, dict)]
+    sample = []
+    for facts, alternatives, action_type in await session.execute(statement):
+        if isinstance(facts, dict):
+            # Older approvals kept candidate totals and message type outside the gate facts.
+            facts.setdefault("requires_owner_input", bool(alternatives) or action_type == "send_reminder")
+            sample.append(PolicyFacts.from_dict(facts))
     return simulate(specs, sample)
 
 

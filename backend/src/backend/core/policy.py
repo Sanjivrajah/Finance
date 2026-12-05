@@ -46,6 +46,7 @@ class PolicyFacts:
     three_way_diff_sen: int = 0
     is_external_message: bool = False
     unit_price_variance_pct: float = 0.0
+    requires_owner_input: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -55,6 +56,7 @@ class PolicyFacts:
             "three_way_diff_sen": self.three_way_diff_sen,
             "is_external_message": self.is_external_message,
             "unit_price_variance_pct": self.unit_price_variance_pct,
+            "requires_owner_input": self.requires_owner_input,
         }
 
     @classmethod
@@ -66,6 +68,7 @@ class PolicyFacts:
             three_way_diff_sen=int(data.get("three_way_diff_sen", 0)),
             is_external_message=bool(data.get("is_external_message", False)),
             unit_price_variance_pct=float(data.get("unit_price_variance_pct", 0.0)),
+            requires_owner_input=bool(data.get("requires_owner_input", False)),
         )
 
 
@@ -101,6 +104,14 @@ class PolicyDecision:
     rule_id: int | None = None
     rule_name: str = "Anything else"
     order_index: int | None = None
+
+    def approval_metadata(self) -> dict[str, Any]:
+        return {
+            "rule_key": self.rule_key,
+            "rule_reason": self.reason,
+            "rule_name": self.rule_name,
+            "order_index": self.order_index,
+        }
 
     @property
     def approval_status(self) -> str:
@@ -166,7 +177,9 @@ def _match(rule: RuleSpec, facts: PolicyFacts) -> str | None:
     if key == "confident_and_small":
         min_conf = float(p.get("min_confidence", 0.92))
         max_amt = int(p.get("max_amount_sen", 20_000))
-        if facts.confidence >= min_conf and facts.amount_sen < max_amt:
+        if facts.is_external_message or facts.requires_owner_input:
+            return None
+        if facts.confidence >= min_conf and 0 < facts.amount_sen < max_amt:
             return (
                 f"Read with {facts.confidence:.0%} confidence (≥ {min_conf:.0%}) "
                 f"and under {rm_short(max_amt)}, so it was posted automatically."
@@ -221,9 +234,11 @@ def validate_rule_params(rule_key: str, params: dict[str, Any]) -> dict[str, Any
         if name not in spec:
             raise ValueError(f"'{name}' is not editable on rule '{rule_key}'")
         typ, lo, hi = spec[name]
+        if typ is int and isinstance(value, float) and not value.is_integer():
+            raise ValueError(f"'{name}' must be a whole number")
         try:
             num = typ(value)
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, OverflowError) as exc:
             raise ValueError(f"'{name}' must be a number") from exc
         if isinstance(value, bool) or not (lo <= num <= hi):
             raise ValueError(f"'{name}' must be between {lo:g} and {hi:g}")

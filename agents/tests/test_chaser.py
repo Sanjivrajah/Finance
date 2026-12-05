@@ -196,10 +196,11 @@ async def test_no_message_is_ever_automatic_even_with_rule_4_off(session) -> Non
     apex = (await session.execute(select(FollowUp).where(FollowUp.counterparty_name == "Apex Trading"))).scalar_one()
     approval = await agent.nudge(session, apex.id)
     assert (approval.tier, approval.status) == ("amber", "pending")
-    assert approval.payload_json["rule_key"] == "confident_and_small"  # the gate said green…
+    assert approval.payload_json["rule_key"] == "fallback"
     lim = (await session.execute(select(FollowUp).where(FollowUp.tab == "missing_receipt"))).scalar_one()
     staff = await agent.nudge(session, lim.id)
-    assert (staff.tier, staff.status) == ("amber", "pending")  # …but a message on your behalf always waits for you
+    assert (staff.tier, staff.status) == ("amber", "pending")
+    assert staff.payload_json["rule_key"] == "fallback"
     assert staff.payload_json["facts"]["is_external_message"] is False
 
 

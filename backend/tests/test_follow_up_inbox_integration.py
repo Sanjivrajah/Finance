@@ -141,6 +141,12 @@ async def test_bank_payment_cancels_the_approved_reminder_before_dispatch(
     assert approval["send_state"] == "cancelled"
     assert "The bank shows RM 4,200.00" in approval["decision_note"]
     steps = (await client.get("/api/audit/SA-0387")).json()["steps"]
+    cancellations = [s for s in steps if s["step_title"] == "Cancelled the approved reminder"]
+    assert len(cancellations) == 1
+    cancelled = cancellations[0]["details"]
+    assert cancelled["approval_id"] == kedai["approval_id"]
+    assert cancelled["follow_up_id"] == kedai["id"]
+    assert "The bank shows RM 4,200.00" in cancelled["reason"]
     assert "The bank shows RM 4,200.00" in steps[-1]["summary"]
     assert any(event.type == "chaser.paid" for event in event_bus.recent(10))
 

@@ -47,13 +47,14 @@ async def _capture_response(session: AsyncSession, run: Any) -> dict[str, Any]:
     outcome = run.outcome
     row = await approvals_svc.get_approval_row(session, outcome.approval.id)
     assert row is not None
+    decision = outcome.decision
     records = await audit_view.list_records(session, record_code=outcome.transaction.record_code, days=None)
     return {
         "record_code": outcome.transaction.record_code,
-        "tier": outcome.approval.tier,  # may have been upgraded by the Auditor after the Collector's decision
+        "tier": decision.tier,
         "status": outcome.approval.status,
-        "rule_key": outcome.decision.rule_key,
-        "reason": outcome.decision.reason,
+        "rule_key": decision.rule_key,
+        "reason": decision.reason,
         "duplicate_of": outcome.duplicate.transaction.record_code if outcome.duplicate else None,
         "approval": approvals_svc.approval_view(*row),
         "audit": records[0] if records else None,
