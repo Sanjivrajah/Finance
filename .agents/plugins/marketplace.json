@@ -1,0 +1,20 @@
+{
+  "name": "finance-local",
+  "interface": {
+    "displayName": "Finance local"
+  },
+  "plugins": [
+    {
+      "name": "finance",
+      "source": {
+        "source": "local",
+        "path": "./plugins/finance"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
