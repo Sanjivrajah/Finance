@@ -27,6 +27,7 @@ import { ApprovalsScreen, type FocusRequest } from './screens/ApprovalsScreen.ts
 import { AuditPolicyScreen, type AuditPolicyTab } from './screens/AuditPolicyScreen.tsx'
 import { FollowUpsScreen } from './screens/FollowUpsScreen.tsx'
 import { InboxScreen } from './screens/InboxScreen.tsx'
+import { InvoiceDesignScreen } from './screens/InvoiceDesignScreen.tsx'
 import { KnowledgeScreen } from './screens/KnowledgeScreen.tsx'
 import { LedgerScreen } from './screens/LedgerScreen.tsx'
 import { pendingFromGap } from './screens/followUpSend.ts'
@@ -42,6 +43,8 @@ import './screens/mission.css'
 import './screens/approvals.css'
 import './screens/follow-ups.css'
 import './screens/inbox.css'
+import './screens/invoice-design.css'
+import './components/invoice-composer.css'
 import './screens/ledger.css'
 import './screens/treasury.css'
 import './screens/audit-policy.css'
@@ -50,7 +53,7 @@ import './screens/settings.css'
 import './components/voice.css'
 import './components/agentic.css'
 
-type NavKey = 'mission-control' | 'approvals' | 'follow-ups' | 'inbox' | 'ledger' | 'treasury' | 'knowledge' | 'audit-policy' | 'settings'
+type NavKey = 'mission-control' | 'approvals' | 'follow-ups' | 'inbox' | 'invoice-design' | 'ledger' | 'treasury' | 'knowledge' | 'audit-policy' | 'settings'
 
 interface NavItem {
   key: NavKey
@@ -82,6 +85,13 @@ const NAV_ITEMS: NavItem[] = [
     icon: 'mail',
     slice: 'Slice 3',
     summary: 'Read all business emails, ask Finance to draft or reply, or write and send directly.',
+  },
+  {
+    key: 'invoice-design',
+    label: 'Invoice Design',
+    icon: 'file',
+    slice: 'Slice 8',
+    summary: 'Design and preview invoice templates and drafts.',
   },
   {
     key: 'ledger',
@@ -858,6 +868,7 @@ export default function App() {
             onOpenFollowUp={openFollowUp}
           />
         )}
+        {activeNav === 'invoice-design' && <InvoiceDesignScreen refreshKey={refreshKey} onToast={showToast} />}
         {activeNav === 'treasury' && (
           <TreasuryScreen
             refreshKey={refreshKey}

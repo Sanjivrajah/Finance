@@ -52,6 +52,7 @@ Use a pale neutral sidebar and a white rounded row with blue text and icon for t
 | Overview | `layout-dashboard` | Main dashboard in a single view. |
 | Approvals | `circle-check` | Pending approvals and all approval actions. |
 | Inbox | `mail` | Incoming items. |
+| Invoice Design | `file` | Invoice template layouts and customer drafts. The Finance preview keeps changes in the current tab. |
 | Follow-ups | `send` | Tabs for **Owed to you** and **Insights**. |
 | Records | `file-text` | Finance records, including a **Missing receipts** view. |
 | Cashflow | `wallet` | Cash and balances. |

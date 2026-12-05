@@ -28,6 +28,7 @@ Rows list the intended sidebar order. Settings sits below the live-agent card in
 | Overview | `layout-dashboard` | One dashboard with cash and attention summaries. Open the underlying records or Approvals from summary rows. |
 | Approvals | `circle-check` | Web approval queue, selected-item actions, and evidence-first decision drawers. |
 | Inbox | `mail` | Captured receipts, invoices, and messages. Show the source and what each item became. |
+| Invoice Design | `file` | Reusable invoice templates, A4 layout preview, and customer drafts. The Finance preview keeps changes in the current tab. |
 | Follow-ups | `send` | **Owed to you** and **Insights**. Show customer balances, reminder context, and links to pending approval. |
 | Records | `file-text` | Finance records and matching proof, including **Missing receipts**. |
 | Cashflow | `wallet` | Cash position, projected balances, and relevant commitments once the slice supports them. |

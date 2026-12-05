@@ -6,6 +6,7 @@ export type NavIconKind =
   | 'approvals'
   | 'follow-ups'
   | 'inbox'
+  | 'invoice-design'
   | 'ledger'
   | 'treasury'
   | 'knowledge'
@@ -24,6 +25,7 @@ const ICON_INDEX: Record<NavIconKind, number> = {
   'audit-policy': 7,
   bell: 8,
   settings: 9,
+  'invoice-design': 10,
 }
 
 interface Props {
@@ -133,6 +135,22 @@ export function NavIconVisual({ kind, active = false, pulse, size = 16 }: Props)
               style={{ transformOrigin: '8.25px 4.4px' }}
             />
           </g>
+        )
+
+      case 'invoice-design':
+        return (
+          <motion.path
+            key={animKey}
+            d="M4.25 2.5H10L12.75 5.25V13.75H4.25V2.5ZM6.25 8H10.75M6.25 10.6H9.5"
+            stroke="currentColor"
+            strokeWidth="1.45"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            initial={reduced || pulse === 0 ? false : { scale: 0.88 }}
+            animate={{ scale: 1 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+            style={{ transformOrigin: '8.25px 8.25px' }}
+          />
         )
 
       case 'ledger':
