@@ -22,6 +22,8 @@ class ProcessMatch(BaseModel):
 
 async def match_skill(definition: dict, catalog: list[dict]) -> tuple[list[dict], list[str]]:
     skill = definition["skill_file"]
+    if re.search(r"^## Open requirements\s*$", skill, re.MULTILINE | re.IGNORECASE):
+        return [], ["Resolve the open requirements in SKILL.md, then preview the revised skill."]
     settings = get_settings()
     context = Context(skill, definition["allowed_tools"], definition["overdue_days"], True, now())
     offline = OfflinePlanner.read(context)

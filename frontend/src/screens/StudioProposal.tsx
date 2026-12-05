@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   fetchStudioProcesses, interpretTask, type StudioProcess, type StudioProposal as Proposal,
-  type TaskDefinition,
 } from '../api/studio.ts'
 import { Icon } from '../components/Icon.tsx'
 
@@ -84,17 +83,17 @@ interface ProposalProps {
   clarification: string
   onClarification: (value: string) => void
   generate: (fn: () => Promise<void>) => void
-  apply: (definition: TaskDefinition) => void
-  hasSkill: boolean
+  apply: (proposal: Proposal) => void
+  canAutofill: boolean
 }
 
-export function StudioProposal({ instruction, onInstruction, open, onOpen, clarification, onClarification, generate, apply, hasSkill }: ProposalProps) {
+export function StudioProposal({ instruction, onInstruction, open, onOpen, clarification, onClarification, generate, apply, canAutofill }: ProposalProps) {
   const [processes, setProcesses] = useState<StudioProcess[] | null>(null)
   const [catalogError, setCatalogError] = useState(false)
   const [retry, setRetry] = useState(0)
   const [catalogOpen, setCatalogOpen] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
-  const [response, setResponse] = useState<{ proposal: Proposal; instruction: string; selected: string[] } | null>(null)
+  const [response, setResponse] = useState<{ proposal: Proposal; instruction: string; selected: string[]; applied: boolean } | null>(null)
   const review = useRef<HTMLHeadingElement>(null)
   const current = response?.instruction === instruction && response.selected.length === selected.length && selected.every(id => response.selected.includes(id))
   useEffect(() => { if (response) review.current?.focus() }, [response])
@@ -116,7 +115,9 @@ export function StudioProposal({ instruction, onInstruction, open, onOpen, clari
   function submit() {
     generate(async () => {
       const proposal = await interpretTask(instruction, selected)
-      setResponse({ proposal, instruction, selected })
+      const applied = canAutofill && !!(proposal.definition || proposal.draft)
+      if (applied) apply(proposal)
+      setResponse({ proposal, instruction, selected, applied })
       onClarification(proposal.clarification ?? '')
     })
   }
@@ -146,9 +147,12 @@ export function StudioProposal({ instruction, onInstruction, open, onOpen, clari
         <ProcessMatches processes={processes} proposal={response.proposal} selected={selected} onToggle={toggle}/>
         {clarification && !response.proposal.gaps.includes(clarification) && <p>{clarification}</p>}
         {response.proposal.definition && <p><strong>{response.proposal.definition.name}</strong> · <code>{response.proposal.definition.cron}</code> · {response.proposal.definition.timezone}</p>}
-        {response.proposal.definition && <button type="button" disabled={!current} className="sa-btn" onClick={() => {
-          if (response.proposal.definition) { apply(response.proposal.definition); onOpen(false) }
-        }}>{hasSkill ? 'Replace editor with proposal' : 'Use proposed skill'}</button>}
+        {response.applied && current && <p role="status">Jer filled in SKILL.md. You can edit it below.</p>}
+        {!response.applied && (response.proposal.definition || response.proposal.draft) && <button type="button" disabled={!current} className="sa-btn" onClick={() => {
+          apply(response.proposal)
+          setResponse({ ...response, applied: true })
+          onClarification(response.proposal.clarification ?? '')
+        }}>Replace editor with proposal</button>}
         {!current && <p className="studio-secondary" role="status">Regenerate to review your changes.</p>}
         {!response.proposal.definition && current && <button type="button" className="link-btn" onClick={() => { if (catalogOpen) document.getElementById('studio-process-search')?.focus(); else setCatalogOpen(true) }}>Choose processes to refine the proposal</button>}
       </section>}
