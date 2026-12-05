@@ -1,0 +1,893 @@
+/* SusunAI shared UI primitive layer — single source of truth for buttons, pills, dots,
+   page headers, tabs, segmented controls, inputs, draft cards, cards, and Kira states.
+   Tokens only (styles/tokens.css); zero duplicate definitions or legacy overrides. */
+
+/* ==================== Unified Buttons ==================== */
+.sa-btn,
+.btn-secondary,
+.btn-primary,
+.btn-dark,
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: var(--control-h);
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-line);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.12s var(--ease-standard);
+}
+
+.sa-btn:hover:not(:disabled),
+.btn-secondary:hover:not(:disabled) {
+  background: var(--color-surface-2);
+  border-color: var(--color-ink-muted);
+}
+
+.sa-btn:active:not(:disabled),
+.btn-secondary:active:not(:disabled),
+.btn-primary:active:not(:disabled),
+.btn-dark:active:not(:disabled),
+.btn-danger:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.sa-btn:disabled,
+.btn-secondary:disabled,
+.btn-primary:disabled,
+.btn-dark:disabled,
+.btn-danger:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.sa-btn.sa-btn--primary,
+.btn-primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.sa-btn.sa-btn--primary:hover:not(:disabled),
+.btn-primary:hover:not(:disabled) {
+  background: var(--color-accent-dark);
+  border-color: var(--color-accent-dark);
+}
+
+.sa-btn.sa-btn--dark,
+.btn-dark {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-bg);
+}
+.sa-btn.sa-btn--dark:hover:not(:disabled),
+.btn-dark:hover:not(:disabled) {
+  background: var(--color-ink-2);
+  border-color: var(--color-ink-2);
+}
+
+.btn-danger {
+  border-color: color-mix(in srgb, var(--color-danger) 28%, transparent);
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--color-on-accent);
+}
+
+.sa-btn.sa-btn--sm,
+.btn-sm {
+  min-height: var(--control-h-sm);
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+
+.btn-secondary.is-active {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-dark);
+}
+
+/* Unified icon & close button */
+.icon-btn,
+.sa-ramp-inspector-close,
+.fu-drawer-close,
+.voice-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.icon-btn:hover,
+.sa-ramp-inspector-close:hover,
+.fu-drawer-close:hover,
+.voice-close:hover {
+  background: var(--color-surface-2);
+  color: var(--color-ink);
+}
+
+/* Inline text links */
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.link-btn:hover {
+  color: var(--color-accent-dark);
+  text-decoration: underline;
+}
+.muted-link {
+  color: var(--color-muted);
+  font-weight: 500;
+}
+.link-plain {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.link-plain:hover {
+  color: var(--color-ink);
+  text-decoration: underline;
+}
+
+/* ==================== Policy Gate Dots & Unified Pills ==================== */
+.tier-dot,
+.sa-status-dot,
+.sa-dot,
+.fu-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-muted-2);
+}
+.sa-dot.sa-dot--sm {
+  width: 6px;
+  height: 6px;
+}
+
+.tier-green,
+.sa-status-dot--auto,
+.fu-dot-green {
+  background: var(--color-tier-auto);
+}
+.tier-amber,
+.sa-status-dot--ask,
+.fu-dot-amber {
+  background: var(--color-tier-ask);
+}
+.tier-red,
+.sa-status-dot--block,
+.fu-dot-red {
+  background: var(--color-tier-block);
+}
+.fu-dot-sky {
+  background: var(--color-accent);
+}
+.tier-neutral,
+.fu-dot-neutral {
+  background: var(--color-muted-2);
+}
+
+/* Status: crisp semantic dot + plain words, zero box */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Unified semantic pill (used for Policy Gate outcomes, Proof status, Inbox/Mail classification, Treasury badges) */
+.sa-pill,
+.outcome-pill,
+.proof-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.sa-pill--compact {
+  padding: 2px 8px;
+  font-size: 11.5px;
+}
+
+.sa-pill--auto,
+.outcome-pill.tone-green,
+.proof-pill.tone-green {
+  background: var(--color-tier-auto-soft);
+  color: var(--color-tier-auto-text);
+}
+.sa-pill--ask,
+.outcome-pill.tone-amber,
+.proof-pill.tone-amber {
+  background: var(--color-tier-ask-soft);
+  color: var(--color-tier-ask-text);
+}
+.sa-pill--block,
+.outcome-pill.tone-red,
+.proof-pill.tone-red {
+  background: var(--color-tier-block-soft);
+  color: var(--color-tier-block-text);
+}
+.sa-pill--accent {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-dark);
+}
+.sa-pill--neutral,
+.proof-pill.tone-neutral {
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+}
+
+/* Quiet inline category tag (zero border — keeps rows calm) */
+.sa-cat-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-muted);
+  vertical-align: middle;
+}
+
+/* Subtle sentence-case direction tag (In / Out) */
+.dir-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--radius-xs);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.dir-tag.dir-in {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-dark);
+}
+.dir-tag.dir-out {
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+}
+
+/* ==================== Unified Page Header & Underline Tabs ==================== */
+.screen-header,
+.sa-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 14px;
+}
+
+.breadcrumb,
+.sa-eyebrow {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-muted);
+  margin-bottom: 3px;
+  white-space: nowrap;
+}
+.sa-eyebrow--accent {
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.screen-title,
+.sa-page-title {
+  margin: 0;
+  font: var(--text-page-title);
+  letter-spacing: var(--tracking-page-title);
+  color: var(--color-ink);
+}
+
+.screen-sub,
+.sa-page-sub {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-muted);
+}
+
+.header-actions,
+.sa-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Underline tabs with gliding Royal Cobalt indicator */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  border-bottom: 1px solid var(--color-line);
+  margin-bottom: 14px;
+}
+.tabs-flush {
+  margin-bottom: 0;
+}
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 2px;
+  border: none;
+  background: none;
+  color: var(--color-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.14s ease;
+}
+.tab:hover {
+  color: var(--color-ink);
+}
+.tab.active {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.tab.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-accent);
+}
+.tab:has(.tab-underline)::after {
+  display: none;
+}
+.tab-underline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-accent);
+}
+.tab-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-muted-2);
+  font-variant-numeric: tabular-nums;
+}
+.tab.active .tab-count {
+  color: var(--color-accent);
+}
+
+/* ==================== Unified Segmented Control ==================== */
+.segmented,
+.sa-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+}
+
+.segmented button,
+.sa-segmented-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: calc(var(--radius-sm) - 3px);
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.segmented button:hover:not(.active):not(:disabled),
+.sa-segmented-btn:hover:not(:disabled) {
+  color: var(--color-ink);
+}
+
+.segmented button > span:not(.segment-pill) {
+  position: relative;
+  z-index: 1;
+}
+
+.segment-pill {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: calc(var(--radius-sm) - 3px);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-card);
+}
+
+.segmented button.active,
+.sa-segmented-btn-active {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-card);
+}
+.segmented button.active:has(.segment-pill) {
+  background: transparent;
+  box-shadow: none;
+}
+
+.segmented button:disabled,
+.sa-segmented-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ==================== Shared Cards, Inputs, Search & Prompt Chips ==================== */
+.sa-card {
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  padding: var(--card-pad);
+  box-shadow: var(--shadow-card);
+}
+
+.sa-section-label,
+.field-label,
+.section-label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.field-label,
+.section-label {
+  margin: 12px 0 6px;
+}
+
+.sa-inspector-title {
+  margin: 0;
+  font: var(--text-heading);
+  letter-spacing: var(--tracking-heading);
+  color: var(--color-ink);
+}
+
+.sa-input,
+.sa-textarea,
+.text-input {
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-line);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  line-height: 1.45;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.sa-input::placeholder,
+.sa-textarea::placeholder,
+.text-input::placeholder {
+  color: var(--color-muted-2);
+}
+.sa-input:focus-visible,
+.sa-textarea:focus-visible,
+.text-input:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-focus);
+}
+.sa-textarea,
+textarea.text-input {
+  resize: vertical;
+  min-height: 82px;
+}
+.text-input.invalid,
+.param-input.invalid {
+  border-color: var(--color-danger);
+}
+
+.form-error {
+  margin: 8px 0 0;
+  color: var(--color-danger-text);
+  font-size: 13px;
+}
+
+/* Shared search box (34px height everywhere) */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.search-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 300px;
+  height: var(--control-h);
+  padding: 0 11px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-muted-2);
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+.search-input.soft {
+  max-width: none;
+  border-color: transparent;
+  background: var(--color-surface-2);
+}
+.search-input:hover {
+  border-color: var(--color-line);
+}
+.search-input:focus-within {
+  border-color: var(--color-accent);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-focus);
+}
+.search-input input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-ink);
+  font-size: 13px;
+}
+.search-input input::placeholder {
+  color: var(--color-muted-2);
+}
+.search-input input:focus-visible {
+  outline: none;
+}
+.search-input input::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+
+/* Interactive suggestion chips (Capture, Voice CFO, Inbox, Search clear) */
+.sa-prompt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sa-prompt-chip,
+.chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface-subtle);
+  color: var(--color-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+.sa-prompt-chip:hover:not(:disabled),
+.chip-btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-line));
+  background: var(--color-accent-soft);
+  color: var(--color-accent-dark);
+}
+.sa-prompt-chip:disabled,
+.chip-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ==================== Unified Editable Draft Message Card (Approvals, Follow-ups, Inbox) ==================== */
+.apv-draft-card,
+.fu-draft-card {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.apv-draft-card:not(.readonly):focus-within,
+.fu-draft-card.editable:focus-within {
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-focus);
+}
+.apv-draft-card.readonly {
+  background: var(--color-surface-2);
+}
+.apv-draft-row,
+.fu-draft-row {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--color-line-2);
+  font-size: 12.5px;
+}
+.apv-draft-label,
+.fu-draft-label {
+  color: var(--color-muted);
+  font-weight: 500;
+}
+.apv-draft-input,
+.fu-draft-input {
+  width: 100%;
+  padding: 9px 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.apv-draft-subject,
+.fu-draft-subject {
+  font-weight: 600;
+}
+.apv-draft-body,
+.fu-draft-body {
+  display: block;
+  width: 100%;
+  min-height: 120px;
+  padding: 12px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.55;
+  resize: vertical;
+}
+.apv-draft-card .apv-draft-input:focus-visible,
+.apv-draft-card .apv-draft-body:focus-visible,
+.fu-draft-card.editable .fu-draft-input:focus-visible,
+.fu-draft-card.editable .fu-draft-body:focus-visible {
+  outline: none;
+}
+.apv-draft-card.readonly .apv-draft-input:focus-visible,
+.apv-draft-card.readonly .apv-draft-body:focus-visible,
+.fu-draft-card:not(.editable) .fu-draft-input:focus-visible,
+.fu-draft-card:not(.editable) .fu-draft-body:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+/* ==================== Shared Modal Fields & Actions ==================== */
+.sa-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.sa-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line-2);
+}
+
+/* ==================== Kira Voice CFO Mascot Motion States & A2UI Card ==================== */
+.sa-kira {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  position: relative;
+}
+.sa-kira--mini {
+  width: 32px;
+  height: 32px;
+}
+.sa-kira--hero {
+  width: 80px;
+  height: 80px;
+}
+.sa-kira--stage {
+  width: 136px;
+  height: 136px;
+}
+.sa-kira-svg {
+  overflow: visible;
+}
+.sa-kira-body-group {
+  transform-origin: 50px 85px;
+}
+.sa-kira-face {
+  transform: translate(var(--kira-gx, 0px), var(--kira-gy, 0px));
+  transition: transform 0.22s var(--ease-standard);
+}
+.sa-kira-eyes {
+  transform-origin: 50px 46px;
+  transform: translate(var(--kira-eye-gx, 0px), var(--kira-eye-gy, 0px));
+  transition: transform 0.22s var(--ease-standard);
+}
+.sa-kira-blink {
+  transform-origin: 50px 46px;
+  animation: sa-kira-blink 4.8s ease-in-out infinite;
+}
+.sa-kira.is-muted .sa-kira-blink {
+  animation: none;
+}
+
+.sa-kira--idle .sa-kira-body-group {
+  animation: sa-kira-breathe 3.6s ease-in-out infinite;
+}
+.sa-kira--idle .sa-kira-eyes {
+  animation: sa-kira-glance 5.6s ease-in-out infinite;
+}
+.sa-kira--listening .sa-kira-body-group {
+  animation: sa-kira-listen 2.1s ease-in-out infinite;
+}
+.sa-kira--listening .sa-kira-eyes {
+  transform: translate(var(--kira-eye-gx, 0px), calc(var(--kira-eye-gy, 0px) - 1.6px));
+}
+.sa-kira--thinking .sa-kira-body-group {
+  animation: sa-kira-think 1.8s ease-in-out infinite;
+}
+.sa-kira--thinking .sa-kira-eyes {
+  transform: translate(2.4px, -2.2px);
+}
+.sa-kira--working .sa-kira-body-group {
+  animation: sa-kira-work 0.72s ease-in-out infinite;
+}
+.sa-kira--working .sa-kira-eyes {
+  transform: translate(2.2px, -1.2px);
+}
+.sa-kira--speaking .sa-kira-body-group {
+  animation: sa-kira-speak 0.88s ease-in-out infinite;
+}
+.sa-kira--done .sa-kira-body-group {
+  animation: sa-kira-done-hop 0.85s var(--ease-standard) 1;
+}
+
+@keyframes sa-kira-blink {
+  0%, 44%, 48%, 94%, 100% { transform: scaleY(1); }
+  46% { transform: scaleY(0.08); }
+  96% { transform: scaleY(0.1); }
+}
+@keyframes sa-kira-breathe {
+  0%, 100% { transform: scaleY(1) scaleX(1); }
+  50% { transform: scaleY(1.035) scaleX(0.982); }
+}
+@keyframes sa-kira-glance {
+  0%, 70%, 100% { transform: translate(var(--kira-eye-gx, 0px), var(--kira-eye-gy, 0px)); }
+  77%, 87% { transform: translate(calc(var(--kira-eye-gx, 0px) + 2.2px), var(--kira-eye-gy, 0px)); }
+}
+@keyframes sa-kira-listen {
+  0%, 100% { transform: scale(1.03) translateY(-1.5px); }
+  50% { transform: scale(1.065) translateY(-3.2px); }
+}
+@keyframes sa-kira-think {
+  0%, 100% { transform: rotate(-4deg) translateY(-1px); }
+  50% { transform: rotate(4deg) translateY(-2.2px); }
+}
+@keyframes sa-kira-work {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  45% { transform: translateY(-5px) scaleY(1.045); }
+  70% { transform: translateY(0.6px) scaleY(0.96); }
+}
+@keyframes sa-kira-speak {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  35% { transform: translateY(-2.2px) rotate(-1.6deg); }
+  70% { transform: translateY(-1px) rotate(1.6deg); }
+}
+@keyframes sa-kira-done-hop {
+  0% { transform: translateY(0) scale(1); }
+  38% { transform: translateY(-10px) scale(1.06); }
+  70% { transform: translateY(1px) scale(0.96); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sa-kira .sa-kira-body-group,
+  .sa-kira .sa-kira-eyes,
+  .sa-kira .sa-kira-blink,
+  .sa-kira .sa-kira-face {
+    animation: none !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+.sa-a2ui-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-line);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-card);
+}
+.sa-a2ui-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sa-a2ui-title {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--color-ink);
+}
+.sa-a2ui-sub {
+  font-size: 12px;
+  color: var(--color-muted);
+  margin-top: -6px;
+}
+.sa-a2ui-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sa-a2ui-hint {
+  font-size: 11.5px;
+  color: var(--color-muted);
+}

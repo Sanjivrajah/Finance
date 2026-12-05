@@ -1,10 +1,22 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-const proxy = { '/api': 'http://127.0.0.1:8000' }
-
 export default defineConfig({
   plugins: [react()],
-  server: { proxy },
-  preview: { proxy },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Long-lived vendor code in its own cacheable chunks; keeps the app chunk under the 500 kB warning.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'motion', test: /node_modules[\\/](motion|motion-dom|motion-utils|framer-motion)[\\/]/ },
+            { name: 'rive', test: /node_modules[\\/]@rive-app[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
+  server: { proxy: { '/api': 'http://127.0.0.1:8000' } },
+  preview: { proxy: { '/api': 'http://127.0.0.1:8000' } },
 })

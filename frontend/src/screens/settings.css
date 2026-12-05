@@ -1,0 +1,333 @@
+/* Settings screen — viewport-locked flush topbar + independently scrollable configuration canvas. */
+
+.settings-screen {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-surface-2);
+}
+
+.st-topbar {
+  flex-shrink: 0;
+  padding: 22px var(--topbar-pad-x) 0;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-bg);
+  z-index: 5;
+}
+
+.settings-screen .screen-header {
+  align-items: flex-end;
+  margin-bottom: 12px;
+}
+
+.settings-screen .tabs {
+  margin: 0;
+  border-bottom: none;
+}
+
+.st-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.st-body {
+  max-width: 960px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 24px var(--topbar-pad-x) 108px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.st-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.st-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  font-size: 12.5px;
+  color: var(--color-muted);
+}
+
+.st-status-chip strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.st-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-muted-2);
+}
+
+.st-dot.on {
+  background: var(--color-tier-auto);
+  box-shadow: 0 0 0 3px var(--color-tier-auto-soft);
+}
+
+.st-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.st-card {
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  padding: var(--card-pad);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.st-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.st-card-title {
+  margin: 0;
+  font: var(--text-section);
+  letter-spacing: var(--tracking-section);
+  color: var(--color-ink);
+}
+
+.st-card-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-muted);
+}
+
+.st-btn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.st-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+.st-span-2 {
+  grid-column: 1 / -1;
+}
+
+.st-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.st-field .segmented {
+  width: fit-content;
+}
+
+.st-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+
+.st-hint {
+  font-size: 12px;
+  color: var(--color-muted);
+  margin: 0;
+}
+
+.st-input {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.st-input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-focus);
+}
+
+.st-input:disabled {
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+}
+
+.st-input-mono {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.st-select-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 8px;
+}
+
+.st-secret-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-btn-warn {
+  border-color: var(--color-warning);
+  color: var(--color-warning-text);
+  background: var(--color-warning-soft);
+}
+
+.st-toggle-field {
+  gap: 10px;
+  justify-content: center;
+}
+
+.st-toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  padding: 10px 12px;
+  border: 1px solid var(--color-line-2);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+}
+
+.st-toggle-row input[type='checkbox'] {
+  margin-top: 3px;
+  accent-color: var(--color-accent);
+  width: 15px;
+  height: 15px;
+}
+
+.st-toggle-row span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--color-ink);
+}
+
+.st-toggle-row small {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.st-test-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.st-test-ok {
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
+  border: 1px solid color-mix(in srgb, var(--color-success) 28%, transparent);
+}
+
+.st-test-err {
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 28%, transparent);
+}
+
+.st-subblock {
+  border-top: 1px solid var(--color-line-2);
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.st-subblock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.st-subblock-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.st-staff-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.st-staff-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.st-empty-inline {
+  font-size: 12.5px;
+  color: var(--color-muted);
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-subtle);
+  border: 1px dashed var(--color-line);
+}
+
+.st-worker-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+}
+
+.st-worker-badge.on {
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
+}
+
+@media (max-width: 780px) {
+  .st-grid,
+  .st-select-wrap {
+    grid-template-columns: 1fr;
+  }
+  .st-staff-row {
+    grid-template-columns: 1fr;
+  }
+}

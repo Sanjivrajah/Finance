@@ -4,7 +4,7 @@
 
 ## Project status
 
-The local scaffold runs Postgres, the FastAPI health endpoint, and a React shell that checks both services.
+The React preview covers the Finance web workspace with synthetic data. It runs with the API and Postgres stopped. The local development scaffold also provides Postgres and a FastAPI health endpoint.
 
 ## Build roadmap
 
@@ -22,6 +22,16 @@ Each milestone should leave behind a runnable demo. Bring the database migration
 | 7. iOS companion | Review approvals and cash runway and capture evidence from the companion app. |
 
 Track email, ledger editing, UI refinements, and runtime configuration as separate Jira tickets.
+
+## Run the web preview
+
+From the repository root, install dependencies and start Vite.
+
+```bash
+(cd frontend && npm ci && npm run dev)
+```
+
+Open [Finance](http://localhost:5173). Use the sidebar to navigate, **Add something** to capture evidence, and **Ask Finance** to open Voice CFO. Actions affect synthetic data in the current browser session and reset on reload. Voice CFO accepts typed questions in preview mode.
 
 ## Local development
 
@@ -47,7 +57,7 @@ In a second terminal, start the web app on port 5173.
 (cd frontend && npm ci && npm run dev)
 ```
 
-Open [the web app](http://localhost:5173). Under **Local services**, both API and Postgres should show **Connected**. The [health endpoint](http://localhost:8000/api/health) returns HTTP 503 with a database status of `unavailable` if Postgres cannot be reached.
+Open [the web app](http://localhost:5173). Under **Settings → Local services**, select **Check local services**. The API and Postgres should show **Connected**. The [health endpoint](http://localhost:8000/api/health) returns HTTP 503 with a database status of `unavailable` if Postgres cannot be reached.
 
 The default database is the local Compose service. To use another database, export `DATABASE_URL` before running the API and Alembic. Use `backend/.env.example` as a reference for the connection format.
 

@@ -1,0 +1,249 @@
+/* Rive-ready brand visuals (Kira, Capture Policy Gate, 3-Way Proof Strip, All Clear, Brand Loader). */
+
+.sa-rive-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.rv-capture {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.rv-proof-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 12px 6px;
+  border-radius: 10px;
+  background: var(--color-soft);
+  border: 1px solid var(--color-line);
+  margin-bottom: 12px;
+}
+
+.rv-proof-label {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 500;
+  fill: var(--color-muted);
+}
+
+.rv-all-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rv-all-clear-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+}
+
+.rv-mark-loader {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  flex-shrink: 0;
+}
+
+.rv-wf-bar {
+  display: flex;
+  align-items: center;
+  line-height: 0;
+  margin: 2px 0;
+}
+
+.rv-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.rv-buffer-gauge {
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.rv-handled-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rv-handled-ring {
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.rv-undo-ring {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  flex-shrink: 0;
+}
+
+.rv-audit-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.rv-policy-sim-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.rv-policy-shield {
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.rv-outcome-layer {
+  position: fixed;
+  left: 50%;
+  bottom: 58px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 65;
+  line-height: 0;
+}
+
+.app-shell.voice-stage-open .rv-outcome-layer {
+  bottom: auto;
+  top: 22px;
+}
+
+.rv-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.nav-active-bar {
+  position: absolute;
+  left: 3px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.rv-voice-orb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  flex-shrink: 0;
+}
+
+.rv-cmd-lens,
+.rv-memory-pulse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  flex-shrink: 0;
+}
+
+.cmd-item {
+  position: relative;
+}
+
+.cmd-active-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  background: var(--color-accent-soft);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.cmd-item > *:not(.cmd-active-bg) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Always-accessible Mute + End controls on VoiceCFO (shrunk & expanded states) */
+.island-resting-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.island-card-head-actions,
+.island-call-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.island-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+
+.island-ctrl-btn:hover {
+  background: var(--color-soft);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.island-ctrl-btn:active {
+  transform: scale(0.94);
+}
+
+.island-mute-btn.is-muted {
+  background: var(--color-tier-ask-soft);
+  border-color: var(--color-tier-ask);
+  color: var(--color-tier-ask-text);
+}
+
+.island-end-btn {
+  background: var(--color-tier-block-soft);
+  border-color: color-mix(in srgb, var(--color-tier-block) 30%, transparent);
+  color: var(--color-tier-block-text);
+}
+
+.island-end-btn:hover {
+  background: var(--color-tier-block);
+  border-color: var(--color-tier-block);
+  color: var(--color-bg);
+}

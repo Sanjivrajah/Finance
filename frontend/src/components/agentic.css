@@ -1,0 +1,312 @@
+/* Agentic UI layer: Ambient 5-Agent Workforce Dock, Spotlight Command Palette (⌘K),
+   Depleting Undo Toast progress bar, and SVG Runway bar entrance motion. Tokens only. */
+
+/* ---------- Ambient 5-agent workforce dock (sidebar) ---------- */
+.wf-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 11px;
+  border: 1px solid color-mix(in srgb, var(--color-line) 92%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow-subtle);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+.wf-dock:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 42%, var(--color-line));
+  box-shadow: var(--shadow-elevated);
+}
+.wf-dock.is-active {
+  border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-line));
+  background: linear-gradient(
+    180deg,
+    var(--color-bg) 0%,
+    color-mix(in srgb, var(--color-accent-soft) 45%, var(--color-bg)) 100%
+  );
+}
+.wf-dock-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.wf-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-muted-2);
+  flex-shrink: 0;
+}
+.wf-live-dot.on {
+  background: var(--color-success);
+  box-shadow: 0 0 0 3px var(--color-success-soft);
+}
+.wf-dock-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.wf-dock-mode {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--color-muted-2);
+}
+
+.wf-pips {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+.wf-pip {
+  display: grid;
+  place-items: center;
+  height: 22px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-line-2);
+  background: var(--color-surface-subtle);
+  color: var(--color-muted);
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+.wf-pip.is-busy {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-bg);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+
+.wf-status {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--color-accent-dark);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wf-status strong { font-weight: 600; }
+.wf-status.is-quiet { color: var(--color-muted); }
+
+.is-collapsed .wf-dock {
+  align-items: center;
+  justify-content: center;
+  padding: 9px 0;
+}
+
+/* ---------- Sidebar ⌘K trigger button ---------- */
+.sidebar-cmd-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 8px 0 9px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-muted-2);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.sidebar-cmd-btn:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 42%, var(--color-line));
+  color: var(--color-ink);
+  box-shadow: var(--shadow-subtle);
+}
+.sidebar-cmd-btn span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.is-collapsed .sidebar-cmd-btn { display: none; }
+
+/* ---------- Spotlight Command Palette (⌘K) ---------- */
+.cmd-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: min(14vh, 110px) 20px 24px;
+  background: var(--color-overlay);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.cmd-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: min(460px, 70vh);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 18%, var(--color-line));
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--color-bg) 96%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-float);
+}
+.cmd-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--color-line-2);
+}
+.cmd-search-icon {
+  color: var(--color-accent);
+  flex-shrink: 0;
+}
+.cmd-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+.cmd-input::placeholder { color: var(--color-muted-2); font-weight: 400; }
+.cmd-input::-webkit-search-cancel-button { display: none; }
+.cmd-esc {
+  padding: 2px 6px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-subtle);
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.cmd-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+}
+.cmd-empty {
+  padding: 24px 14px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+.cmd-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 9px 11px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+}
+.cmd-item.is-selected {
+  background: var(--color-accent-soft);
+}
+.cmd-item-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-line-2);
+  background: var(--color-bg);
+  color: var(--color-muted);
+  flex-shrink: 0;
+}
+.cmd-item.is-selected .cmd-item-icon {
+  border-color: color-mix(in srgb, var(--color-accent) 30%, var(--color-line));
+  color: var(--color-accent-dark);
+}
+.cmd-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.cmd-item-text strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cmd-item-text span {
+  font-size: 12px;
+  color: var(--color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cmd-shortcut {
+  padding: 2px 6px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-xs);
+  background: var(--color-bg);
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  flex-shrink: 0;
+}
+.cmd-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 16px;
+  border-top: 1px solid var(--color-line-2);
+  background: var(--color-surface-subtle);
+  font-size: 11.5px;
+  color: var(--color-muted);
+}
+.cmd-foot kbd {
+  padding: 1px 4px;
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  background: var(--color-bg);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+/* ---------- Depleting 8s Undo Toast progress bar ---------- */
+.undo-progress-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--color-bg) 12%, transparent);
+}
+.undo-progress-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-accent-bright) 0%, var(--color-success) 100%);
+  transform-origin: left center;
+  transition: width 0.2s linear;
+}
+
+/* ---------- Reduced motion overrides for agentic layer ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .wf-dock,
+  .wf-pip,
+  .undo-progress-fill {
+    transition: none;
+  }
+}

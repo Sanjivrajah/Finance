@@ -1,16 +1,102 @@
+/* SusunAI design tokens — Precision Editorial Ledger × Living Agent Studio (Light-only Royal Cobalt & Obsidian Ink). */
 :root {
-  color-scheme: light;
-  --canvas: #f4f8fb;
-  --surface: #fff;
-  --ink: #15233d;
-  --muted: #475870;
-  --line: #d7e2ec;
-  --accent: #1458a8;
-  --accent-soft: #e6f2fc;
-  --good: #156044;
-  --warning: #8a4a09;
+  /* Core brand palette — Royal Cobalt & Obsidian Ink */
+  --color-accent: #1664c6; /* Royal Cobalt */
+  --color-accent-dark: #0a367f; /* Deep Sapphire */
+  --color-accent-soft: #eaf4fd; /* Ice Mist */
+  --color-accent-bright: #0ea5e9; /* Sky Signal */
+  --color-accent-glow: rgba(22, 100, 198, 0.16);
 
-  font-family: system-ui, sans-serif;
-  color: var(--ink);
-  background: var(--canvas);
+  --color-ink: #0d111d; /* Obsidian Ink */
+  --color-ink-2: #192033; /* Slate Ink */
+  --color-ink-line: #2b334c;
+  --color-ink-muted: #9aa3bd;
+
+  /* Architectural light surfaces */
+  --color-bg: #ffffff; /* Ledger Paper */
+  --color-soft: #f3f7fc; /* Sidebar & cool paper mist */
+  --color-surface-2: #f4f6fa; /* Porcelain canvas & subtle fills */
+  --color-surface-subtle: #f8fafc; /* Whisper-light table/panel tint */
+  --color-surface-glass: rgba(255, 255, 255, 0.88);
+  --color-line: #e2e8f0; /* Crisp 1px structural rule */
+  --color-line-2: #eef2f7; /* Hairline row divider */
+  --color-muted: #556077; /* Secondary body text */
+  --color-muted-2: #8691a6; /* Tertiary labels & metadata */
+
+  /* Governance tiers: Automatic (emerald) · Waits for you (amber) · Held back (crimson) */
+  --color-tier-auto: #0d9b76;
+  --color-tier-auto-soft: #e6f7f2;
+  --color-tier-auto-text: #096951;
+  --color-tier-ask: #d9820b;
+  --color-tier-ask-soft: #fef4e2;
+  --color-tier-ask-text: #8a5104;
+  --color-tier-block: #dc3e35;
+  --color-tier-block-soft: #fdeceb;
+  --color-tier-block-text: #9f221b;
+
+  /* Semantic aliases */
+  --color-success: var(--color-tier-auto);
+  --color-success-text: var(--color-tier-auto-text);
+  --color-success-soft: var(--color-tier-auto-soft);
+  --color-warning: var(--color-tier-ask);
+  --color-warning-text: var(--color-tier-ask-text);
+  --color-warning-soft: var(--color-tier-ask-soft);
+  --color-danger: var(--color-tier-block);
+  --color-danger-text: var(--color-tier-block-text);
+  --color-danger-soft: var(--color-tier-block-soft);
+
+  /* Typography — Plus Jakarta Sans display, Inter body/tabular figures, JetBrains Mono IDs */
+  --font-display: 'Plus Jakarta Sans', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  /* Type scale & optical tracking (Plus Jakarta Sans headings, Inter body) */
+  --text-page-title: 700 28px/1.16 var(--font-display);
+  --text-hero: 700 23px/1.24 var(--font-display);
+  --text-heading: 700 19px/1.28 var(--font-display);
+  --text-section: 700 16px/1.32 var(--font-display);
+  --text-display: var(--text-page-title);
+  --text-h2: var(--text-hero);
+  --text-h3: var(--text-section);
+  --text-body: 400 14px/1.5 var(--font-body);
+  --text-small: 400 12.5px/1.45 var(--font-body);
+  --text-data: 600 15px/1.35 var(--font-body);
+
+  --tracking-page-title: -0.018em;
+  --tracking-hero: -0.015em;
+  --tracking-heading: -0.012em;
+  --tracking-section: -0.008em;
+
+  /* Consistent structural geometry */
+  --topbar-pad-x: 32px;
+  --card-pad: 22px 24px;
+  --control-h: 34px;
+  --control-h-sm: 30px;
+  --row-min-h: 58px;
+  --icon-tile: 34px;
+  --drawer-w: 432px;
+  --drawer-wide-w: 504px;
+
+  /* Intentional radius hierarchy */
+  --radius-xs: 6px; /* chips, inline tags, kbd */
+  --radius-sm: 9px; /* buttons, inputs, tiles */
+  --radius-md: 12px; /* inner panels, draft cards */
+  --radius-lg: 16px; /* primary canvas cards */
+  --radius-xl: 20px; /* hero stage, modals, floating voice dock */
+  --radius-pill: 999px; /* pills & indicators */
+
+  /* Layered physical shadows */
+  --shadow-subtle: 0 1px 2px rgba(13, 17, 29, 0.03);
+  --shadow-card: 0 1px 2px rgba(13, 17, 29, 0.04), 0 0 0 1px rgba(13, 17, 29, 0.02);
+  --shadow-topbar: 0 4px 16px -12px rgba(13, 17, 29, 0.09);
+  --shadow-elevated: 0 8px 24px -6px rgba(13, 17, 29, 0.08), 0 2px 6px -2px rgba(13, 17, 29, 0.04);
+  --shadow-float: 0 20px 44px -10px rgba(13, 17, 29, 0.18), 0 4px 12px -2px rgba(13, 17, 29, 0.08);
+  --shadow-drawer: -16px 0 40px -8px rgba(13, 17, 29, 0.1);
+  --shadow-focus: 0 0 0 3px var(--color-accent-soft);
+  --color-overlay: rgba(13, 17, 29, 0.34);
+  --color-on-accent: #ffffff;
+
+  /* Motion curves */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
 }

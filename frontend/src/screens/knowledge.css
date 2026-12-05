@@ -1,0 +1,605 @@
+/* Knowledge (Slice 6a) — what Susun AI has learned. Reuses the Audit trail master-detail
+   (.audit-layout / .audit-list / .record-item / .audit-detail); only memory-specific pieces live here. */
+
+.kn-lede {
+  max-width: 62ch;
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+/* ---------- rail: memories grouped by who they're about ---------- */
+.kn-group + .kn-group {
+  border-top: 1px solid var(--color-line);
+}
+.kn-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 16px 6px;
+  font-size: 12px;
+  color: var(--color-muted-2);
+}
+.kn-group-head strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.kn-group-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.kn-item {
+  gap: 7px;
+  padding: 10px 16px 12px;
+}
+.kn-item-statement {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+.kn-item-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.kn-item-progress {
+  margin-left: auto;
+  color: var(--color-muted-2);
+  font-variant-numeric: tabular-nums;
+}
+.kn-empty {
+  padding: 40px 24px;
+  line-height: 1.5;
+}
+
+/* ---------- the evidence meter: one dot per owner decision ---------- */
+.kn-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.kn-meter-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-line);
+  background: var(--color-bg);
+}
+.kn-meter-learning .kn-meter-dot {
+  border-color: var(--color-accent);
+}
+.kn-meter-learning .kn-meter-dot.filled {
+  background: var(--color-accent);
+}
+.kn-meter-on .kn-meter-dot.filled {
+  border-color: var(--color-success);
+  background: var(--color-success);
+}
+.kn-meter-off .kn-meter-dot.filled {
+  border-color: var(--color-muted-2);
+  background: var(--color-muted-2);
+}
+
+/* ---------- detail ---------- */
+.kn-subject {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.kn-statement {
+  max-width: 34ch;
+  line-height: 1.3;
+}
+.kn-edit {
+  width: min(560px, 100%);
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-focus);
+  font: var(--text-heading);
+  font-size: 18px;
+  line-height: 1.35;
+  color: var(--color-ink);
+  resize: vertical;
+}
+
+.kn-progress {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 560px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+.kn-progress .kn-meter {
+  gap: 5px;
+}
+.kn-progress .kn-meter-dot {
+  width: 12px;
+  height: 12px;
+  border-width: 2px;
+}
+.kn-progress strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.kn-progress p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+.kn-progress-proposed {
+  border-color: color-mix(in srgb, var(--color-accent) 30%, var(--color-line));
+  background: var(--color-accent-soft);
+}
+.kn-progress-active {
+  border-color: color-mix(in srgb, var(--color-success) 30%, var(--color-line));
+  background: var(--color-success-soft);
+}
+.kn-progress-archived {
+  background: var(--color-surface-2);
+}
+
+.kn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kn-forget:hover:not(:disabled) {
+  border-color: var(--color-danger);
+  color: var(--color-danger-text);
+}
+
+.kn-section-title {
+  margin: 0 0 10px;
+  font: var(--text-section);
+  letter-spacing: var(--tracking-section);
+  color: var(--color-ink);
+}
+.kn-evidence-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 640px;
+}
+.kn-ev {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding: 0 0 16px;
+}
+.kn-ev:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 22px;
+  bottom: 2px;
+  width: 1px;
+  background: var(--color-line);
+}
+.kn-ev-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
+}
+.kn-ev-contradicts .kn-ev-mark {
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+}
+.kn-ev-main {
+  min-width: 0;
+}
+.kn-ev-top {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13.5px;
+}
+.kn-ev-top strong {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.kn-ev-top .mono-id {
+  font-size: 12px;
+}
+.kn-ev-main p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-muted);
+}
+.kn-ev-when {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--color-muted-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.kn-footnote {
+  max-width: 60ch;
+  margin: 8px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-line-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+.kn-blank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex: 1;
+  max-width: 420px;
+  margin: 0 auto;
+  text-align: center;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+/* ---------- teach form ---------- */
+.kn-teach {
+  max-width: 620px;
+}
+.kn-teach > .muted {
+  margin: -8px 0 0;
+  font-size: 13px;
+}
+.kn-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.kn-field textarea,
+.kn-field input {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 400;
+  color: var(--color-ink);
+}
+.kn-field textarea {
+  resize: vertical;
+  line-height: 1.45;
+}
+.kn-field textarea:focus-visible,
+.kn-field input:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-focus);
+}
+.kn-field .select-chip {
+  height: 38px;
+}
+.kn-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* ---------- "What Susun AI remembered" callout in drawers ---------- */
+.memory-used {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 24%, var(--color-line));
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+}
+.memory-used-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-accent-dark);
+}
+.memory-used ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.memory-used li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+.memory-used .link-btn {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .knowledge-screen .audit-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .knowledge-screen .audit-list {
+    max-height: 42vh;
+    border-right: none;
+    border-bottom: 1px solid var(--color-line);
+  }
+}
+
+/* =========================================================
+   Slice 6b — Company knowledge + Ask
+   ========================================================= */
+.kn-rail-head .segmented {
+  align-self: flex-start;
+}
+.kn-status-count {
+  margin-left: 2px;
+  color: var(--color-muted-2);
+  font-size: 11.5px;
+}
+.kn-kind {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 7px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--color-muted);
+}
+.kn-doc-sub {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.45;
+}
+.kn-archived {
+  padding: 0 7px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  font-weight: 500;
+}
+.kn-doc .detail-title {
+  max-width: 40ch;
+}
+.kn-doc-indexed {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+.kn-doc-indexed .link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.kn-summary {
+  max-width: 640px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 24%, var(--color-line));
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+}
+.kn-summary strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-accent-dark);
+}
+.kn-summary p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+.kn-doc-body {
+  max-width: 680px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--color-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.kn-chunks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 680px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kn-chunks li {
+  padding: 10px 12px;
+  border: 1px solid var(--color-line-2);
+  border-radius: var(--radius-sm);
+}
+.kn-chunk-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--color-muted-2);
+}
+.kn-chunk-head strong {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.kn-chunk-head > :last-child {
+  margin-left: auto;
+}
+.kn-chunk-n {
+  min-width: 18px;
+  color: var(--color-muted-2);
+}
+.kn-chunks p {
+  margin: 4px 0 0 26px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-muted);
+  white-space: pre-wrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.kn-doc-form {
+  max-width: 720px;
+}
+.kn-body-input {
+  min-height: 260px;
+}
+
+/* ---------- Ask: the retrieval preview ---------- */
+.kn-ask {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px var(--topbar-pad-x) 84px;
+}
+.kn-ask-form {
+  display: flex;
+  gap: 10px;
+  max-width: 760px;
+}
+.kn-ask-input {
+  max-width: none;
+  height: 42px;
+}
+.kn-ask-input input {
+  font-size: 14px;
+}
+.kn-ask-examples {
+  max-width: 760px;
+  margin-top: 12px;
+}
+.kn-ask-results {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 760px;
+  margin-top: 22px;
+}
+.kn-ask-meta {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--color-muted);
+}
+.kn-ask-meta strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.kn-hits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kn-hit {
+  padding: 12px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+.kn-hit-below {
+  border-style: dashed;
+  background: var(--color-surface-subtle);
+}
+.kn-hit-below .kn-hit-text {
+  color: var(--color-muted);
+}
+.kn-hit-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.kn-hit-section {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.kn-hit-verdict {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--color-muted-2);
+}
+.kn-hit-verdict.is-used {
+  color: var(--color-success-text);
+  font-weight: 500;
+}
+.kn-hit-text {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--color-ink);
+  white-space: pre-wrap;
+}
+.kn-hit-scores {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.kn-bar {
+  position: relative;
+  width: 96px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-surface-2);
+  overflow: hidden;
+}
+.kn-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--color-accent);
+}
+.kn-hit-below .kn-bar > span {
+  background: var(--color-muted-2);
+}
