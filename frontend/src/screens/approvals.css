@@ -1,0 +1,433 @@
+/* Approvals — Flush master-detail queue + slide-over inspector drawer.
+   Shared table/button/draft-card primitives live in app-shell.css and screens.css. */
+
+/* ---------- header, tabs, toolbar ---------- */
+.approvals-screen .screen-header { margin-bottom: 12px; }
+.approvals-screen .tabs { margin-bottom: 12px; }
+.approvals-screen .apv-toolbar { margin-bottom: 12px; }
+.approvals-screen .apv-search {
+  max-width: 340px;
+  border-color: transparent;
+  background: var(--color-surface-2);
+}
+
+/* ---------- table ---------- */
+.approvals-screen .apv-table .table-head,
+.approvals-screen .apv-table .table-row {
+  grid-template-columns: 24px minmax(0, 1.5fr) 104px 140px 120px;
+}
+.approvals-screen .apv-group-row:hover .apv-group-label {
+  color: var(--color-ink);
+}
+.apv-group-label {
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.apv-group-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-muted-2);
+}
+
+.approvals-screen .apv-row-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.apv-row-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.approvals-screen .apv-cat-tag {
+  flex-shrink: 0;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* With the inspector open the Item column narrows — keep the title crisp, drop the category tag */
+.approvals-screen.with-drawer .apv-cat-tag {
+  display: none;
+}
+.apv-agent {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- inspector drawer ---------- */
+.apv-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px 24px 32px;
+}
+.apv-body > * {
+  flex-shrink: 0;
+}
+
+.apv-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.apv-top-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.apv-title {
+  margin: 0;
+  font: var(--text-heading);
+  letter-spacing: var(--tracking-heading);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+.apv-close {
+  margin: -2px -4px 0 0;
+}
+
+.apv-kpis {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--color-line-2);
+}
+.apv-kpi { min-width: 0; }
+.apv-kpi-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+.apv-kpi-big {
+  margin-top: 3px;
+  font-family: var(--font-body);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.018em;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.apv-kpi-big.amount-in { color: var(--color-tier-auto-text); }
+.apv-kpi-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* AI note callout */
+.apv-callout {
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-soft);
+  color: var(--color-ink);
+  font-size: 13px;
+}
+.apv-callout p {
+  margin: 0;
+  line-height: 1.5;
+}
+.apv-callout-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-accent-dark);
+}
+
+/* Source document row */
+.apv-doc-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--color-line-2);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+}
+.apv-doc-icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--icon-tile);
+  height: var(--icon-tile);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-muted);
+}
+.apv-doc-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.apv-doc-main strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.apv-doc-sub {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.apv-doc-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-warning-text);
+}
+.apv-btn-sm {
+  flex-shrink: 0;
+  min-height: var(--control-h-sm);
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+
+/* Draft section wrapper (card styling unified in app-shell.css) */
+.apv-draft {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.apv-draft-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--color-ink);
+}
+.apv-draft-head strong { font-weight: 600; }
+.apv-edit-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--color-muted);
+}
+.apv-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-muted);
+}
+
+.apv-transcript {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  font-size: 13px;
+}
+.apv-transcript p {
+  margin: 4px 0 0;
+  font-style: italic;
+  line-height: 1.5;
+}
+
+/* Policy Gate Red: duplicate alert */
+.apv-dup {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-tier-block) 24%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--color-tier-block-soft);
+  color: var(--color-tier-block-text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.apv-dup svg { flex-shrink: 0; margin-top: 2px; }
+.apv-dup .link-btn { font-size: 13px; }
+
+/* Extracted data / edit / amount picker panel */
+.apv-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--color-line-2);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+}
+.apv-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.apv-edit-toggle {
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.apv-edit-toggle:hover { color: var(--color-ink); }
+
+.apv-fields {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.apv-fields td {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--color-line-2);
+  vertical-align: top;
+  color: var(--color-ink);
+}
+.apv-fields td + td { padding-left: 10px; }
+.apv-fields tr:last-child td { border-bottom: none; }
+.apv-fields .apv-field-key { width: 34%; color: var(--color-muted); }
+.apv-fields td.mono-num { font-weight: 600; }
+
+.edit-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.edit-field:last-child { grid-column: 1 / -1; }
+.edit-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.edit-field .text-input {
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
+.amount-options {
+  display: flex;
+  gap: 10px;
+}
+.amount-option {
+  flex: 1;
+  padding: 11px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.amount-option:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+.amount-option.active {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-dark);
+}
+
+.apv-reason {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.apv-field-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.apv-textarea {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.apv-decided {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  font-size: 13px;
+  color: var(--color-ink);
+}
+
+.apv-kv {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 7px 12px;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-line-2);
+  font-size: 12.5px;
+}
+.apv-kv dt { color: var(--color-muted); }
+.apv-kv dd {
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.apv-kv .link-btn { font-size: 12.5px; }
+.apv-kv .mono-id { font-size: 12px; }
+.apv-kv-links { display: flex; flex-wrap: wrap; gap: 12px; }
+
+.apv-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--color-line);
+  background: var(--color-bg);
+}
+
+/* ---------- narrow list (inspector open on a laptop): drop Agent, then status words ---------- */
+@container list (max-width: 760px) {
+  .approvals-screen .apv-table .table-head,
+  .approvals-screen .apv-table .table-row {
+    grid-template-columns: 24px minmax(0, 1fr) 128px 112px;
+  }
+  .approvals-screen .apv-table .table-head > :nth-child(3),
+  .approvals-screen .apv-table .table-row > :nth-child(3 of :not(.triage-focus-rail)) {
+    display: none;
+  }
+}
+@container list (max-width: 560px) {
+  .approvals-screen .apv-table .table-head,
+  .approvals-screen .apv-table .table-row {
+    grid-template-columns: 24px minmax(0, 1fr) 14px 104px;
+    gap: 10px;
+  }
+  .approvals-screen .apv-table .table-head > :nth-child(4) { visibility: hidden; }
+  .approvals-screen .apv-table .status-pill-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
