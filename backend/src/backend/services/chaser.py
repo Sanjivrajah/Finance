@@ -1328,11 +1328,19 @@ async def close(
 ) -> None:
     assert status in CLOSED_STATUSES
     stamp = at or now
+    txn = await txn_of(session, fu)
     if fu.send_after is not None:
         scheduled = await approval_in_state(session, fu, "scheduled")
         if scheduled is not None:
             scheduled.payload_json = {**(scheduled.payload_json or {}), "send_state": "cancelled", "send_after": None}
             scheduled.decision_note = reason
+            await record_step(
+                session, actor_type=actor_type, actor_name=actor_name,
+                step_title="Cancelled the approved reminder", summary=reason,
+                details={"follow_up_id": fu.id, "approval_id": scheduled.id, "reason": reason,
+                         "send_state": "cancelled"},
+                at=at, **_common(fu, txn, publish),
+            )
     for approval in list(
         (
             await session.execute(
@@ -1356,7 +1364,6 @@ async def close(
     append(fu, conversation_entry(at=stamp, who=actor_name if actor_type == "human" else "Susun AI", direction="note",
                                   channel="app", text=reason, meta=title))  # fmt: skip
     await session.flush()
-    txn = await txn_of(session, fu)
     await record_step(
         session,
         actor_type=actor_type,

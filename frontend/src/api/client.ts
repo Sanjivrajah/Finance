@@ -144,11 +144,11 @@ export interface AuditStep {
 
 export interface AuditRecord {
   record_code: string
-  transaction_id: number
+  transaction_id: number | null
   approval_id: number | null
   title: string
-  amount_sen: number
-  direction: 'in' | 'out'
+  amount_sen: number | null
+  direction: 'in' | 'out' | null
   tier: Tier | null
   status: string
   step_count: number
@@ -351,6 +351,7 @@ export interface ProofDetail {
 }
 
 export interface AuditSummary {
+  run_id: string | null
   matched: number
   by_method: Record<string, number>
   merged: number
@@ -517,7 +518,7 @@ export function captureVoice(blob: Blob, filename: string) {
 }
 
 export function fetchAudit(filters: { days: number; agent?: string; tier?: string; q?: string }) {
-  const params = new URLSearchParams({ days: String(filters.days) })
+  const params = new URLSearchParams({ days: String(filters.days), include_runs: 'true' })
   if (filters.agent && filters.agent !== 'any') params.set('agent', filters.agent)
   if (filters.tier && filters.tier !== 'any') params.set('tier', filters.tier)
   if (filters.q) params.set('q', filters.q)

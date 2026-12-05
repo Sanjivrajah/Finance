@@ -57,6 +57,7 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
   // bank statement CSV
   const [bankBusy, setBankBusy] = useState(false)
   const [bankResult, setBankResult] = useState<BankImportResult | null>(null)
+  const bankRunId = bankResult?.audit.run_id
   const [bankError, setBankError] = useState<string | null>(null)
   const bankInput = useRef<HTMLInputElement>(null)
 
@@ -513,6 +514,11 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
                     {bankResult.audit.mismatches} don’t match
                   </span>
                 </span>
+                {bankRunId && (
+                  <button type="button" className="link-btn" onClick={() => onOpenAudit(bankRunId)}>
+                    View audit run
+                  </button>
+                )}
                 {onOpenLedger && (
                   <button type="button" className="sa-btn sa-btn--sm" onClick={onOpenLedger}>
                     Open Ledger

@@ -858,3 +858,9 @@
     border-bottom: 1px solid var(--color-line);
   }
 }
+
+.audit-facts { margin: 8px 0; }
+.audit-facts > div { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.audit-facts dt { color: var(--color-muted); }
+.audit-facts dd { margin: 0; overflow-wrap: anywhere; }
+.audit-facts dd a { display: inline-block; margin-right: 8px; }
