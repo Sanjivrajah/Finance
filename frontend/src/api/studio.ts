@@ -86,8 +86,27 @@ export function studioError(error: unknown) {
 
 const base = '/api/studio'
 export const fetchTasks = () => request<{ tasks: StudioTask[] }>(base + '/tasks')
-export const interpretTask = (instruction: string) =>
-  request<{ definition?: TaskDefinition; clarification?: string }>(base + '/interpret', jsonInit('POST', { instruction }))
+export interface StudioProcess {
+  id: string
+  label: string
+  group: string
+  description: string
+  keywords: string[]
+  reason?: string
+  availability: 'schedulable' | 'app_only' | 'interactive'
+}
+export interface StudioProposal {
+  definition?: TaskDefinition
+  clarification?: string
+  matching_source?: 'catalog' | 'fake' | 'openai'
+  matched_tool_ids: string[]
+  selected_tool_ids: string[]
+  gaps: string[]
+  planner: 'fake' | 'openai'
+}
+export const fetchStudioProcesses = () => request<{ tools: StudioProcess[] }>(base + '/tools')
+export const interpretTask = (instruction: string, selectedTools: string[]) =>
+  request<StudioProposal>(base + '/interpret', jsonInit('POST', { instruction, selected_tools: selectedTools }))
 export const previewTask = (definition: TaskDefinition, task_id?: number) =>
   request<TaskPreview>(base + '/preview', jsonInit('POST', { definition, task_id }))
 export const saveVersion = (preview: TaskPreview, task_id?: number) =>

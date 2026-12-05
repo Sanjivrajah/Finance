@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
 import {
-  activateVersion, interpretTask, localDate, operationNames, previewTask, readTools, saveVersion, studioError,
+  activateVersion, localDate, operationNames, previewTask, readTools, saveVersion, studioError,
   type StudioTask, type TaskDefinition, type TaskPreview,
 } from '../api/studio.ts'
 import { Icon } from '../components/Icon.tsx'
+import { StudioProposal } from './StudioProposal.tsx'
 import { StudioResults } from './StudioResults.tsx'
 
-const example = 'Every Monday at 9 AM Kuala Lumpur time, list customer invoices overdue by more than 30 days and draft reminders.'
 const blank: TaskDefinition = {
   name: '', timezone: 'Asia/Kuala_Lumpur', cron: '0 9 * * 1', catch_up: 'latest',
   skill_file: '', allowed_tools: readTools, overdue_days: 30,
@@ -83,23 +83,9 @@ export function StudioEditor({ task, onApproval, onDone, onCancel }: {
 
   return <fieldset className="studio-editor" disabled={!!busy}>
     <div className="studio-section-heading"><h2>{task ? 'Edit task' : 'Create a task'}</h2><button className="link-btn" type="button" onClick={onCancel}>Cancel</button></div>
-    <div className="studio-proposal">
-      <button type="button" className="link-btn" aria-expanded={proposalOpen} onClick={() => setProposalOpen(!proposalOpen)}><Icon name="sparkle" size={15}/>Describe a task to Jer</button>
-      {proposalOpen && <form className="studio-section" onSubmit={e => {
-        e.preventDefault()
-        void action('Drafting skill…', async () => {
-          const result = await interpretTask(instruction)
-          if (!result.definition) { setQuestion(result.clarification ?? 'Add the timing and the work you want Jer to do.'); return }
-          change(result.definition)
-          setProposalOpen(false)
-        })
-      }}>
-        <label>What should Jer do?<textarea rows={3} maxLength={2000} value={instruction} placeholder={example} onChange={e => { setInstruction(e.target.value); setQuestion('') }}/></label>
-        <div className="studio-actions"><button type="submit" className="sa-btn" disabled={!instruction.trim()}>{definition.skill_file ? 'Replace editor with proposal' : 'Generate proposal'}</button>
-          <button type="button" className="link-btn" onClick={() => { setInstruction(example); setQuestion('') }}>Use Monday reminder example</button></div>
-        {question && <p className="banner banner-warning" role="status">{question}</p>}
-      </form>}
-    </div>
+    <StudioProposal instruction={instruction} onInstruction={setInstruction} open={proposalOpen} onOpen={setProposalOpen}
+      clarification={question} onClarification={setQuestion} hasSkill={!!definition.skill_file}
+      generate={fn => { void action('Checking available processes…', fn) }} apply={change}/>
     <section className="studio-section">
       <label>Task name<input value={definition.name} maxLength={120} placeholder="Weekly receivables review" onChange={e => change({ ...definition, name: e.target.value })}/></label>
       <div className="studio-grid">
