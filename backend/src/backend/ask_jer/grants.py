@@ -9,11 +9,15 @@ from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import text
 
-from backend.ask_jer.oauth import READ_SCOPE
+from backend.ask_jer.oauth import canonical_scope
 from backend.db import get_database_engine
 from backend.services.auth import digest
 
 ACCESS_SECONDS = 3600
+
+
+class InvalidScope(ValueError):
+    """The token request specified a different scope than the owner consented to."""
 
 
 def new_secret() -> str:
@@ -63,7 +67,7 @@ async def consent_request(*, request_id: str, browser_nonce: str, session: str, 
             FOR UPDATE OF g
         """), args)
         row = result.mappings().one_or_none()
-        if row is None or row["scope"] != READ_SCOPE or row["redirect_uri"] not in redirect_uris:
+        if row is None or canonical_scope(row["scope"]) is None or row["redirect_uri"] not in redirect_uris:
             return None
         if decision is None:
             # Keep an already open consent screen tied to the account that reviewed it.
@@ -85,9 +89,10 @@ async def consent_request(*, request_id: str, browser_nonce: str, session: str, 
 
 
 async def redeem(*, issuer: str, resource: str, client_id: str, code: str | None = None,
-                 redirect_uri: str | None = None, verifier: str | None = None, refresh: str | None = None):
+                 redirect_uri: str | None = None, verifier: str | None = None, refresh: str | None = None,
+                 requested_scope: str | None = None):
     access_token, refresh_token = signed_handle(new_secret(), issuer, resource), new_secret()
-    args = {"issuer": issuer, "resource": resource, "scope": READ_SCOPE, "client": client_id,
+    args = {"issuer": issuer, "resource": resource, "client": client_id,
             "access": digest(access_token), "refresh": digest(refresh_token), "seconds": ACCESS_SECONDS}
     if code is not None and verifier is not None:
         condition = "code_digest=:old AND redirect_uri=:redirect AND challenge=:challenge"
@@ -108,9 +113,9 @@ async def redeem(*, issuer: str, resource: str, client_id: str, code: str | None
             UPDATE finance_auth.oauth_grants SET access_digest=:access, refresh_digest=:refresh,
                 access_expires_at=least({expiry}, now() + make_interval(secs => :seconds)),
                 expires_at={expiry}
-            WHERE {unused} AND issuer=:issuer AND resource=:resource AND scope=:scope
+            WHERE {unused} AND issuer=:issuer AND resource=:resource
               AND client_id=:client AND expires_at > now()
-            RETURNING id, ceil(extract(epoch FROM (access_expires_at - now())))::int AS seconds
+            RETURNING id, scope, ceil(extract(epoch FROM (access_expires_at - now())))::int AS seconds
         """
         row = (await conn.execute(text(query), args)).mappings().one_or_none()
         if row is None:
@@ -120,12 +125,15 @@ async def redeem(*, issuer: str, resource: str, client_id: str, code: str | None
                     AND issuer=:issuer AND resource=:resource AND client_id=:client
             """), args)
             return None
+        if canonical_scope(row["scope"]) is None or (requested_scope is not None and requested_scope != row["scope"]):
+            # Raising rolls back the credential rotation, leaving the original grant usable.
+            raise InvalidScope
         if refresh is not None:
             await conn.execute(text("""
                 INSERT INTO finance_auth.oauth_spent_refresh (digest, grant_id) VALUES (:old, :grant_id)
             """), {"old": args["old"], "grant_id": row["id"]})
     return {"access_token": access_token, "token_type": "Bearer", "expires_in": row["seconds"],
-            "refresh_token": refresh_token, "scope": READ_SCOPE}
+            "refresh_token": refresh_token, "scope": row["scope"]}
 
 
 async def lookup_access_token(token: str, *, issuer: str, resource: str) -> AccessToken | None:
@@ -144,9 +152,9 @@ async def lookup_access_token(token: str, *, issuer: str, resource: str) -> Acce
               AND access_expires_at > now() AND expires_at > now()
         """), {"digest": digest(token), "issuer": issuer, "resource": resource})
         row = result.mappings().one_or_none()
-    if row is None or row["scope"] != READ_SCOPE:
+    if row is None or canonical_scope(row["scope"]) is None:
         return None
-    return AccessToken(token=token, client_id=row["client_id"], scopes=[READ_SCOPE],
+    return AccessToken(token=token, client_id=row["client_id"], scopes=row["scope"].split(" "),
                        expires_at=int(row["access_expires_at"].timestamp()), resource=resource,
                        subject=str(row["user_id"]), claims={"iss": issuer})
 

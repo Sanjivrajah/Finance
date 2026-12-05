@@ -14,7 +14,7 @@ from pydantic_settings.exceptions import SettingsError
 
 from backend.ask_jer import grants
 from backend.ask_jer.endpoints import IssuerOrigin, McpUrl
-from backend.ask_jer.oauth import READ_SCOPE
+from backend.ask_jer.oauth import SUPPORTED_SCOPES, canonical_scope
 from backend.services.auth import COOKIE
 
 router = APIRouter()
@@ -87,7 +87,7 @@ async def metadata():
         "response_types_supported": ["code"],
         "grant_types_supported": ["authorization_code", "refresh_token"],
         "code_challenge_methods_supported": ["S256"],
-        "scopes_supported": [READ_SCOPE],
+        "scopes_supported": list(SUPPORTED_SCOPES),
         "token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post"],
         "authorization_response_iss_parameter_supported": True,
     }, headers=PRIVATE)
@@ -112,12 +112,13 @@ async def authorize(request: Request):
     state = query.get("state")
     if state is not None and not all(32 <= ord(c) < 127 for c in state):
         return error("invalid_request")
+    scope = canonical_scope(query.get("scope", ""))
     failure = None
     if query.get("response_type") != "code":
         failure = "unsupported_response_type"
     elif query.get("resource") != cfg.resource:
         failure = "invalid_target"
-    elif query.get("scope") != READ_SCOPE:
+    elif scope is None:
         failure = "invalid_scope"
     elif query.get("code_challenge_method") != "S256" or not OPAQUE_ID.fullmatch(query.get("code_challenge", "")):
         failure = "invalid_request"
@@ -132,7 +133,7 @@ async def authorize(request: Request):
         nonce = grants.new_secret()
     request_id = await grants.create_request({
         "state": state, "code_challenge": query["code_challenge"], "issuer": cfg.issuer,
-        "resource": cfg.resource, "scope": READ_SCOPE, "client_id": cfg.oauth_client_id, "redirect_uri": query["redirect_uri"],
+        "resource": cfg.resource, "scope": scope, "client_id": cfg.oauth_client_id, "redirect_uri": query["redirect_uri"],
     }, browser_nonce=nonce)
     response = RedirectResponse(cfg.issuer + "/auth/connect?" + urlencode({"request": request_id}), 303, headers=PRIVATE)
     response.set_cookie(cookie_name, nonce, max_age=600, path="/",
@@ -215,19 +216,24 @@ async def exchange(request: Request):
         return error("invalid_client", 401)
     if fields.get("resource", cfg.resource) != cfg.resource:
         return error("invalid_target")
-    if fields.get("scope", READ_SCOPE) != READ_SCOPE:
+    requested_scope = canonical_scope(fields["scope"]) if "scope" in fields else None
+    if "scope" in fields and requested_scope is None:
         return error("invalid_scope")
-    target = {"issuer": cfg.issuer, "resource": cfg.resource, "client_id": cfg.oauth_client_id}
+    target = {"issuer": cfg.issuer, "resource": cfg.resource, "client_id": cfg.oauth_client_id, "requested_scope": requested_scope}
     if fields.get("grant_type") == "authorization_code":
         code, verifier, uri = fields.get("code", ""), fields.get("code_verifier", ""), fields.get("redirect_uri", "")
         if not OPAQUE_ID.fullmatch(code) or not VERIFIER.fullmatch(verifier) or uri not in cfg.oauth_redirect_uris:
             return error("invalid_grant")
-        result = await grants.redeem(**target, code=code, verifier=verifier, redirect_uri=uri)
+        target.update(code=code, verifier=verifier, redirect_uri=uri)
     elif fields.get("grant_type") == "refresh_token":
         refresh = fields.get("refresh_token", "")
         if not OPAQUE_ID.fullmatch(refresh):
             return error("invalid_grant")
-        result = await grants.redeem(**target, refresh=refresh)
+        target["refresh"] = refresh
     else:
         return error("unsupported_grant_type")
+    try:
+        result = await grants.redeem(**target)
+    except grants.InvalidScope:
+        return error("invalid_scope")
     return JSONResponse(result, headers=PRIVATE) if result else error("invalid_grant")
