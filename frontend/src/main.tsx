@@ -14,17 +14,21 @@ import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 
-const url = new URL(window.location.href)
-if (url.pathname === '/' && !url.hash && !url.searchParams.has('tool') && !url.searchParams.has('record')) {
-  url.pathname = '/auth'
-  window.history.replaceState(null, '', url)
+function mountApp() {
+  const url = new URL(window.location.href)
+  if (url.pathname === '/' && !url.hash && !url.searchParams.has('tool') && !url.searchParams.has('record')) {
+    url.pathname = '/auth'
+    window.history.replaceState(null, '', url)
+  }
+  const authPage = /^\/auth(?:\/|$)/.test(url.pathname)
+  const App = lazy(authPage ? () => import('./screens/AuthScreen.tsx') : () => import('./App.tsx'))
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <Suspense fallback={<p role="status">Loading…</p>}>
+        <App />
+      </Suspense>
+    </StrictMode>,
+  )
 }
-const authPage = /^\/auth(?:\/|$)/.test(url.pathname)
-const App = lazy(authPage ? () => import('./screens/AuthScreen.tsx') : () => import('./App.tsx'))
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <Suspense fallback={<p role="status">Loading…</p>}>
-      <App />
-    </Suspense>
-  </StrictMode>,
-)
+
+mountApp()
