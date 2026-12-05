@@ -40,7 +40,7 @@ curl --fail --silent --show-error http://localhost:8000/api/health
 
 A reachable database returns HTTP 200 with `status: ok` and `database: ready`. If the database is unavailable, the endpoint returns HTTP 503. Open [FastAPI's interactive reference](http://localhost:8000/docs) for request and response shapes. Try the [sample capture workflow](intake-and-approvals.md) once both services are ready.
 
-Workspace screens use the API by default. Set `VITE_INVOICE_API=false` only for the standalone invoice design preview. The account forms run locally until you connect the [email and password API](../README.md#email-and-password-frontend).
+Workspace screens use the API by default. Set `VITE_INVOICE_API=false` only for the standalone invoice design preview. The account forms run locally until you enable [web app sign-in](../README.md#web-app-sign-in).
 
 ## Runtime controls and demo data
 

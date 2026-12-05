@@ -32,18 +32,24 @@ Set `VOICE_PROVIDER=fake` on the API for typed Voice CFO sessions without creden
 
 Open [let jer](http://localhost:5173) to preview sign-in and sign-up. For the live demo, open the [local workspace](http://localhost:5173/#mission-control) and select **Capture** to add evidence or **Ask Jer** to open the assistant.
 
-### Email and password frontend
+### Web app sign-in
 
-The public pages are `/auth`, `/auth/sign-in`, and `/auth/sign-up`. The default frontend preview validates sample entries locally and shows a completion message. It sends no credentials and creates no account or session. Existing workspace deep links still open directly during this frontend phase.
+Open `/auth`, `/auth/sign-in`, or `/auth/sign-up`. By default the forms validate synthetic entries locally. To sign in with a real account, enable Supabase Auth on the API and build the frontend with live auth enabled. The API establishes a browser session and checks workspace membership before returning financial data. This deployment serves one workspace. Every listed member has access to the same books.
 
-To connect the forms, set `VITE_AUTH_API=true` when starting Vite or building the frontend. The existing Vite proxy forwards same-origin `/api` requests to FastAPI.
+1. Run the [database migrations](docs/local-development.md#start-the-database-and-api). On the backend set `WEB_AUTH_ENABLED=true`, `WEB_AUTH_ORIGIN` to the exact **frontend** origin (such as `http://localhost:5173` for local development), and set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the project’s Connect dialog. Use HTTPS for hosted deployments. Forward `/api/*` through the frontend origin as in the existing Vite and Vercel configurations.
+2. In Supabase **Authentication → URL Configuration**, set the Site URL to the frontend origin. For an additional origin, allow the app callback at `<origin>/api/auth/callback?state=*`. Enable the email provider for email/password registration. With email confirmation enabled, the app prompts the owner to check their inbox. Open the confirmation link in the browser used to register.
+3. In Supabase **Authentication → Users**, find the UUID of each owner who should access this workspace. Set `WEB_AUTH_WORKSPACE_MEMBERS` to those comma-separated IDs and restart the API. Registration alone grants no workspace access. An empty list denies access to every account.
+4. Start Vite or rebuild the frontend with `VITE_AUTH_API=true`. Open the app, sign in, and follow the workspace link. Sign out and reopen a workspace deep link to verify that it requires a new sign-in.
 
-| Request | Expected backend behavior |
+| Same-origin endpoint | Response |
 | --- | --- |
-| `POST /api/auth/sign-up` | Accept JSON with `email` and `password`, create the account, and start its session. The form requires at least eight password characters and a matching confirmation. Only email and password are sent. |
-| `POST /api/auth/sign-in` | Accept the same JSON and start a session for valid credentials. |
+| `POST /api/auth/sign-up` | Accepts JSON with `email` and `password`. Returns 202 for a pending email confirmation or 204 when a session starts. |
+| `POST /api/auth/sign-in` | Accepts the same JSON. Returns 204 and an HttpOnly session cookie on success. |
+| `GET /api/auth/callback` | Completes email confirmation and starts the browser session. |
+| `GET /api/auth/session` | Returns the authorized owner’s ID, 401 when signed out, or 403 when the account has no workspace access. |
+| `POST /api/auth/sign-out` | Revokes this browser session and clears its cookie. |
 
-Both endpoints should return **204 No Content** with an HttpOnly session cookie on success. The frontend then opens `/#mission-control`. The forms handle 401 for invalid credentials, 409 for a sign-up conflict, 422 for invalid input, 429 for too many attempts, and service or connection failures in place. The backend owns password validation, session handling, and authorization for workspace data.
+The API stores a hash of the session identifier and the Supabase user ID. When the session expires, the owner signs in again.
 
 For the live demo, follow [Local development](docs/local-development.md) to start Postgres, the API, and Vite and try Follow-ups, Inbox, and Invoice Design. Follow [Intake and approvals](docs/intake-and-approvals.md) to try a clean receipt, review an ambiguous total, and repeat a bank import using the [synthetic samples](samples/).
 
