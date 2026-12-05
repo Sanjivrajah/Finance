@@ -520,15 +520,11 @@
   max-width: 760px;
   margin-top: 22px;
 }
-.kn-ask-meta {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--color-muted);
-}
-.kn-ask-meta strong {
-  color: var(--color-ink);
-  font-weight: 600;
-}
+.kn-answer { padding: 18px 20px; background: var(--color-surface-subtle); border-radius: var(--radius-md); }
+.kn-answer h3 { margin: 0; font-size: 15px; }
+.kn-answer p { margin: 8px 0 14px; line-height: 1.55; font-variant-numeric: tabular-nums; }
+.kn-search-details summary { color: var(--color-accent-dark); cursor: pointer; font-weight: 600; }
+.kn-search-details section { margin-top: 18px; }
 .kn-hits {
   list-style: none;
   margin: 0;

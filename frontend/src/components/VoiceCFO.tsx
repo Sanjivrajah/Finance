@@ -13,6 +13,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { SPRING_SNAPPY } from './motionCurves.ts'
 import {
   answerVoiceCard,
+  citedSources,
   formatRM,
   postVoiceTranscript,
   runVoiceTool,
@@ -20,6 +21,7 @@ import {
   voiceTurn,
   endVoiceSession,
   type FollowUpDetail,
+  type KnowledgeCitation,
   type VoiceCard,
   type VoiceControl,
   type VoiceSession,
@@ -112,11 +114,11 @@ type IslandAnswer =
       title: string
       body: string
       tone?: 'bad' | 'normal'
-      sources?: string[]
+      sources?: KnowledgeCitation[]
     }
 
-function sourcesOf(results: VoiceToolResult[]): string[] {
-  return [...new Set(results.flatMap((r) => (r.ui.sources ?? []).map((s) => s.source)))]
+function sourcesOf(results: VoiceToolResult[]): KnowledgeCitation[] {
+  return citedSources(results.flatMap((r) => r.ui.sources ?? []))
 }
 
 interface DoneBanner {
@@ -456,7 +458,7 @@ export function VoiceCFO(props: Props) {
   const mutedRef = useRef(false)
   const reducedRef = useRef(reduced)
   const handled = useRef(new Set<string>())
-  const pendingSources = useRef<string[]>([])
+  const pendingSources = useRef<KnowledgeCitation[]>([])
   const waiting = useRef(new Map<string, { promise: Promise<void>; done: () => void }>())
   const usage = useRef<Usage>(emptyUsage())
   const audioCtx = useRef<AudioContext | null>(null)
@@ -690,7 +692,7 @@ export function VoiceCFO(props: Props) {
         try {
           const res = await runVoiceTool(sid, c.name, args, c.call_id)
           if (res.ui.sources?.length) {
-            pendingSources.current = [...new Set([...pendingSources.current, ...sourcesOf([res])])]
+            pendingSources.current = citedSources([...pendingSources.current, ...sourcesOf([res])])
           }
           const elapsedTool = performance.now() - started
           if (!reducedRef.current && elapsedTool < 220) await sleep(220 - elapsedTool)

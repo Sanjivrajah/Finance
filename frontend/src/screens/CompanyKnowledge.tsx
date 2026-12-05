@@ -19,7 +19,7 @@ import {
   type KnowledgeDocKind,
 } from '../api/client.ts'
 import { Icon } from '../components/Icon.tsx'
-import { SourcePill } from '../components/SourcePill.tsx'
+import { SourcePill, SourcePills } from '../components/SourcePill.tsx'
 
 /* Knowledge → Company knowledge (Slice 6b): the company profile and the documents agents quote — agreed supplier /
    customer terms, price lists, SOPs. Plus Ask: a retrieval preview showing exactly what an agent would read. */
@@ -540,7 +540,7 @@ function UploadForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (d: 
 
 // ---------------------------------------------------------------- Ask (retrieval preview)
 
-const EXAMPLES = ['What are our payment terms with Ayam Segar?', 'Agreed price for PO-118', 'How long do staff have to send a receipt?']
+const EXAMPLES = ['Ayam Segar charged me RM 71.00/kg. What did we agree?', 'What are our payment terms with Ayam Segar?', 'How long do staff have to send a receipt?']
 
 function pct(n: number | null): string {
   return n == null ? '—' : `${Math.round(n * 100)}%`
@@ -555,7 +555,9 @@ export function AskView() {
   const ask = async (text: string) => {
     const query = text.trim()
     setQ(text)
-    if (query.length < 2) return
+    if (query.length < 2 || busy) return
+    setRes(null)
+    setError(null)
     setBusy(true)
     try {
       setRes(await searchBrain(query))
@@ -586,8 +588,8 @@ export function AskView() {
             value={q}
             maxLength={200}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Ask what an agent would look up, e.g. “payment terms with Ayam Segar”"
-            aria-label="Ask the company brain"
+            placeholder="Ask about a price, payment term or company procedure"
+            aria-label="Ask about company knowledge"
             autoFocus
           />
         </label>
@@ -607,73 +609,71 @@ export function AskView() {
 
       {res && (
         <div className="kn-ask-results" aria-live="polite">
-          <p className="kn-ask-meta">
-            Hybrid search: meaning (vector similarity) and words (full-text rank), fused by rank.
-            {res.counterparty && (
-              <>
-                {' '}
-                About <strong>{res.counterparty}</strong>, so their documents come first.
-              </>
-            )}
-          </p>
-
-          <section aria-label="Company knowledge matches">
-            <h3 className="kn-section-title">
-              Company knowledge <span className="mono-num kn-status-count">{used.length}</span>
-            </h3>
-            {!used.length && <p className="muted small">Nothing in your company knowledge answers that yet.</p>}
-            <ol className="kn-hits">
-              {[...used, ...below].map((c) => (
-                <li key={c.chunk_id} className={`kn-hit ${c.relevant ? '' : 'kn-hit-below'}`}>
-                  <div className="kn-hit-top">
-                    <SourcePill source={c.source} small />
-                    {c.section && <span className="kn-hit-section">{c.section}</span>}
-                    <span className={`kn-hit-verdict ${c.relevant ? 'is-used' : ''}`}>
-                      {c.relevant ? 'Agents would read this' : 'Not close enough'}
-                    </span>
-                  </div>
-                  <p className="kn-hit-text">{c.text}</p>
-                  <div className="kn-hit-scores">
-                    <span className="kn-bar" aria-hidden="true">
-                      <span style={{ width: `${Math.round((c.score / top) * 100)}%` }} />
-                    </span>
-                    <span className="mono-num">Score {c.score.toFixed(4)}</span>
-                    <span className="mono-num">Meaning {pct(c.vector_score)}</span>
-                    <span className="mono-num">Words {c.text_rank == null ? '—' : c.text_rank.toFixed(2)}</span>
-                    <span className="mono-num">Covers {pct(c.coverage)} of your words</span>
-                  </div>
-                </li>
-              ))}
-            </ol>
+          <section className="kn-answer" aria-label="Answer">
+            <h3>{res.query}</h3>
+            <p>{res.answer?.text ?? 'I couldn’t find an agreement or fact that answers this question.'}</p>
+            {res.answer && <SourcePills sources={[res.answer.citation]} />}
           </section>
+          <details className="kn-search-details">
+            <summary>How Jer found this</summary>
+            <section aria-label="Company knowledge matches">
+              <h3 className="kn-section-title">
+                Company knowledge <span className="mono-num kn-status-count">{used.length}</span>
+              </h3>
+              {!used.length && <p className="muted small">Nothing in your company knowledge answers that yet.</p>}
+              <ol className="kn-hits">
+                {[...used, ...below].map((c) => (
+                  <li key={c.chunk_id} className={`kn-hit ${c.relevant ? '' : 'kn-hit-below'}`}>
+                    <div className="kn-hit-top">
+                      <SourcePills sources={[{ ...c, quote: c.text }]} />
+                      {c.section && <span className="kn-hit-section">{c.section}</span>}
+                      <span className={`kn-hit-verdict ${c.relevant ? 'is-used' : ''}`}>
+                        {c.relevant ? 'Agents would read this' : 'Not close enough'}
+                      </span>
+                    </div>
+                    <p className="kn-hit-text">{c.text}</p>
+                    <div className="kn-hit-scores">
+                      <span className="kn-bar" aria-hidden="true">
+                        <span style={{ width: `${Math.round((c.score / top) * 100)}%` }} />
+                      </span>
+                      <span className="mono-num">Score {c.score.toFixed(4)}</span>
+                      <span className="mono-num">Meaning {pct(c.vector_score)}</span>
+                      <span className="mono-num">Words {c.text_rank == null ? '—' : c.text_rank.toFixed(2)}</span>
+                      <span className="mono-num">Covers {pct(c.coverage)} of your words</span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
 
-          <section aria-label="Memory matches">
-            <h3 className="kn-section-title">
-              What let jer knows <span className="mono-num kn-status-count">{res.memories.length}</span>
-            </h3>
-            {!res.memories.length && <p className="muted small">No memories yet.</p>}
-            <ol className="kn-hits">
-              {res.memories.map((m) => (
-                <li key={m.id} className="kn-hit">
-                  <div className="kn-hit-top">
-                    <span className="kn-kind">{m.kind_label}</span>
-                    <span className="kn-hit-section">{m.subject_label}</span>
-                    <span className="kn-hit-verdict">{m.progress.label}</span>
-                  </div>
-                  <p className="kn-hit-text">{m.statement}</p>
-                  <div className="kn-hit-scores">
-                    <span className="mono-num">Meaning {pct(m.score ?? null)}</span>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </section>
+            <section aria-label="Memory matches">
+              <h3 className="kn-section-title">
+                What let jer knows <span className="mono-num kn-status-count">{res.memories.length}</span>
+              </h3>
+              {!res.memories.length && <p className="muted small">No memories yet.</p>}
+              <ol className="kn-hits">
+                {res.memories.map((m) => (
+                  <li key={m.id} className="kn-hit">
+                    <div className="kn-hit-top">
+                      <span className="kn-kind">{m.kind_label}</span>
+                      <span className="kn-hit-section">{m.subject_label}</span>
+                      <span className="kn-hit-verdict">{m.progress.label}</span>
+                    </div>
+                    <p className="kn-hit-text">{m.statement}</p>
+                    <div className="kn-hit-scores">
+                      <span className="mono-num">Meaning {pct(m.score ?? null)}</span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </details>
         </div>
       )}
       {!res && !busy && (
         <div className="kn-blank">
           <Icon name="fileSearch" size={22} />
-          <p>Ask a question the way a customer, supplier or the owner would. You’ll see what agents retrieve and why.</p>
+          <p>Ask about an agreement or choose a question above.</p>
         </div>
       )}
     </div>

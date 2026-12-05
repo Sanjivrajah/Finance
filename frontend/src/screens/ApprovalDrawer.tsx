@@ -223,6 +223,7 @@ export function ApprovalDrawer({
 
         <section className="apv-callout">
           <span className="apv-callout-label">Note from let jer</span>
+          {a.proof?.unit_price_comparison && <p className="mono-num"><strong>{a.proof.unit_price_comparison}</strong></p>}
           <p>{a.rationale}</p>
           <SourcePills sources={citedSources(a.knowledge_used)} />
         </section>

@@ -109,12 +109,15 @@ async def search(
     counterparty: str | None = Query(default=None, max_length=200),
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
-    """Retrieval preview: what an agent would recall for this text — memories and company-knowledge chunks, with scores."""
+    """Return the cited answer and the scored documents and memories behind the lookup."""
     found = await svc.search(session, q, k=8, statuses=("active", "proposed"))
     about = counterparty or await kb.detect_counterparty(session, q)
-    hits = await kb.search(session, q, k=6, counterparty=about)
+    hits, answer = await kb.lookup_answer(session, q, counterparty=about)
+    if answer is None and (facts := kb.cited_facts(found, about)):
+        answer = {"text": facts[0]["quote"], "citation": facts[0]}
     return {
         "query": q,
+        "answer": answer,
         "counterparty": about,
         "memories": [{**svc.view(m), "score": score} for m, score in found],
         "chunks": [h.view() for h in hits],
