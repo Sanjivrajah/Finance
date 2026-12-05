@@ -30,7 +30,9 @@ import httpx
 
 from backend.config import Settings, get_settings
 
-log = logging.getLogger("susunai.mail")
+log = logging.getLogger("finance.mail")
+
+FOLLOW_UP_HEADER = "X-Let-Jer-FollowUp-ID"
 
 RESEND_API_URL = "https://api.resend.com/emails"
 
@@ -172,14 +174,14 @@ def default_from_addr(settings: Settings | None = None) -> str:
         return s.mail_from.strip()
     if s.smtp_user.strip():
         return s.smtp_user.strip()
-    return "let jer <noreply@susunai.local>"
+    return "let jer <noreply@letjer.local>"
 
 
 def make_message_id(from_addr: str, tag: str) -> str:
     """Generate a valid RFC-5322 Message-ID on the sender's domain for clean reply threading."""
     bare = extract_email_addr(from_addr)
-    domain = bare.rsplit("@", 1)[1] if "@" in bare else "susunai.local"
-    return f"<susunai-{tag}-{uuid.uuid4().hex[:10]}@{domain}>"
+    domain = bare.rsplit("@", 1)[1] if "@" in bare else "letjer.local"
+    return f"<let-jer-{tag}-{uuid.uuid4().hex[:10]}@{domain}>"
 
 
 def _effective_body(email: OutboundEmail) -> str:
@@ -311,7 +313,7 @@ def _build_mime(email: OutboundEmail, from_addr: str, reply_to: str | None) -> M
     if email.references:
         msg["References"] = email.references
     if email.follow_up_id is not None:
-        msg["X-SusunAI-FollowUp-ID"] = str(email.follow_up_id)
+        msg[FOLLOW_UP_HEADER] = str(email.follow_up_id)
     msg.set_content(_effective_body(email), subtype="plain", charset="utf-8")
     if email.html_body:
         msg.add_alternative(email.html_body, subtype="html", charset="utf-8")
@@ -461,7 +463,7 @@ class ResendMail:
         if email.references:
             headers["References"] = email.references
         if email.follow_up_id is not None:
-            headers["X-SusunAI-FollowUp-ID"] = str(email.follow_up_id)
+            headers[FOLLOW_UP_HEADER] = str(email.follow_up_id)
         payload: dict[str, Any] = {
             "from": from_addr,
             "to": [rcpt],

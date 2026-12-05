@@ -30,7 +30,7 @@ When onboarding real paying SMEs and external accountants:
   - Enable the locked **Enterprise Approval Chain** teaser in `Policy rules`: roles (`Owner`, `FinanceManager`, `CFO`, `Staff`, `Accountant` read-only/export), multi-step sequential approvals (e.g., `Staff → FinanceManager → CFO` above RM 5,000), and separation of duties (proposer cannot self-approve).
   - Support `groups` (parent organization) for multi-entity holding companies.
 - **Cryptographic Audit Integrity & Immutability:**
-  - Add dual Postgres roles (`susunai_owner` for Alembic migrations vs. `susunai_app` with `REVOKE UPDATE, DELETE, TRUNCATE` on `audit_events` and column-level `GRANT UPDATE` on `bank_lines` and `transactions`).
+  - Add dual Postgres roles (`finance_owner` for Alembic migrations vs. `finance_app` with `REVOKE UPDATE, DELETE, TRUNCATE` on `audit_events` and column-level `GRANT UPDATE` on `bank_lines` and `transactions`).
   - Add SHA-256 hash chaining (`prev_hash`, `hash`) across `audit_events` + `GET /api/audit/verify` integrity verifier.
 - **PDPA 2010 (Amended 2024) & 7-Year Retention:**
   - Move personal data (contact names, phones, addresses, bank account numbers) to an encrypted `pii_records` vault keyed per subject (`pii_subject_keys`, AES-GCM) so post-retention crypto-shredding erases personal data without breaking the audit hash chain.

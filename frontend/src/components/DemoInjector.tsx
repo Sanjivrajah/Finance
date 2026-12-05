@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchScenarios, injectScenario, type DemoScenario, type InjectResult } from '../api/client.ts'
 import { Icon } from './Icon.tsx'
-import { BrandMarkLoader } from './SusunVisuals.tsx'
+import { BrandMarkLoader } from './BrandVisuals.tsx'
 
 interface Props {
   refreshKey: number

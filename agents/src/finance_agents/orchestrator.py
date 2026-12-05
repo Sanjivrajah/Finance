@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core.events import event_bus
 from backend.core.policy import PolicyDecision, PolicyFacts, RuleSpec, evaluate_policy
 
-log = logging.getLogger("susunai.orchestrator")
+log = logging.getLogger("finance.orchestrator")
 
 
 @dataclass(frozen=True)

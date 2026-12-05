@@ -25,6 +25,14 @@ GROUPS = (
 )
 
 
+def conversation_sender(entry: dict[str, Any]) -> str | None:
+    """Display the current name for assistant-authored messages saved by earlier versions."""
+    name = entry.get("who")
+    if entry.get("direction") in {"out", "note"} and name in {"Susun AI", "Finance"}:
+        return "let jer"
+    return name
+
+
 def _iso(at: datetime | None) -> str | None:
     return at.isoformat() if at else None
 
@@ -384,7 +392,7 @@ async def detail(session: AsyncSession, fu: FollowUp, *, now: datetime | None = 
         "habit": habit,
         "recipient": {"name": fu.recipient_name, "contact": fu.recipient_contact, "channel": fu.channel},
         "language": fu.language,
-        "conversation": list(fu.conversation_json or []),
+        "conversation": [dict(entry, who=conversation_sender(entry)) for entry in fu.conversation_json or []],
         "draft": (
             {
                 "channel": fu.channel,

@@ -80,12 +80,12 @@ See [`backend/src/backend/config.py`](../backend/src/backend/config.py) for all 
 Start Postgres before running the Python checks. The tests use the dedicated `finance_receipt_test` database by default, plus deterministic providers and temporary upload storage. If you set `TEST_DATABASE_URL`, point it to a disposable test database because the fixtures reset its data.
 
 ```bash
-(cd backend && SUSUNAI_REQUIRE_DB=1 uv run pytest)
-(cd agents && SUSUNAI_REQUIRE_DB=1 uv run pytest)
+(cd backend && FINANCE_REQUIRE_DB=1 uv run pytest)
+(cd agents && FINANCE_REQUIRE_DB=1 uv run pytest)
 (cd frontend && npm run lint && npm run build)
 ```
 
-`SUSUNAI_REQUIRE_DB=1` makes a missing Postgres instance fail the database-backed checks. Without it, those checks can skip when Postgres is unreachable.
+`FINANCE_REQUIRE_DB=1` makes a missing Postgres instance fail the database-backed checks. Without it, those checks can skip when Postgres is unreachable.
 
 | Symptom | Check |
 | --- | --- |

@@ -1,5 +1,5 @@
 ---
-name: susunai-web
+name: let-jer-web
 description: Design, implement, or review the let jer web UI for Malaysian SME owners. Use for React screens, the let jer logo and sidebar, financial tables and drawers, approval and evidence flows, the Ask Jer island, UX copy, and visual review in frontend/.
 ---
 

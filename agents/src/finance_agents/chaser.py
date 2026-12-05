@@ -40,7 +40,7 @@ from finance_agents import graphs
 from finance_agents.context import ContextBuilder, safe_reference
 from finance_agents.grounding import ungrounded
 
-log = logging.getLogger("susunai.chaser")
+log = logging.getLogger("finance.chaser")
 
 __all__ = ["ChaserAgent", "ChaserAgentError", "ChaserSummary", "DraftContext", "FakeDrafter", "OpenAIDrafter", "template_draft"]
 

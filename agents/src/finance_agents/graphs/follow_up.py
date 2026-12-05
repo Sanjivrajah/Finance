@@ -34,7 +34,7 @@ from backend.models import Approval, FollowUp
 from backend.services import chaser as chaser_svc
 from finance_agents.graphs import checkpoint, publish_node
 
-log = logging.getLogger("susunai.graphs")
+log = logging.getLogger("finance.graphs")
 
 GRAPH = "follow_up"
 WAIT = "wait_for_owner"

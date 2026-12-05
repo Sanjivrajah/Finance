@@ -60,7 +60,7 @@ def configure_test_env() -> str:
     os.environ["EMBEDDING_PROVIDER"] = "fake"
     os.environ["MEMORY_MIN_EVIDENCE"] = "2"
     os.environ["LEARNER_ENABLED"] = "true"
-    os.environ.setdefault("UPLOAD_DIR", tempfile.mkdtemp(prefix="susunai-test-uploads-"))
+    os.environ.setdefault("UPLOAD_DIR", tempfile.mkdtemp(prefix="finance-test-uploads-"))
     return url
 
 
@@ -84,9 +84,10 @@ def prepare_test_database() -> str | None:
     try:
         asyncio.run(_ensure_database(url))
     except Exception as exc:  # pragma: no cover - depends on local docker
-        # CI sets SUSUNAI_REQUIRE_DB=1 so a missing Postgres fails loudly instead of silently skipping DB tests.
-        if os.environ.get("SUSUNAI_REQUIRE_DB", "").lower() in {"1", "true", "yes"}:
-            raise RuntimeError(f"Postgres not reachable at {url} ({exc}) and SUSUNAI_REQUIRE_DB is set") from exc
+        # CI sets FINANCE_REQUIRE_DB=1 so a missing Postgres fails loudly instead of silently skipping DB tests.
+        require_db = os.environ.get("FINANCE_REQUIRE_DB", os.environ.get("SUSUNAI_REQUIRE_DB", ""))
+        if require_db.lower() in {"1", "true", "yes"}:
+            raise RuntimeError(f"Postgres not reachable at {url} ({exc}) and FINANCE_REQUIRE_DB is set") from exc
         return f"Postgres not reachable ({exc}). Run: docker compose -f deploy/docker-compose.yml up -d"
     env = {**os.environ, "DATABASE_URL": url}
     result = subprocess.run(
@@ -129,7 +130,7 @@ def use_engine(engine: str) -> Iterator[str]:
 
 def graph_fallbacks(records: list[Any]) -> list[str]:
     """Warnings from the follow-up graph saying it bypassed its checkpoint (the parity gate wants none)."""
-    return [r.getMessage() for r in records if r.name == "susunai.graphs" and r.levelno >= logging.WARNING]
+    return [r.getMessage() for r in records if r.name == "finance.graphs" and r.levelno >= logging.WARNING]
 
 
 def sample_pdf(key: str) -> tuple[str, bytes, str]:

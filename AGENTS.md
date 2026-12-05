@@ -31,7 +31,7 @@ Track work in Jira project `OH` on [Jira board 35](https://forge-testing-jt.atla
 - **Backend** (`backend/`): Own FastAPI routes under `/api/*`, SQLAlchemy models, Alembic migrations, domain services, the Policy Gate, audit events, and SSE. Keep route handlers thin and put business rules in services. Apply new schema changes through Alembic revisions.
 - **Agents** (`agents/`): Keep prompts, orchestration, specialists, and tool wrappers in the agents package. Agents call backend services directly. Wire agents into the backend through dispatch entry points or dependency injection to avoid circular imports.
 - **Web** (`frontend/`): Use React, TypeScript, and Vite. Access business data through `/api/*`. Use shared CSS tokens and primitives. Use tabular figures for RM amounts and monospace for record IDs.
-  - Use the [let jer web skill](.agents/skills/susunai-web/SKILL.md) for visual design, components, navigation, and owner-facing copy.
+  - Use the [let jer web skill](.agents/skills/let-jer-web/SKILL.md) for visual design, components, navigation, and owner-facing copy.
   - The web app defaults to the live API. When wiring a slice to the backend, check the route registration and the frontend transport for every request in the flow. Update the [README](README.md) when a screen's data source changes.
 - **iOS** (`ios/`, once added): Keep SwiftUI views and presentation state in the app. Use the same backend API for access and business rules. Follow the repository's iOS design guidance once it is present.
 - **Money**: Store and calculate MYR amounts as integer sen (`amount_sen`). Format amounts as RM at the display boundary.

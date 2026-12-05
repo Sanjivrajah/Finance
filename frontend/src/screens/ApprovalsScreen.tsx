@@ -13,7 +13,7 @@ import {
   type ApprovalTab,
 } from '../api/client.ts'
 import { Icon } from '../components/Icon.tsx'
-import { AllClearVisual } from '../components/SusunVisuals.tsx'
+import { AllClearVisual } from '../components/BrandVisuals.tsx'
 import { StatusPill, TierDot } from '../components/Status.tsx'
 import type { PendingSend } from '../components/UndoToast.tsx'
 import { ApprovalDrawer } from './ApprovalDrawer.tsx'

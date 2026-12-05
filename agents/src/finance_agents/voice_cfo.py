@@ -57,7 +57,7 @@ from backend.services.audit import commit_and_publish, discard_pending
 from backend.services.voice import is_affirmative, is_negative, long_day, rm
 from finance_agents import ledger_actions
 
-log = logging.getLogger("susunai.voice")
+log = logging.getLogger("finance.voice")
 
 __all__ = [
     "VoiceCFO", "FakeVoiceCFO", "ToolResult", "TOOLS", "instructions", "session_config", "estimate_cost",

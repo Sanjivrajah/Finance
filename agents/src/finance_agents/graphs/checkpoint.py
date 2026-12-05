@@ -17,7 +17,7 @@ from typing import Any
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
 
-log = logging.getLogger("susunai.graphs")
+log = logging.getLogger("finance.graphs")
 
 _saver: BaseCheckpointSaver[Any] | None = None
 _kind: str | None = None

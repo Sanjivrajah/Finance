@@ -13,7 +13,7 @@ The cleanup branch fast-forwarded to main and then to OH-37. OH-37 already conta
 
 ## Final inventory
 
-Of 350 tracked source paths, 247 eligible paths keep their original names. The following mapping accounts for the other 22 eligible paths and all 81 iOS-only exclusions.
+The copy includes 116 backend files, 81 frontend files, 33 agent files, and 39 supporting files. Of 350 tracked source paths, 246 eligible paths keep their original names. The following mapping accounts for the other 23 eligible paths and all 81 iOS-only exclusions.
 
 | Source | Count | Final location or disposition |
 | --- | ---: | --- |
@@ -21,12 +21,13 @@ Of 350 tracked source paths, 247 eligible paths keep their original names. The f
 | `frontend/public/favicon.svg` | 1 | `frontend/index.html` uses the OH-37 paper handoff mark directly. Vite emits that SVG and its fingerprinted URL in the production build. |
 | `frontend/src/assets/logo/susunai-mark.svg` | 1 | `frontend/src/assets/logo/let-jer-mark.svg`. |
 | `frontend/src/assets/logo/susunai-lockup.svg`, `susunai-lockup-reverse.svg` | 2 | `let-jer-lockup.svg` and `let-jer-lockup-reverse.svg` in the same directory. They reuse Hans’s tile with Ink and Paper wordmarks. |
+| `frontend/src/components/SusunVisuals.tsx` | 1 | `frontend/src/components/BrandVisuals.tsx` supplies the shared loader and all-clear artwork. |
 | `ios/**` | 46 | Swift app, widgets, Xcode project, assets, and tests. Excluded. |
 | `.agents/skills/liquid-glass/**` | 29 | Apple platform design and tooling. Excluded. |
 | `.agents/skills/susunai-ios/**` | 5 | iOS companion skill. Excluded. |
 | `.claude/skills/liquid-glass` | 1 | Alias for the excluded Apple skill. |
 
-107 of the final mapped files are byte-identical to the pinned source. The tree includes the migrations, synthetic samples, archived design references, product specifications, CI, and developer tools. Original mockup PNGs are retained as historical design references. Current product and screen names follow OH-37.
+102 of the final mapped files are byte-identical to the pinned source. The tree includes the migrations, synthetic samples, archived design references, product specifications, CI, and developer tools. Original mockup PNGs are retained as historical design references. Current product and screen names follow OH-37.
 
 ## Integration and verification
 
@@ -34,6 +35,7 @@ Of 350 tracked source paths, 247 eligible paths keep their original names. The f
 - Finance keeps its audit investigation migration and exports, channel intake, invoice-specific voice routes, container and Vercel configuration, and greeting plugin. The container installs the same `finance-agents` distribution used by the API. The Python import is `finance_agents`. The OpenAI Agents SDK continues to own `agents`.
 - Every named test function in the pinned source has a counterpart in the final suites. The historical 462-item policy sample runs as a test fixture. The app’s simulator evaluates persisted captures.
 - Chrome exercised the production build with synthetic data and fake providers. Checks covered the OH-37 favicon and screen names, receipt capture and approval into Records, a saved invoice and PDF, both worker toggle directions, the Settings connection test and reindex, invoice voice confirmation dismissal, demo injection, and reset.
-- The backend passed 469 tests and the agents passed 208 against disposable PostgreSQL with pgvector. Both suites ran without skips and reported one dependency deprecation warning each.
+- The backend passed 473 tests and the agents passed 208 against disposable PostgreSQL with pgvector. Both suites ran without skips and reported one dependency deprecation warning each.
 - Frontend lint, the production build, and Git whitespace checks passed. All ten screens made successful requests to their live API endpoints. The packaged API passed health and agent-graph checks with local admin disabled, and the MCP plugin passed its stdio self-test.
-- The optional design checker reports the same 30 warnings on this branch and on the OH-37 branding baseline.
+- From the repository root, the optional design checker reports the same four warnings on this branch and on OH-37. The earlier count of 30 included token definitions when running the checker from the frontend subdirectory.
+- New email uses `X-Let-Jer-FollowUp-ID` and `let-jer-` message IDs. Inbound mail still recognizes the prior header and opaque IDs from existing threads. The read API displays the current assistant name on saved outgoing messages and leaves historical records intact. Existing voice commands, test environments, learner locks, and provider safety identifiers retain compatibility across the rename.

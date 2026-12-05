@@ -18,7 +18,7 @@ from backend.config import Settings, get_settings
 from backend.services import chaser as chaser_svc
 from finance_agents.models import model_settings
 
-log = logging.getLogger("susunai.mail_drafter")
+log = logging.getLogger("finance.mail_drafter")
 
 BANK_LINE = "Maybank 5123 4567 8901 (Kopi & Co Sdn Bhd)"
 

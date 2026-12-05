@@ -52,7 +52,7 @@ jobs:
     env:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/finance
       # Fail (don't skip) DB tests if the Postgres service is unreachable.
-      SUSUNAI_REQUIRE_DB: "1"
+      FINANCE_REQUIRE_DB: "1"
       # Offline / fake providers — explicit so CI never talks to a real service.
       MODEL_PROVIDER: fake
       VOICE_PROVIDER: fake

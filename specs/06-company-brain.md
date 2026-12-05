@@ -332,7 +332,7 @@ SOPs. Answers cite their source.
 >   `psycopg[binary,pool]==3.3.9`. No LangChain model wrappers; nodes call the same agents and `backend` services.
 > - **Parity passed, so the default is now `ORCHESTRATOR_ENGINE=langgraph`.** The orchestrator, Chaser, Telegram,
 >   voice, demo-inject, capture, approvals, mail and treasury test modules run on both engines (`engine` fixture),
->   and a langgraph run that fell back to a direct call (logger `susunai.graphs`) fails the test.
+>   and a langgraph run that fell back to a direct call (logger `finance.graphs`) fails the test.
 > - Capture graph: `collect → (route) → audit → chase → treasury`. **Quotations are not routed to the end**: the
 >   Auditor re-evaluates the invoices quoted against a new quotation, so skipping it would break parity. `route` ends
 >   the graph only when the Collector refused or failed, and the caller gets the same exception.

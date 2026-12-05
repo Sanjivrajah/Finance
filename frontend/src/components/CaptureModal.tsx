@@ -16,7 +16,7 @@ import { CapturePolicyVisual, type CaptureGatePhase } from './CapturePolicyVisua
 import { Icon } from './Icon.tsx'
 import { VoiceRecorderOrb } from './RiveExtras.tsx'
 import { StatusPill } from './Status.tsx'
-import { BrandMarkLoader } from './SusunVisuals.tsx'
+import { BrandMarkLoader } from './BrandVisuals.tsx'
 
 type Mode = 'file' | 'text' | 'voice' | 'bank'
 

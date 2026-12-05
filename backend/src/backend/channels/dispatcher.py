@@ -19,7 +19,7 @@ from backend.core import clock
 from backend.db import get_session_factory
 from backend.services import chaser as chaser_svc
 
-log = logging.getLogger("susunai.chaser")
+log = logging.getLogger("finance.chaser")
 
 TICK_SECONDS = 1.0
 

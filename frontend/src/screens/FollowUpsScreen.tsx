@@ -23,7 +23,7 @@ import {
   type Tone,
 } from '../api/client.ts'
 import { Icon } from '../components/Icon.tsx'
-import { AllClearVisual } from '../components/SusunVisuals.tsx'
+import { AllClearVisual } from '../components/BrandVisuals.tsx'
 import type { PendingSend } from '../components/UndoToast.tsx'
 import type { FocusRequest } from './ApprovalsScreen.tsx'
 import { FollowUpDrawer } from './FollowUpDrawer.tsx'

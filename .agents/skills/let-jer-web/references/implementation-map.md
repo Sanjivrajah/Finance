@@ -10,7 +10,7 @@
 | `frontend/src/styles/workspace.css` | Scaffold header, service panel, and global element styling | Scope scaffold styles that would otherwise spill into the new shell. Move shared patterns into a common stylesheet once they have multiple callers. |
 | `frontend/vite.config.ts` | Same-origin `/api` proxy to the local backend | Use `/api/*` from the app. Read the backend contract for each feature before choosing data fields. |
 
-The initial web scaffold has no feature router, screens directory, component library, or production agent endpoints wired into the UI. Paths and class names from SusunAI2 are useful as design precedent only. Check for subsequent repo changes before introducing equivalent abstractions.
+The initial web scaffold has no feature router, screens directory, component library, or production agent endpoints wired into the UI. Consult the current app shell, screen components, and API routes before introducing new abstractions.
 
 ## First UI slice
 

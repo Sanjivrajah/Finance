@@ -18,7 +18,7 @@ from backend.channels import mail_inbound
 from backend.channels.mail import InboundEmail
 from backend.config import Settings, get_settings
 
-log = logging.getLogger("susunai.mail")
+log = logging.getLogger("finance.mail")
 
 
 def imap_credentials(settings: Settings | None = None) -> tuple[str, int, str, str, str]:

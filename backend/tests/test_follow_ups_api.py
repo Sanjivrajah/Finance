@@ -38,6 +38,24 @@ async def _steps(client: httpx.AsyncClient, code: str) -> list[dict]:
 # --------------------------------------------------------------------------------------- lists & drawer
 
 
+async def test_drawer_displays_historical_assistant_name_without_rewriting_messages(client, session) -> None:
+    detail = await _fu(client, "Kedai Maju")
+    follow_up = await session.get(FollowUp, detail["id"])
+    entry = follow_up.conversation_json[0]
+    follow_up.conversation_json = [
+        dict(entry, who="Susun AI", direction="out"),
+        dict(entry, who="Finance", direction="note"),
+        dict(entry, who="Finance", direction="in"),
+    ]
+    await session.commit()
+
+    response = await client.get(f"/api/follow-ups/{follow_up.id}")
+    assert response.status_code == 200
+    assert [e["who"] for e in response.json()["conversation"]] == ["let jer", "let jer", "Finance"]
+    await session.refresh(follow_up)
+    assert follow_up.conversation_json[0]["who"] == "Susun AI"
+
+
 async def test_customers_tab_matches_the_mockup(client: httpx.AsyncClient) -> None:
     body = await _tab(client)
     s = body["summary"]

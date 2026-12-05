@@ -19,7 +19,7 @@ Drop exported `.riv` files into this folder to automatically replace the built-i
 | `capture-gate.riv` | `CaptureGateSM` | `phase` (Number: `0=idle, 1=hover, 2=scanning, 3=green, 4=amber, 5=red`) |
 | `proof-match.riv` | `ProofMatchSM` | `hasQuote` (Boolean), `hasInvoice` (Boolean), `hasBank` (Boolean), `tone` (Number: `0=neutral, 1=green, 2=amber, 3=red`) |
 | `all-clear.riv` | `AllClearSM` | `celebrate` (Trigger) |
-| `susun-loader.riv` | `LoaderSM` | *(auto-plays default looping timeline)* |
+| `let-jer-loader.riv` | `LoaderSM` | *(auto-plays default looping timeline)* |
 | `workforce-dock.riv` | `WorkforceSM` | `activeAgent` (Number: `0=none, 1=collector, 2=auditor, 3=chaser, 4=treasury, 5=voice`), `live` (Boolean) |
 | `cash-buffer.riv` | `CashBufferSM` | `ratio` (Number `0..1`), `belowBuffer` (Boolean) |
 | `undo-dispatch.riv` | `UndoDispatchSM` | `progress` (Number `0..1`), `cancelled` (Trigger) |

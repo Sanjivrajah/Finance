@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from finance_agents.graphs import publish_node
 
-log = logging.getLogger("susunai.orchestrator")
+log = logging.getLogger("finance.orchestrator")
 
 GRAPH = "capture"
 Source = Literal["file", "text", "voice", "outcome"]

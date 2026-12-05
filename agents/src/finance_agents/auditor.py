@@ -43,7 +43,7 @@ from backend.services.policy_store import load_rule_specs, param_of
 from finance_agents.extraction import KNOWN_MERCHANTS, guess_category
 from finance_agents.grounding import ungrounded
 
-log = logging.getLogger("susunai.auditor")
+log = logging.getLogger("finance.auditor")
 
 __all__ = ["AuditorAgent", "AuditorError", "AuditSummary", "FakeReasoner", "OpenAIReasoner", "get_reasoner"]
 

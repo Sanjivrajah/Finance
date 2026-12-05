@@ -36,9 +36,9 @@ from backend.core.events import event_bus
 from backend.models import DEFAULT_WORKSPACE_ID, AuditEvent
 from backend.services import chaser as chaser_svc
 from backend.services import treasury as svc
-from backend.services.audit import commit_and_publish, discard_pending, queue_event, record_step
+from backend.services.audit import PENDING_EVENTS_KEY, commit_and_publish, discard_pending, queue_event, record_step
 
-log = logging.getLogger("susunai.treasury")
+log = logging.getLogger("finance.treasury")
 
 __all__ = [
     "TreasurySentinel", "TreasuryAgentError", "Explanation", "FakeExplainer", "OpenAIExplainer", "CheckResult",
@@ -46,7 +46,6 @@ __all__ = [
 ]  # fmt: skip
 
 ACTOR = svc.ACTOR
-_PENDING_KEY = "susunai_pending_events"
 
 
 class TreasuryAgentError(RuntimeError):
@@ -402,7 +401,7 @@ class TreasurySentinel:
         for fid in ids:
             item = fc.candidate(fid)
             assert item is not None
-            mark = len(session.info.get(_PENDING_KEY, []))
+            mark = len(session.info.get(PENDING_EVENTS_KEY, []))
             try:
                 async with session.begin_nested():
                     fu = await chaser_svc.get_follow_up(session, fid, self.workspace_id, lock=True)
@@ -429,7 +428,7 @@ class TreasurySentinel:
                     await chaser_svc.approve_send(session, fid, now=now, decided_via=decided_via)  # → 8s Undo window
                 result.sent.append(fid)
             except chaser_svc.ChaserError as exc:
-                pending = session.info.get(_PENDING_KEY, [])
+                pending = session.info.get(PENDING_EVENTS_KEY, [])
                 del pending[mark:]
                 result.skipped.append({"follow_up_id": fid, "counterparty": item.counterparty, "reason": str(exc)})
         if result.sent:

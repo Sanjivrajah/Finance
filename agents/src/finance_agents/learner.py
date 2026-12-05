@@ -36,9 +36,10 @@ from backend.services import memory as mem_svc
 from backend.services.audit import commit_and_publish, discard_pending, record_step
 from backend.services.memory import Signal
 
-log = logging.getLogger("susunai.learner")
+log = logging.getLogger("finance.learner")
 
 BATCH = 500
+# Stable across releases so overlapping workers contend for the same PostgreSQL lock.
 _LOCK_KEY = "susunai.learner"
 MESSAGE_ACTIONS = ("send_reminder", "request_credit_note")
 

@@ -9,7 +9,7 @@ from fastapi import HTTPException
 
 from backend.config import get_settings
 
-log = logging.getLogger("susunai")
+log = logging.getLogger("finance")
 
 
 def get_auditor() -> Any:

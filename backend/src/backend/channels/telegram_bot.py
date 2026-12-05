@@ -30,7 +30,7 @@ from backend.services import chaser as chaser_svc
 from backend.services import ledger, policy_store
 from backend.services.audit import commit_and_publish, discard_pending, queue_event, record_step
 
-log = logging.getLogger("susunai.telegram")
+log = logging.getLogger("finance.telegram")
 
 HELP = (
     "Hi! I'm let jer, the finance assistant for {company}.\n\n"

@@ -1336,7 +1336,7 @@ export interface GraphPulse {
   at: number
 }
 
-export const GRAPH_PULSE_EVENT = 'susunai:graph-node'
+export const GRAPH_PULSE_EVENT = 'finance:graph-node'
 
 export const fetchAgentGraphs = () => request<AgentGraphs>('/api/agents/graph')
 

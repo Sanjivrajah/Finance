@@ -49,6 +49,7 @@ from backend.demo_docs import demo_documents, render_pdf
 from backend.models import DEFAULT_WORKSPACE_ID, InvoiceTemplate, WorkspaceSettings
 from backend.services import approvals as approvals_svc
 from backend.services import ledger
+from backend.services.audit import discard_pending
 from backend.services.intake import CaptureSource, Extraction, build_fields, record_capture, summary_line
 from backend.services.policy_store import default_policy_rows, load_rule_specs, param_of
 
@@ -456,7 +457,7 @@ async def reset_demo(session: AsyncSession) -> dict[str, int]:
     chase = await seed_followups.seed(session, now)
     cash = await seed_treasury.seed(session, now)
     brain = await _seed_brain(session)
-    session.info.pop("susunai_pending_events", None)
+    discard_pending(session)
     await session.commit()
     fake_telegram().reset()
     counts = await approvals_svc.counts(session)

@@ -41,12 +41,8 @@ function summarize(e: ConversationEntry): string {
   return `${label}: “${quote.length > 170 ? `${quote.slice(0, 167)}…` : quote}”`
 }
 
-function isAssistantSender(name: string): boolean {
-  return name === 'let jer' || name === 'Susun AI' || name === 'Finance'
-}
-
 function Avatar({ entry }: { entry: ConversationEntry }) {
-  const isUs = isAssistantSender(entry.who)
+  const isUs = entry.direction !== 'in' && entry.who === 'let jer'
   return (
     <span className={`conv-avatar ${isUs ? 'us' : entry.who === 'You' ? 'you' : 'them'}`} aria-hidden="true">
       {isUs ? 'J' : entry.who === 'You' ? 'Y' : initials(entry.who)}
@@ -200,7 +196,7 @@ export function FollowUpDrawer({
                   <div className="fu-tl-head">
                     <span className="fu-tl-sender">
                       <Avatar entry={e} />
-                      <strong>{isAssistantSender(e.who) ? 'let jer' : e.who}</strong>
+                      <strong>{e.who}</strong>
                     </span>
                     <span className="mono-num">
                       {formatDay(e.at)} · {formatTime(e.at)}

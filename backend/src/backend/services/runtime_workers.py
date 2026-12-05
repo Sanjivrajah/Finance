@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from backend.config import get_settings
 
-log = logging.getLogger("susunai.workers")
+log = logging.getLogger("finance.workers")
 
 
 @dataclass

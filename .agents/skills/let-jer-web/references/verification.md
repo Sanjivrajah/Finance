@@ -6,7 +6,7 @@ For frontend code changes, run from the repository root:
 
 ```bash
 (cd frontend && npm run lint && npm run build)
-python3 .agents/skills/susunai-web/scripts/check_web_design.py frontend/src
+python3 .agents/skills/let-jer-web/scripts/check_web_design.py frontend/src
 ```
 
 You can pass changed files or a smaller directory to the design checker. It reports likely hard-coded CSS or React colors and a short list of phrases in literal JSX copy. Review warnings in context. A clean result still needs visual and interaction checks.

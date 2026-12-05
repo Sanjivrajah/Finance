@@ -19,7 +19,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from backend.channels.mail import InboundEmail, MailAttachment, extract_email_addr
+from backend.channels.mail import FOLLOW_UP_HEADER, InboundEmail, MailAttachment, extract_email_addr
 from backend.config import get_settings
 from backend.core import clock
 from backend.core.events import event_bus
@@ -29,7 +29,7 @@ from backend.services import chaser as chaser_svc
 from backend.services import ledger
 from backend.services.audit import commit_and_publish, discard_pending
 
-log = logging.getLogger("susunai.mail")
+log = logging.getLogger("finance.mail")
 
 ALLOWED_ATTACHMENT_TYPES: dict[str, str] = {
     "application/pdf": ".pdf",
@@ -167,7 +167,7 @@ def parse_raw_email(raw_bytes: bytes, *, max_attachment_bytes: int | None = None
         "auto-submitted": (_decode_hdr(msg.get("Auto-Submitted")) or "").lower(),
         "precedence": (_decode_hdr(msg.get("Precedence")) or "").lower(),
         "x-auto-response-suppress": (_decode_hdr(msg.get("X-Auto-Response-Suppress")) or "").lower(),
-        "x-susunai-followup-id": (_decode_hdr(msg.get("X-SusunAI-FollowUp-ID")) or "").strip(),
+        FOLLOW_UP_HEADER.lower(): _decode_hdr(msg.get(FOLLOW_UP_HEADER) or msg.get("X-SusunAI-FollowUp-ID")).strip(),
     }
 
     plain_parts: list[str] = []
@@ -299,8 +299,8 @@ async def match_follow_up(
             if fu is not None and fu.status in chaser_svc.OPEN_STATUSES:
                 return fu
 
-    # 2. Explicit X-SusunAI-FollowUp-ID header
-    hdr_id = inbound.headers.get("x-susunai-followup-id")
+    # 2. Explicit follow-up header
+    hdr_id = inbound.headers.get(FOLLOW_UP_HEADER.lower())
     if hdr_id and hdr_id.isdigit():
         fu = await session.get(FollowUp, int(hdr_id))
         if fu is not None and fu.workspace_id == workspace_id and fu.status in chaser_svc.OPEN_STATUSES:
