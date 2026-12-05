@@ -79,7 +79,7 @@ class OfflinePlanner:
                 words = line[2:].replace("-", " ").split()
                 if words and all(word in title_words for word in words):
                     continue
-            if not line or line in {title, report}:
+            if not line or line in {title, report, "## goal", "## evidence and scope", "## instructions", "## expected result"}:
                 continue
             if line in searches:
                 search_requested = True

@@ -96,6 +96,7 @@ export interface StudioProcess {
   availability: 'schedulable' | 'app_only' | 'interactive'
 }
 export interface StudioProposal {
+  draft?: Pick<TaskDefinition, 'name' | 'skill_file'>
   definition?: TaskDefinition
   clarification?: string
   matching_source?: 'catalog' | 'fake' | 'openai'

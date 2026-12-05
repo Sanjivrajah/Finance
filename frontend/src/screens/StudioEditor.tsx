@@ -28,6 +28,7 @@ export function StudioEditor({ task, onApproval, onDone, onCancel }: {
 }) {
   const [instruction, setInstruction] = useState('')
   const [definition, setDefinition] = useState<TaskDefinition>(task?.definition ?? blank)
+  const [generated, setGenerated] = useState<TaskDefinition | null>(null)
   const [preview, setPreview] = useState<TaskPreview | null>(null)
   const [persisted, setPersisted] = useState<StudioTask | null>(task)
   const [dirty, setDirty] = useState(!task)
@@ -90,8 +91,14 @@ export function StudioEditor({ task, onApproval, onDone, onCancel }: {
   return <fieldset className="studio-editor" disabled={!!busy}>
     <div className="studio-section-heading"><h2>{task ? 'Edit task' : 'Create a task'}</h2><button className="link-btn" type="button" onClick={onCancel}>Cancel</button></div>
     <StudioProposal instruction={instruction} onInstruction={setInstruction} open={proposalOpen} onOpen={setProposalOpen}
-      clarification={question} onClarification={setQuestion} hasSkill={!!definition.skill_file}
-      generate={fn => { void action('Checking available processes…', fn) }} apply={change}/>
+      clarification={question} onClarification={setQuestion} canAutofill={definition === blank || definition === generated}
+      generate={fn => { void action('Checking available processes…', fn) }} apply={proposal => {
+        const next = proposal.definition ?? (proposal.draft && { ...blank, cron: '', ...proposal.draft })
+        if (next) {
+          setGenerated(next)
+          change(next)
+        }
+      }}/>
     <section className="studio-section">
       <label>Task name<input value={definition.name} maxLength={120} placeholder="Weekly receivables review" onChange={e => change({ ...definition, name: e.target.value })}/></label>
       <div className="studio-grid">
