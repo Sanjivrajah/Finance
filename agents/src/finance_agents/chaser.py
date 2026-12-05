@@ -90,6 +90,7 @@ class DraftContext:
     # Slice 6b: company-knowledge snippets (agreed terms, SOPs) and the one sentence the owner's note cites
     kb_snippets: list[dict[str, Any]] = field(default_factory=list)
     terms: dict[str, Any] | None = None
+    partial_balance: bool = False
 
     @property
     def amount(self) -> str:
@@ -154,6 +155,8 @@ class DraftContext:
             )
         if self.tab == "supplier_dispute":
             return f"{self.counterparty} overcharged us. We asked for a {self.amount} credit note on {self.invoice_ref} and are following up."
+        if self.partial_balance:
+            return f"The outstanding balance on {self.invoice_ref} is {self.amount}, after credited payments or adjustments."
         return (
             f"{self.counterparty} has not paid invoice {self.invoice_ref} for {self.amount}. It was due on {self.due} "
             f"and is now {self.days_late} days late. This is reminder number {self.attempt}."
@@ -265,6 +268,15 @@ def template_draft(ctx: DraftContext) -> dict[str, str]:
                 f"Terima kasih,\n{ctx.company}"
             ),
         }
+    if ctx.partial_balance:
+        ref = ctx.invoice_ref or ctx.record_code
+        if ctx.language == "ms":
+            subject = f"Baki tertunggak untuk {ref}"
+            body = f"Salam {ctx.contact_name},\n\nBaki tertunggak untuk invois {ref} ialah {ctx.amount}. Boleh maklumkan bila baki ini akan dibayar?\n\nTerima kasih,\n{ctx.company}"
+        else:
+            subject = f"Remaining balance for {ref}"
+            body = f"Hi {ctx.contact_name},\n\nThe remaining balance on invoice {ref} is {ctx.amount}. Could you let us know when we can expect the balance?\n\nThank you,\n{ctx.company}"
+        return {"channel": "email", "to": ctx.to, "subject": subject, "body": body}
     subject, body = (_ar_ms if ctx.language == "ms" else _ar_en)(ctx)
     return {"channel": "email", "to": ctx.to, "subject": subject, "body": body}
 
@@ -514,6 +526,7 @@ class ChaserAgent:
             contact_name=fu.recipient_name or f"{fu.counterparty_name} team",
             to=to,
             amount_sen=fu.amount_sen,
+            partial_balance=fu.tab == "ar_overdue" and txn is not None and txn.amount_sen != fu.amount_sen,
             invoice_ref=fu.invoice_ref,
             due_date=fu.due_date,
             days_late=svc.days_late(fu, now),
@@ -604,6 +617,12 @@ class ChaserAgent:
             return approval
         return await write()
 
+    async def draft_scheduled_reminder(
+        self, session: AsyncSession, fu: FollowUp, *, now: datetime
+    ) -> Approval:
+        """Stage one locked invoice reminder using the same authoring and policy flow as Follow-ups."""
+        return await self._draft(session, fu, now=now, at=None, publish=True, summary=ChaserSummary())
+
     async def _write_draft(
         self,
         session: AsyncSession,
@@ -650,7 +669,7 @@ class ChaserAgent:
 
     @staticmethod
     def _due(fu: FollowUp, now: datetime) -> bool:
-        return fu.next_nudge_at is None or fu.next_nudge_at <= now
+        return not fu.reminder_hold_reason and (fu.next_nudge_at is None or fu.next_nudge_at <= now)
 
     # ------------------------------------------------------------------ entrypoints
 
@@ -694,6 +713,14 @@ class ChaserAgent:
                     continue
                 if await svc.approval_in_state(session, fu, "failed", "sending") is not None:
                     continue
+                if fu.tab == "ar_overdue":
+                    txn = await svc.txn_of(session, fu)
+                    if txn is None:
+                        continue
+                    balance = await svc.verified_balance(session, txn)
+                    if balance.amount_sen is None or balance.amount_sen <= 0:
+                        continue
+                    fu.amount_sen = balance.amount_sen
                 await self._draft(session, fu, now=now, at=at, publish=publish, summary=summary)
             if commit:
                 await commit_and_publish(session)
