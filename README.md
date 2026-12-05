@@ -84,7 +84,8 @@ The iOS companion is planned. Track implementation scope on the [Jira board](htt
 ## Deployment entry points
 
 - [Backend package](backend/pyproject.toml) declares the FastAPI entry point for Vercel. The project root is `backend`, with files outside the root included for the shared `uv.lock`. Set `DATABASE_URL` as a deployment secret and use `/api/health` to check database connectivity.
-- The root [Dockerfile](Dockerfile) packages the API for the ECS scaffold. It installs the backend package, so the container can be used to verify API startup and health. The local setup installs both workspace packages for agent-backed capture.
+- The root [Dockerfile](Dockerfile) packages FastAPI and the Finance agents in one ECS image. The agents run inside the API process. Supply `DATABASE_URL` through Secrets Manager. For live capture, set `MODEL_PROVIDER=openai` and supply `OPENAI_API_KEY` through Secrets Manager. Check `/api/health` for database connectivity and `/api/agents/graph` to verify that the API can load the agent package.
+- Deploy the Vercel web project from `frontend`. [The Vercel configuration](frontend/vercel.json) forwards same-origin `/api/*` requests to ECS and serves the auth pages at their direct URLs. Check `/api/health` on the frontend domain to verify the proxy.
 - The [let jer Codex plugin](plugins/finance/README.md) is a standalone MCP greeting demo.
 
 ## Contributing
