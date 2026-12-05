@@ -56,7 +56,7 @@ async def test_simulator_requires_local_opt_in(monkeypatch):
     monkeypatch.delenv("TELEGRAM_SIMULATOR_ENABLED", raising=False)
     get_settings.cache_clear()
     try:
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url="http://test") as client:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url="http://localhost") as client:
             result = await client.post("/api/telegram/simulate/message", data={"sample": "lim_chong_receipt"})
         assert result.status_code == 404
     finally:

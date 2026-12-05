@@ -9,7 +9,8 @@ from typing import Any, Literal
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, Document, PolicyRule, Transaction
+from backend.tenancy import current_workspace
+from backend.models import Approval, Document, PolicyRule, Transaction
 from backend.services.audit import queue_event, record_step
 
 Tab = Literal["all", "needs_approval", "blocked", "auto_posted"]
@@ -37,7 +38,8 @@ def rm(sen: int) -> str:
     return f"RM {sen / 100:,.2f}"
 
 
-async def counts(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID) -> dict[str, int]:
+async def counts(session: AsyncSession, workspace_id: int | None = None) -> dict[str, int]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = (
         select(Approval.status, func.count())
         .where(Approval.workspace_id == workspace_id)
@@ -62,8 +64,9 @@ async def list_approvals(
     *,
     tab: Tab = "all",
     search: str | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> list[tuple[Approval, Transaction | None, Document | None, PolicyRule | None]]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = (
         select(Approval, Transaction, Document, PolicyRule)
         .outerjoin(Transaction, Approval.transaction_id == Transaction.id)
@@ -88,8 +91,9 @@ async def list_approvals(
 
 
 async def get_approval_row(
-    session: AsyncSession, approval_id: int, workspace_id: int = DEFAULT_WORKSPACE_ID
+    session: AsyncSession, approval_id: int, workspace_id: int | None = None
 ) -> tuple[Approval, Transaction | None, Document | None, PolicyRule | None] | None:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = (
         select(Approval, Transaction, Document, PolicyRule)
         .outerjoin(Transaction, Approval.transaction_id == Transaction.id)
@@ -244,8 +248,9 @@ async def decide(
     session: AsyncSession,
     approval_id: int,
     data: DecideInput,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> Approval:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     row = await get_approval_row(session, approval_id, workspace_id)
     if row is None:
         raise DecisionError("Approval not found", 404)
@@ -469,8 +474,9 @@ async def batch_approve(
     approval_ids: list[int],
     *,
     decided_by: str = "Chuan Zhe",
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     approved: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
     for approval_id in dict.fromkeys(approval_ids):

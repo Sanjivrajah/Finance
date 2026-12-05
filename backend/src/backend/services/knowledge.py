@@ -18,18 +18,21 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import Float, and_, delete, func, literal_column, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.core import clock
 from backend.core.embeddings import Embedder, FakeEmbedder, get_embedder, log as brain_log
-from backend.models import DEFAULT_WORKSPACE_ID, Document, KbChunk, KbDocument
+from backend.models import Document, KbChunk, KbDocument, Memory
 from backend.services import ledger
 from backend.services.audit import queue_event, record_step
 from backend.services import memory as mem_svc
 from backend.services.memory import slug
+from backend.services.proof import compare_unit_prices
 
 ACTOR = "Company knowledge"
 KINDS = ("company_profile", "supplier_terms", "customer_terms", "price_list", "sop", "reference")
@@ -358,11 +361,12 @@ async def create_document(
     source: str = "editor",
     document_id: int | None = None,
     by: str = "Chuan Zhe",
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
     embedder: Embedder | None = None,
     audit: bool = True,
     at: datetime | None = None,
 ) -> KbDocument:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     title, body, counterparty_name = _validate(title, kind, body, counterparty_name)
     if source not in SOURCES:
         raise KnowledgeError(f"source must be one of {', '.join(SOURCES)}")
@@ -383,7 +387,8 @@ async def create_document(
     return doc
 
 
-async def get_document(session: AsyncSession, doc_id: int, workspace_id: int = DEFAULT_WORKSPACE_ID) -> KbDocument:
+async def get_document(session: AsyncSession, doc_id: int, workspace_id: int | None = None) -> KbDocument:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     doc = await session.get(KbDocument, doc_id)
     if doc is None or doc.workspace_id != workspace_id:
         raise KnowledgeError("Knowledge document not found", 404)
@@ -402,9 +407,10 @@ async def update_document(
     body: str | None = None,
     counterparty_name: str | None = _UNSET,
     by: str = "Chuan Zhe",
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
     embedder: Embedder | None = None,
 ) -> KbDocument:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     doc = await get_document(session, doc_id, workspace_id)
     if doc.status == "archived":
         raise KnowledgeError("This document is archived. Add it again if it applies.", 409)
@@ -434,7 +440,8 @@ async def update_document(
     return doc
 
 
-async def archive_document(session: AsyncSession, doc_id: int, *, by: str = "Chuan Zhe", workspace_id: int = DEFAULT_WORKSPACE_ID) -> KbDocument:
+async def archive_document(session: AsyncSession, doc_id: int, *, by: str = "Chuan Zhe", workspace_id: int | None = None) -> KbDocument:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     doc = await get_document(session, doc_id, workspace_id)
     if doc.status == "archived":
         raise KnowledgeError("Already archived.", 409)
@@ -448,7 +455,8 @@ async def archive_document(session: AsyncSession, doc_id: int, *, by: str = "Chu
     return doc
 
 
-async def get_profile(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID) -> KbDocument | None:
+async def get_profile(session: AsyncSession, workspace_id: int | None = None) -> KbDocument | None:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(KbDocument).where(
         KbDocument.workspace_id == workspace_id, KbDocument.kind == "company_profile", KbDocument.status == "active"
     )
@@ -456,8 +464,9 @@ async def get_profile(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPA
 
 
 async def put_profile(
-    session: AsyncSession, *, body: str, by: str = "Chuan Zhe", workspace_id: int = DEFAULT_WORKSPACE_ID, company: str | None = None
+    session: AsyncSession, *, body: str, by: str = "Chuan Zhe", workspace_id: int | None = None, company: str | None = None
 ) -> KbDocument:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     doc = await get_profile(session, workspace_id)
     if doc is None:
         return await create_document(session, title=f"{company or 'Company'} profile", kind="company_profile", body=body,
@@ -465,7 +474,8 @@ async def put_profile(
     return await update_document(session, doc.id, body=body, by=by, workspace_id=workspace_id)
 
 
-async def store_upload(session: AsyncSession, *, filename: str, data: bytes, media_type: str, workspace_id: int = DEFAULT_WORKSPACE_ID) -> Document:
+async def store_upload(session: AsyncSession, *, filename: str, data: bytes, media_type: str, workspace_id: int | None = None) -> Document:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     sha = ledger.sha256_hex(data)
     doc = Document(
         workspace_id=workspace_id, kind="kb_document", channel="web", filename=filename[:255], media_type=media_type,
@@ -505,7 +515,7 @@ async def reindex(session: AsyncSession, *, everything: bool = False, embedder: 
             summary=f"{len(rebuilt)} document{'s' if len(rebuilt) != 1 else ''}, {chunks} sections, "
                     f"{len(mems)} memor{'ies' if len(mems) != 1 else 'y'} · {emb.model}.",
             details={"kind": "kb_reindex", "documents": rebuilt, "chunks": chunks, "memories": mems, "model": emb.model},
-            workspace_id=workspace_id or DEFAULT_WORKSPACE_ID,
+            workspace_id=workspace_id or current_workspace(),
         )  # fmt: skip
     return {"documents": rebuilt, "chunks": chunks, "memories": mems, "model": emb.model, "checked": len(docs)}
 
@@ -579,13 +589,14 @@ async def search(
     counterparty: str | None = None,
     only_counterparty: bool = False,
     relevant_only: bool = False,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
     embedder: Embedder | None = None,
 ) -> list[Hit]:
     """Hybrid search over active knowledge: vector (meaning) + full-text (words), fused by reciprocal rank.
 
     With ``counterparty`` the search covers that supplier / customer's documents plus general ones (SOPs, the
     profile …), and their documents get a fusion boost; ``only_counterparty`` drops the general ones."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     query = " ".join((query or "").split())[:500]
     if not query:
         return []
@@ -787,6 +798,65 @@ def citation(hit: Hit, query: str, *, prefer: tuple[str, ...] = (), text: str | 
             "chunk_id": hit.chunk_id, "document_id": hit.document_id}  # fmt: skip
 
 
+# Read only explicit MYR rates. A pack size, order total or unlike unit cannot be compared.
+_UNIT_RATE = re.compile(
+    r"\bRM\s*(?P<amount>(?:\d{1,3}(?:,\d{3}){1,3}|\d{1,12})(?:\.\d{1,2})?)\s*(?:/|per\s+)\s*"
+    r"(?P<unit>kg|g|litre|ml|cup|bag|box|carton|piece|unit|hour|day)\b", re.I,
+)
+_BILLED = re.compile(r"\b(?:charged|billed|paid)\s+(?:(?:me|us)\s+)?$", re.I)
+
+
+async def lookup_answer(
+    session: AsyncSession, query: str, *, counterparty: str | None, workspace_id: int | None = None,
+) -> tuple[list[Hit], dict[str, Any] | None]:
+    """Keep the owner-facing answer, citation and diagnostic matches together for Ask and voice."""
+    rates = list(_UNIT_RATE.finditer(query))
+    charged = rates[0] if len(rates) == 1 and _BILLED.search(query[:rates[0].start()]) else None
+    lookup = f"{query} agreed price" if charged else query
+    hits = await search(session, lookup, k=6, counterparty=counterparty, workspace_id=workspace_id)
+    relevant = [h for h in hits if h.relevant]
+    best = answer(relevant, lookup)
+    if best is None:
+        return hits, None
+    hit, quote_text = best
+    if _UNIT_RATE.search(quote_text):
+        # The same price-list item may state a delivery period in its next sentence.
+        quote_text = next((_BULLET.sub("", line).strip() for line in hit.text.splitlines()
+                           if quote_text in line), quote_text)
+    result = {"text": quote_text, "citation": citation(hit, query, text=quote_text)}
+    if not charged or not counterparty:
+        return hits, result
+
+    # Compare against a single cited price line for this supplier. Preserve its item, pack and
+    # period verbatim, and leave competing rates to the owner instead of picking one silently.
+    unit = charged["unit"].lower()
+    candidates = []
+    for h in relevant:
+        if h.counterparty != counterparty or h.kind not in ("supplier_terms", "price_list"):
+            continue
+        for raw in h.text.splitlines():
+            line = _BULLET.sub("", raw).strip()
+            candidates.extend((h, line, p) for p in _UNIT_RATE.finditer(line) if p["unit"].lower() == unit)
+    if len(candidates) != 1:
+        return hits, result
+    price_hit, line, price = candidates[0]
+    if price_hit.chunk_id != hit.chunk_id or quote_text.removesuffix("…") not in line:
+        return hits, result
+    billed = int(Decimal(charged["amount"].replace(",", "")) * 100)
+    quoted = int(Decimal(price["amount"].replace(",", "")) * 100)
+    return hits, {"text": f"{compare_unit_prices(billed, quoted, unit)} {line}", "citation": citation(hit, query, text=line)}
+
+
+def cited_facts(matches: list[tuple[Memory, float]], counterparty: str | None) -> list[dict[str, Any]]:
+    return [
+        {"source": f"What you told let jer · {m.subject_label}", "quote": m.statement, "section": None,
+         "memory_id": m.id, "score": score}
+        for m, score in matches
+        if m.kind == "fact" and m.status == "active" and score >= 0.45
+        and (not counterparty or m.scope == "workspace" or mentions(counterparty, m.subject_label or ""))
+    ]
+
+
 async def cite(
     session: AsyncSession,
     query: str,
@@ -794,9 +864,10 @@ async def cite(
     counterparty: str,
     kinds: tuple[str, ...] | None = None,
     prefer: tuple[str, ...] = (),
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> dict[str, Any] | None:
     """The one sentence of this counterparty's own knowledge that answers ``query``, with its source — or ``None``."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     hits = await search(session, query, k=3, kinds=kinds, exclude_kinds=("company_profile",), counterparty=counterparty,
                         only_counterparty=True, relevant_only=True, workspace_id=workspace_id)  # fmt: skip
     best = answer(hits, query, prefer=prefer)
@@ -866,8 +937,9 @@ async def list_documents(
     kind: str | None = None,
     q: str | None = None,
     include_profile: bool = False,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> list[dict[str, Any]]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(KbDocument).where(KbDocument.workspace_id == workspace_id)
     if status:
         stmt = stmt.where(KbDocument.status == status)
@@ -883,7 +955,8 @@ async def list_documents(
     return [view(d, chunk_count=counts.get(d.id, 0)) for d in docs]
 
 
-async def counts(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID) -> dict[str, int]:
+async def counts(session: AsyncSession, workspace_id: int | None = None) -> dict[str, int]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = (
         select(KbDocument.status, func.count())
         .where(KbDocument.workspace_id == workspace_id, KbDocument.kind != "company_profile")
@@ -906,13 +979,15 @@ def mentions(name: str, text: str) -> bool:
     return f" {' '.join(n)} " in t or (len(n) >= 2 and f" {' '.join(n[:2])} " in t)
 
 
-async def detect_counterparty(session: AsyncSession, text: str, workspace_id: int = DEFAULT_WORKSPACE_ID) -> str | None:
+async def detect_counterparty(session: AsyncSession, text: str, workspace_id: int | None = None) -> str | None:
     """The supplier / customer with company knowledge that ``text`` is about (longest name wins)."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     names = await known_counterparties(session, workspace_id)
     return next((n for n in sorted(names, key=len, reverse=True) if mentions(n, text)), None)
 
 
-async def known_counterparties(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID) -> list[str]:
+async def known_counterparties(session: AsyncSession, workspace_id: int | None = None) -> list[str]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(KbDocument.counterparty_name).where(
         KbDocument.workspace_id == workspace_id, KbDocument.status == "active", KbDocument.counterparty_name.is_not(None)
     )

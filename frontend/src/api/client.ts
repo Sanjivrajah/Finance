@@ -1,3 +1,4 @@
+import { goToSignIn, liveAuthEnabled } from './auth.ts'
 import type { InvoiceRecord as LiveInvoiceRecord } from './liveInvoices.ts'
 
 export function documentFileUrl(id: string) {
@@ -92,6 +93,7 @@ export interface Approval {
   created_at: string | null
   /** Slice 2: editable message for `request_credit_note` approvals; Slice 3 adds `send_reminder` (Chaser). */
   draft: MessageDraft | null
+  proof?: { unit_price_comparison?: string | null } | null
   for_agent: string | null
   /** Slice 3: the follow-up this message belongs to, and where its send is (scheduled → sent / recorded). */
   follow_up_id: number | null
@@ -334,6 +336,7 @@ export interface ProofDetail {
     rows: VarianceRow[]
     total_diff_sen: number
     unit_price_variance_pct: number
+    unit_price_comparison?: string | null
     mismatch: boolean
     accepted: boolean
   } | null
@@ -396,6 +399,7 @@ export class ApiError extends Error {
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init)
+  if (res.status === 401 && liveAuthEnabled) goToSignIn()
   if (!res.ok) {
     let message = `${res.status} ${res.statusText}`
     try {
@@ -1293,6 +1297,8 @@ export const updateCommitment = (id: number, body: Partial<CommitmentInput>) =>
 export const deleteCommitment = (id: number) =>
   request<CommitmentList & { deleted: number }>(`/api/commitments/${id}`, { method: 'DELETE' })
 
+export type OverviewTotals = Omit<DashboardFinances, 'cash_on_hand_sen' | 'cash_subline'>
+export const fetchOverviewTotals = () => request<OverviewTotals>('/api/dashboard/totals')
 export const fetchDashboard = () => request<DashboardSummary>('/api/dashboard/summary')
 export const fetchActivity = (limit = 60) => request<{ items: ActivityItem[] }>(`/api/dashboard/activity?limit=${limit}`)
 
@@ -1423,7 +1429,7 @@ export interface VoiceToolResult {
     open?: { screen: 'approvals' | 'follow-ups' | 'ledger' | 'knowledge' | 'inbox'; id: number | null }
     record_code?: string
     /** Slice 6b: where a company-knowledge answer came from ("Supplier terms · Ayam Segar"). */
-    sources?: KnowledgeSource[]
+    sources?: KnowledgeCitation[]
   }
   record_code: string | null
 }
@@ -1634,19 +1640,18 @@ export interface KnowledgeCitation {
   quote?: string | null
   document_id?: number | null
   chunk_id?: number | null
+  memory_id?: number | null
   used_for?: 'note' | 'draft' | 'prompt' | null
 }
 
-/** The sources a note actually cites (prompt-only snippets are left out), once each. */
-export function citedSources(items?: KnowledgeCitation[] | null): string[] {
-  return [...new Set((items ?? []).filter((k) => k.source && k.used_for !== 'prompt').map((k) => k.source))]
-}
-
-/** A citation on a Voice CFO answer. */
-export interface KnowledgeSource {
-  source: string
-  document_id: number | null
-  memory_id?: number | null
+export function citedSources(items?: KnowledgeCitation[] | null): KnowledgeCitation[] {
+  const sources = new Map<string, KnowledgeCitation>()
+  for (const item of items ?? []) {
+    if (!item.source || item.used_for === 'prompt') continue
+    const key = JSON.stringify([item.source, item.document_id, item.chunk_id, item.memory_id, item.quote])
+    if (!sources.has(key)) sources.set(key, item)
+  }
+  return [...sources.values()]
 }
 
 export interface KnowledgeChunk {
@@ -1708,6 +1713,7 @@ export interface KnowledgeHit {
 
 export interface BrainSearch {
   query: string
+  answer: { text: string; citation: KnowledgeCitation } | null
   counterparty: string | null
   memories: Memory[]
   chunks: KnowledgeHit[]

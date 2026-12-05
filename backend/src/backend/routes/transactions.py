@@ -10,9 +10,10 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.config import get_settings
 from backend.db import get_session
-from backend.models import DEFAULT_WORKSPACE_ID, Document, Transaction
+from backend.models import Document, Transaction
 from backend.routes.agent_deps import learner_run
 from backend.services import approvals as approvals_svc
 from backend.services import ledger, ledger_edit, ledger_view, proof_actions
@@ -41,7 +42,7 @@ async def list_transactions(
 
 async def _txn(session: AsyncSession, txn_id: int) -> Transaction:
     txn = await session.get(Transaction, txn_id)
-    if txn is None or txn.workspace_id != DEFAULT_WORKSPACE_ID or txn.type == "quotation" or txn.approval_status == "merged":
+    if txn is None or txn.workspace_id != current_workspace() or txn.type == "quotation" or txn.approval_status == "merged":
         raise HTTPException(status_code=404, detail="Ledger entry not found")
     return txn
 
@@ -112,7 +113,7 @@ async def _store_adjustment_file(session: AsyncSession, upload: UploadFile) -> D
     digest = ledger.sha256_hex(data)
     rel_path = ledger.store_file(data, filename, digest)
     doc = Document(
-        workspace_id=DEFAULT_WORKSPACE_ID,
+        workspace_id=current_workspace(),
         kind="credit_note",
         channel="web",
         filename=filename,

@@ -8,7 +8,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, Document, FollowUp, Transaction
+from backend.tenancy import current_workspace
+from backend.models import Approval, Document, FollowUp, Transaction
 from backend.services import chaser as c
 
 TAB_LABELS = {"ar_overdue": "Customers owe you", "missing_receipt": "Missing receipts", "supplier_dispute": "Supplier disputes"}
@@ -188,7 +189,8 @@ async def _rows(session: AsyncSession, workspace_id: int, tab: str | None = None
     return list((await session.execute(stmt.order_by(FollowUp.due_date.nulls_last(), FollowUp.id))).scalars())
 
 
-async def tab_counts(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID) -> dict[str, int]:
+async def tab_counts(session: AsyncSession, workspace_id: int | None = None) -> dict[str, int]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     out = {t: 0 for t in c.TABS}
     for fu in await _rows(session, workspace_id):
         if fu.status in c.OPEN_STATUSES:
@@ -202,8 +204,9 @@ def _month_start(now: datetime) -> datetime:
 
 
 async def list_tab(
-    session: AsyncSession, tab: str, *, now: datetime | None = None, workspace_id: int = DEFAULT_WORKSPACE_ID
+    session: AsyncSession, tab: str, *, now: datetime | None = None, workspace_id: int | None = None
 ) -> dict[str, Any]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     from backend.core import clock
 
     now = now or clock.now()

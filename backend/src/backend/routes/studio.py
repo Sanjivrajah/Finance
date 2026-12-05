@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.clock import now
 from backend.db import get_session
-from backend.models import DEFAULT_WORKSPACE_ID
+from backend.tenancy import current_workspace
 from backend.services import studio, studio_operations, studio_views
 from backend.services.audit import commit_and_publish, discard_pending
 from backend.services.chaser import ChaserError
@@ -24,7 +24,6 @@ from backend.services.studio_skill import Definition
 
 router = APIRouter(prefix="/studio", tags=["scheduled tasks studio"])
 Session = Annotated[AsyncSession, Depends(get_session)]
-WORKSPACE = DEFAULT_WORKSPACE_ID
 # Local single-process service. After a restart the owner previews again before activating an edit.
 _PREVIEW_KEY = secrets.token_bytes(32)
 
@@ -57,7 +56,7 @@ class Hold(Input):
 
 
 def preview_token(definition: dict, task_id: int | None, *, draft_only: bool = False) -> str:
-    signed = [WORKSPACE, task_id, definition]
+    signed = [current_workspace(), task_id, definition]
     if draft_only:
         signed.append("draft-only")
     snapshot = json.dumps(signed, sort_keys=True, separators=(",", ":")).encode()
@@ -145,7 +144,7 @@ async def dry_run(body: DryRun, session: Session) -> dict:
         raise HTTPException(409, "The skill or its processes changed. Preview it again.")
     definition = body.definition.model_dump()
     async with operation(session):
-        proposal = await studio.preview(session, WORKSPACE, definition, task_id=body.task_id, pause_for_approval=True)
+        proposal = await studio.preview(session, current_workspace(), definition, task_id=body.task_id, pause_for_approval=True)
     result = proposal["example"]
     can_activate = not result.get("activation_blocked", False) and (
         result["outcome"] == "completed" or any(step["status"] == "completed" for step in result["steps"])
@@ -156,7 +155,7 @@ async def dry_run(body: DryRun, session: Session) -> dict:
 
 @router.get("/tasks")
 async def tasks(session: Session) -> dict:
-    return {"tasks": [task_view(t) for t in await studio.list_tasks(session, WORKSPACE)]}
+    return {"tasks": [task_view(t) for t in await studio.list_tasks(session, current_workspace())]}
 
 
 @router.post("/tasks")
@@ -164,27 +163,27 @@ async def save(body: Save, session: Session) -> dict:
     definition = body.definition.model_dump()
     verify_preview(body.preview_token, definition, (body.task_id,))
     async with operation(session, write=True):
-        saved = await studio.save_version(session, WORKSPACE, definition, task_id=body.task_id)
+        saved = await studio.save_version(session, current_workspace(), definition, task_id=body.task_id)
     return task_view(saved)
 
 
 @router.post("/tasks/{task_id}/activate")
 async def activate(task_id: int, body: Activate, session: Session) -> dict:
     async with operation(session, write=True):
-        task = await studio.get_task(session, WORKSPACE, task_id)
+        task = await studio.get_task(session, current_workspace(), task_id)
         if body.version != task["latest_version"]:
             raise HTTPException(409, "A newer draft is available. Preview the latest version.")
         # A first preview can precede allocation of the new task's id.
         previewed_ids = (task_id, None) if body.version == 1 else (task_id,)
         verify_preview(body.preview_token, task["definition"], previewed_ids, activate=True)
-        saved = await studio.activate(session, WORKSPACE, task_id, body.version)
+        saved = await studio.activate(session, current_workspace(), task_id, body.version)
     return task_view(saved)
 
 
 @router.get("/tasks/{task_id}/versions/{version}/skill", response_class=PlainTextResponse)
 async def skill_file(task_id: int, version: int, session: Session) -> PlainTextResponse:
     async with operation(session):
-        body = await studio.get_skill_file(session, WORKSPACE, task_id, version)
+        body = await studio.get_skill_file(session, current_workspace(), task_id, version)
     return PlainTextResponse(body, media_type="text/markdown", headers={
         "Content-Disposition": 'attachment; filename="SKILL.md"',
     })
@@ -193,40 +192,40 @@ async def skill_file(task_id: int, version: int, session: Session) -> PlainTextR
 @router.get("/tasks/{task_id}/counts")
 async def counts(task_id: int, session: Session) -> dict:
     async with operation(session):
-        task = await studio.get_task(session, WORKSPACE, task_id)
+        task = await studio.get_task(session, current_workspace(), task_id)
         return {key: task[key] for key in ('pending_drafts', 'approved_sends')}
 
 
 @router.get("/tasks/{task_id}/runs")
 async def runs(task_id: int, session: Session) -> dict:
     async with operation(session):
-        history = await studio.list_runs(session, WORKSPACE, task_id)
+        history = await studio.list_runs(session, current_workspace(), task_id)
         latest = history[0]["result"] if history else {}
         ids = {row["transaction_id"] for row in latest.get("findings", [])}
-        return {"runs": history, "invoice_holds": await studio_views.invoice_holds(session, WORKSPACE, ids)}
+        return {"runs": history, "invoice_holds": await studio_views.invoice_holds(session, current_workspace(), ids)}
 
 
 @router.post("/tasks/{task_id}/run")
 async def manual(task_id: int, session: Session, idempotency_key: Annotated[str | None, Header(max_length=100)] = None) -> dict:
     async with operation(session, write=True):
-        return await studio.run_now(session, WORKSPACE, task_id, request_key=idempotency_key or uuid4().hex)
+        return await studio.run_now(session, current_workspace(), task_id, request_key=idempotency_key or uuid4().hex)
 
 
 @router.post("/tasks/{task_id}/{action}")
 async def change_state(task_id: int, action: Literal["pause", "resume", "disable"], session: Session) -> dict:
     async with operation(session, write=True):
-        return task_view(await studio.change_state(session, WORKSPACE, task_id, action))
+        return task_view(await studio.change_state(session, current_workspace(), task_id, action))
 
 
 @router.get("/attention")
 async def attention(session: Session) -> dict:
-    return {"findings": await studio_views.attention(session, WORKSPACE)}
+    return {"findings": await studio_views.attention(session, current_workspace())}
 
 
 @router.post("/invoices/{transaction_id}/hold")
 async def hold(transaction_id: int, body: Hold, session: Session) -> dict:
     async with operation(session, write=True):
-        return await studio_operations.set_invoice_hold(session, WORKSPACE, transaction_id, body.reason, now=now())
+        return await studio_operations.set_invoice_hold(session, current_workspace(), transaction_id, body.reason, now=now())
 
 
 @router.get("/tools")

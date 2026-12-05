@@ -41,9 +41,10 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.config import Settings, get_settings
 from backend.core import clock
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, EmailMessage, FollowUp, Invoice, Transaction
+from backend.models import Approval, EmailMessage, FollowUp, Invoice, Transaction
 from backend.services import approvals as approvals_svc
 from backend.services import chaser as chaser_svc
 from backend.services import dashboard as dashboard_svc
@@ -530,7 +531,6 @@ _KB_OVERVIEW = re.compile(
     r"what\s+(?:documents|knowledge)\s+(?:do|did)\s+(?:i|we)\s+(?:have|add))\b",
     re.IGNORECASE,
 )
-KNOWLEDGE_FACT_MIN = 0.45  # cosine: an owner-told fact joins a knowledge answer only when it is about the question
 # "remember to always approve Ayam Segar" is a policy change, not a fact — the Voice CFO refuses it.
 _POLICY_CHANGE = re.compile(
     r"\b(approve|approval|auto[- ]?(post|approve|pay)|skip|bypass|without (asking|approval|checking)|no need to (ask|check)|"
@@ -555,7 +555,7 @@ def _amount_from(text_: str) -> int | None:
 @dataclass
 class VoiceCFO:
     tool_names = TOOL_NAMES
-    workspace_id: int = DEFAULT_WORKSPACE_ID
+    workspace_id: int = field(default_factory=current_workspace)
     chaser: Any | None = None
     sentinel: Any | None = None
     orchestrator: Any | None = None
@@ -1144,38 +1144,29 @@ class VoiceCFO:
         if len(query) < 3:
             return ToolResult("search_company_knowledge", "error", "What should I look up?", title="Asked what to look up")
         who = await kb_svc.detect_counterparty(session, query, self.workspace_id)
-        hits = await kb_svc.search(session, query, k=3, counterparty=who, relevant_only=True, workspace_id=self.workspace_id)
-        if who:  # a question about one supplier/customer is answered from their documents (or general ones), not a rival's
-            hits = [h for h in hits if h.counterparty in (None, who)] or hits
-        facts = [
-            (m, score) for m, score in await mem_svc.search(session, query, k=2, workspace_id=self.workspace_id)
-            if m.kind == "fact" and score >= KNOWLEDGE_FACT_MIN and (who is None or name_matches(who, m.subject_label) or m.scope == "workspace")
-        ]  # fmt: skip
-        best = kb_svc.answer(hits, query)
-        if best is not None:  # the hit whose sentence answers the question best leads
-            hits = [best[0], *[h for h in hits if h.chunk_id != best[0].chunk_id]]
-        answers = [
-            {"source": h.source, "section": h.section, "quote": best[1] if best and h is best[0] else kb_svc.quote(h, query),
-             "document_id": h.document_id, "chunk_id": h.chunk_id, "score": round(h.score, 4)}
-            for h in hits
-        ]  # fmt: skip
-        answers += [
-            {"source": f"What you told let jer · {m.subject_label}", "section": None, "quote": m.statement, "memory_id": m.id,
-             "score": score}
-            for m, score in facts
-        ]  # fmt: skip
+        hits, answer = await kb_svc.lookup_answer(session, query, counterparty=who, workspace_id=self.workspace_id)
+        facts = kb_svc.cited_facts(await mem_svc.search(session, query, k=2, workspace_id=self.workspace_id), who)
+        answers = []
+        if answer:
+            cited = answer["citation"]
+            top_hit = next(h for h in hits if h.chunk_id == cited["chunk_id"])
+            answers.append({**cited, "score": round(top_hit.score, 4)})
+            others = [h for h in hits if h.relevant and h.chunk_id != top_hit.chunk_id]
+            answers.extend({**kb_svc.citation(h, query), "score": round(h.score, 4)} for h in others[:2])
+        answers.extend(facts)
         if not answers or _KB_OVERVIEW.search(query):
             return await self._knowledge_catalogue(session, query, who, overview=bool(_KB_OVERVIEW.search(query)))
         top = answers[0]
-        say = f"{top['quote'].rstrip('.')} — per your {top['source']}."
+        lead = answer["text"] if answer else top["quote"]
+        say = f"{lead.rstrip('.')} — per your {top['source']}."
         fact = next((a for a in answers[1:] if a.get("memory_id")), None)
         if fact is not None:
             say += f" You also told me: {fact['quote']}"
         sources = list(dict.fromkeys(a["source"] for a in answers))
-        ui_sources = [{"source": a["source"], "document_id": a.get("document_id"), "memory_id": a.get("memory_id")} for a in answers]
+        ui_sources = [top, *([fact] if fact is not None and fact is not top else [])]
         return ToolResult(
             "search_company_knowledge", "ok", say, {"found": True, "answers": answers, "sources": sources},
-            ui={"sources": list({u["source"]: u for u in ui_sources}.values())}, title=f"Looked it up in {top['source']}",
+            ui={"sources": ui_sources}, title=f"Looked it up in {top['source']}",
         )  # fmt: skip
 
     async def _knowledge_catalogue(self, session: AsyncSession, query: str, who: str | None, *, overview: bool) -> ToolResult:

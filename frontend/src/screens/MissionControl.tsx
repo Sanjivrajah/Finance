@@ -5,6 +5,8 @@ import { EASE_EXPO } from '../components/motionCurves.ts'
 import {
   fetchActivity,
   fetchDashboard,
+  fetchOverviewTotals,
+  type OverviewTotals,
   formatDate,
   formatRM,
   formatTime,
@@ -80,6 +82,14 @@ export function MissionControl(props: Props) {
   const [studioFindings, setStudioFindings] = useState<AttentionFinding[]>([])
   const [studioUnavailable, setStudioUnavailable] = useState(false)
   const [data, setData] = useState<DashboardSummary | null>(null)
+  const [totals, setTotals] = useState<OverviewTotals | null>(null)
+  useEffect(() => {
+    let active = true
+    fetchOverviewTotals().then((result) => {
+      if (active) setTotals(result)
+    }).catch(() => undefined) // The full summary also supplies these figures.
+    return () => { active = false }
+  }, [])
   const [feed, setFeed] = useState<ActivityItem[]>([])
   const [feedFilter, setFeedFilter] = useState<FeedFilter>('all')
   const [error, setError] = useState<string | null>(null)
@@ -140,7 +150,7 @@ export function MissionControl(props: Props) {
   }
   const decidedTotal = Math.max(1, decisions.length)
   const hu = data?.heads_up
-  const fin = data?.finances
+  const fin = data?.finances ?? totals
   const impact = data?.agent_impact
 
   return (
@@ -199,8 +209,7 @@ export function MissionControl(props: Props) {
                 </button></li>)}</ul>
             </section>
           )}
-      {tab === 'overview' && data && fin && impact && (
-        <>
+      {tab === 'overview' && fin && (
           <section className="mc-finances-section" aria-label="Core finances">
             <div className="mc-band-header">
               <span className="mc-band-eyebrow">Core finances</span>
@@ -209,9 +218,9 @@ export function MissionControl(props: Props) {
               <button type="button" className="mc-finance-card" onClick={props.onSeeForecast}>
                 <span className="mc-finance-label">Cash on hand</span>
                 <span className="mc-finance-value mono-num">
-                  {fin.cash_on_hand_sen !== null ? formatRM(fin.cash_on_hand_sen, { whole: true }) : '—'}
+                  {data?.finances.cash_on_hand_sen != null ? formatRM(data.finances.cash_on_hand_sen, { whole: true }) : '—'}
                 </span>
-                <span className="mc-finance-sub">{fin.cash_subline}</span>
+                <span className="mc-finance-sub">{data?.finances.cash_subline ?? 'Checking bank balance…'}</span>
               </button>
 
               <button type="button" className="mc-finance-card" onClick={props.onSeeLedger}>
@@ -246,6 +255,9 @@ export function MissionControl(props: Props) {
             </div>
           </section>
 
+      )}
+      {tab === 'overview' && data && impact && (
+        <>
           <section className="mc-impact-section" aria-label="Agentic impact">
             <div className="mc-band-header">
               <span className="mc-band-eyebrow">Agentic impact</span>

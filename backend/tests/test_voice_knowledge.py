@@ -41,6 +41,12 @@ async def test_terms_question_is_answered_from_the_kb_and_names_the_source(clien
     assert r["ui"]["sources"][0]["source"] == "Supplier terms · Ayam Segar" and r["ui"]["sources"][0]["document_id"]
     assert out["unverified_amounts"] == []
 
+    comparison = await _turn(client, sid, "Ayam Segar charged me RM 71.00/kg. What did we agree?")
+    assert "RM 11.00/kg above" in comparison["reply"] and comparison["unverified_amounts"] == []
+    (citation,) = comparison["results"][0]["ui"]["sources"]
+    doc = (await client.get(f"/api/brain/knowledge/{citation['document_id']}")).json()
+    assert any(c["id"] == citation["chunk_id"] and citation["quote"] in c["text"] for c in doc["chunks"])
+
     # a figure from a quote is "told" to the Voice CFO, so saying it isn't flagged as invented
     price = await _tool(client, sid, "search_company_knowledge", query="agreed price for PO-118")
     assert price["say"].startswith("Quotation PO-118: ayam kampung at RM 60.00 per kg")

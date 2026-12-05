@@ -188,7 +188,7 @@ async def api(day):
 
     app = create_app()
     app.dependency_overrides[require_live_provider] = lambda: None
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost") as c:
         yield c
 
 

@@ -29,12 +29,15 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    finance_auth_local_preview: bool = False
+    supabase_url: str = "https://ralbpfqwxtuuiuryrcmw.supabase.co"
+    supabase_publishable_key: str = "sb_publishable_sdIM1kHLhiziHOJvU_i1LQ_rLfjDIcg"
     finance_local_admin: bool = False
     auto_seed_demo: bool = False
     app_name: str = "let jer"
     database_url: str = "postgresql+asyncpg://finance:finance@127.0.0.1:5432/finance"
     upload_dir: Path = Path("uploads")
-    cors_origins: str = "http://localhost:5173"
+    cors_origins: str = "http://localhost:5173,https://frontend-pied-eight-38.vercel.app"
     # Use NullPool (no pooled connections) — set in tests so asyncpg never crosses event loops.
     db_null_pool: bool = False
     max_upload_mb: int = 15

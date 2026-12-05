@@ -27,11 +27,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.config import Settings, get_settings
 from finance_agents.models import model_settings
 from backend.core import clock
 from backend.core.events import event_bus
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, Document, FollowUp, Transaction
+from backend.models import Approval, Document, FollowUp, Transaction
 from backend.services import chaser as svc
 from backend.services import memory as mem_svc
 from backend.services import policy_store
@@ -495,7 +496,7 @@ class ChaserSummary:
 @dataclass
 class ChaserAgent:
     drafter: Drafter
-    workspace_id: int = DEFAULT_WORKSPACE_ID
+    workspace_id: int = field(default_factory=current_workspace)
     use_memory: bool = True  # Slice 6a: draft with what the owner taught us about the recipient
     use_knowledge: bool = True  # Slice 6b: cite the company's agreed terms / SOPs in the owner's note
 

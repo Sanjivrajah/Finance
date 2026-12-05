@@ -1,3 +1,4 @@
+import { liveAuthEnabled, signOut } from './api/auth.ts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { AgentWorkforceDock, type AgentPulse, type SpecialistKey } from './components/AgentWorkforceDock.tsx'
@@ -270,7 +271,7 @@ function initialRoute(): {
 }
 
 const ROUTE = initialRoute()
-const isNarrow = () => window.matchMedia('(max-width: 780px)').matches
+const narrowViewport = window.matchMedia('(max-width: 780px)')
 
 const EVENT_PULSE: Record<string, { agent: SpecialistKey; label: string; detail: string }> = {
   'capture.processed': { agent: 'collector', label: 'Collector', detail: 'Extracted new document' },
@@ -290,8 +291,8 @@ const EVENT_PULSE: Record<string, { agent: SpecialistKey; label: string; detail:
   'treasury.heads_up': { agent: 'treasury', label: 'Treasury', detail: 'Flagged runway dip' },
   'treasury.all_clear': { agent: 'treasury', label: 'Treasury', detail: 'Buffer healthy' },
   'treasury.explained': { agent: 'treasury', label: 'Treasury', detail: 'Updated cash narrative' },
-  'voice.decision': { agent: 'voice', label: 'Voice CFO', detail: 'Confirmed voice action' },
-  'voice.session': { agent: 'voice', label: 'Voice CFO', detail: 'Session active' },
+  'voice.decision': { agent: 'voice', label: 'Ask Jer', detail: 'Confirmed voice action' },
+  'voice.session': { agent: 'voice', label: 'Ask Jer', detail: 'Session active' },
 }
 
 // Mission Control and Treasury sit on the porcelain canvas with crisp paper cards; list screens are flush white.
@@ -330,7 +331,14 @@ export default function App() {
   const [toastOutcome, setToastOutcome] = useState<ToastOutcomeEvent | null>(null)
   const [projection, setProjection] = useState(ROUTE.projection)
   const [eventsConnected, setEventsConnected] = useState(false)
-  const [collapsed, setCollapsed] = useState(isNarrow)
+  const [collapsed, setCollapsed] = useState(narrowViewport.matches)
+  useEffect(() => {
+    const collapseOnNarrow = (event: MediaQueryListEvent) => {
+      if (event.matches) setCollapsed(true)
+    }
+    narrowViewport.addEventListener('change', collapseOnNarrow)
+    return () => narrowViewport.removeEventListener('change', collapseOnNarrow)
+  }, [])
   const [navPulses, setNavPulses] = useState<Partial<Record<NavIconKind, number>>>({})
   const bumpNavPulse = useCallback((kind: NavIconKind) => {
     setNavPulses((prev) => ({ ...prev, [kind]: (prev[kind] ?? 0) + 1 }))
@@ -391,9 +399,11 @@ export default function App() {
   useEffect(() => {
     const stream = new EventSource('/api/events/stream')
     if (stream) {
+      let reconnecting = false
       stream.onopen = () => {
         setEventsConnected(true)
-        bump()
+        if (reconnecting) bump()
+        reconnecting = true
       }
       stream.onerror = () => setEventsConnected(false)
     }
@@ -759,7 +769,7 @@ export default function App() {
                   bumpNavPulse(item.key)
                   if (item.key === 'scheduled-tasks') openStudio(null)
                   else setActiveNav(item.key)
-                  if (isNarrow()) setCollapsed(true)
+                  if (narrowViewport.matches) setCollapsed(true)
                 }}
               >
                 {isActive && (
@@ -816,13 +826,17 @@ export default function App() {
             onClick={() => {
               bumpNavPulse('settings')
               goSettings()
-              if (isNarrow()) setCollapsed(true)
+              if (narrowViewport.matches) setCollapsed(true)
             }}
           >
             <NavIconVisual kind="settings" pulse={navPulses.settings ?? 0} size={15} />
             <span className="nav-label">Settings</span>
           </motion.button>
           {health?.local_admin && <DemoInjector refreshKey={refreshKey} onInjected={injected} onToast={showToast} onReset={doReset} />}
+          {liveAuthEnabled && <button type="button" className="nav-item" aria-label="Sign out" title="Sign out"
+            onClick={() => { void signOut().catch(() => setApiError('Could not sign out. Please try again.')) }}>
+            <Icon name="chevronRight" size={15} /><span className="nav-label">Sign out</span>
+          </button>}
           <div className="sidebar-footer">
             <span className="owner-avatar">{workspace?.owner_initials ?? '—'}</span>
             <div className="nav-label">
@@ -834,9 +848,6 @@ export default function App() {
       </aside>
 
       <main className={`main-pane ${CANVAS_SCREENS.has(activeNav) ? 'main-canvas' : 'main-flush'}`}>
-        <div className="finance-preview">
-          <button type="button" className="link-btn" onClick={() => setShowCapture(true)}><Icon name="plus" />Capture</button>
-        </div>
         {apiError && (activeNav !== 'scheduled-tasks' || apiError !== health?.setup_error) && <div className="banner banner-danger">{apiError}</div>}
 
         {activeNav === 'scheduled-tasks' && (

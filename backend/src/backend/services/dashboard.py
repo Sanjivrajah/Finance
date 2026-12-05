@@ -10,11 +10,12 @@ from collections import Counter
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.core import clock
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, AuditEvent, BankLine, FollowUp, Transaction
+from backend.models import Approval, AuditEvent, BankLine, FollowUp, Transaction
 from backend.services import chaser as c
 from backend.services import policy_store, treasury
 
@@ -116,7 +117,8 @@ def activity_view(ev: AuditEvent) -> dict[str, Any]:
 NOT_A_TRANSCRIPT_LINE = AuditEvent.details_json["kind"].astext.is_distinct_from("voice_line")
 
 
-async def activity(session: AsyncSession, *, limit: int = 40, workspace_id: int = DEFAULT_WORKSPACE_ID) -> list[dict[str, Any]]:
+async def activity(session: AsyncSession, *, limit: int = 40, workspace_id: int | None = None) -> list[dict[str, Any]]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = (
         select(AuditEvent)
         .where(AuditEvent.workspace_id == workspace_id, NOT_A_TRANSCRIPT_LINE)
@@ -126,7 +128,32 @@ async def activity(session: AsyncSession, *, limit: int = 40, workspace_id: int 
     return [activity_view(ev) for ev in (await session.execute(stmt)).scalars()]
 
 
-async def summary(session: AsyncSession, *, now: datetime | None = None, workspace_id: int = DEFAULT_WORKSPACE_ID) -> dict[str, Any]:
+async def overview_totals(session: AsyncSession, *, now: datetime, workspace_id: int | None = None) -> dict[str, Any]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
+    today = c.kl_date(now)
+    incoming = Transaction.direction == "in"
+    outgoing = Transaction.direction == "out"
+    posted = select(
+        func.coalesce(func.sum(Transaction.amount_sen).filter(incoming), 0).label("money_in_sen"),
+        func.count().filter(incoming).label("money_in_count"),
+        func.coalesce(func.sum(Transaction.amount_sen).filter(outgoing), 0).label("money_out_sen"),
+        func.count().filter(outgoing).label("money_out_count"),
+    ).where(
+        Transaction.workspace_id == workspace_id, Transaction.type != "quotation",
+        Transaction.approval_status.in_(("auto_posted", "approved")), Transaction.date >= today.replace(day=1),
+    ).subquery()
+    overdue = select(
+        func.coalesce(func.sum(FollowUp.amount_sen), 0).label("owed_sen"),
+        func.count().label("owed_count"),
+    ).where(
+        FollowUp.workspace_id == workspace_id, FollowUp.tab == "ar_overdue", FollowUp.status.in_(c.OPEN_STATUSES),
+    ).subquery()
+    row = (await session.execute(select(posted, overdue).select_from(posted.join(overdue, true())))).mappings().one()
+    return {"month_label": today.strftime("%b"), **{key: int(value) for key, value in row.items()}}
+
+
+async def summary(session: AsyncSession, *, now: datetime | None = None, workspace_id: int | None = None) -> dict[str, Any]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     now = now or clock.now()
     ws = await policy_store.get_workspace(session, workspace_id)
     since = now - timedelta(days=WINDOW_DAYS)
@@ -173,17 +200,8 @@ async def summary(session: AsyncSession, *, now: datetime | None = None, workspa
     bars = [{"date": (today - timedelta(days=i)).isoformat(), "handled": by_day.get(today - timedelta(days=i), 0)} for i in range(BAR_DAYS - 1, -1, -1)]
     overnight = sum(1 for t in handled_times if t is not None and t >= now - timedelta(hours=24))
 
-    # ---- owed to you (open customer follow-ups)
-    ar = list(
-        (
-            await session.execute(
-                select(FollowUp).where(
-                    FollowUp.workspace_id == workspace_id, FollowUp.tab == "ar_overdue", FollowUp.status.in_(c.OPEN_STATUSES)
-                )
-            )
-        ).scalars()
-    )
-    owed = sum(f.amount_sen for f in ar)
+    totals = await overview_totals(session, now=now, workspace_id=workspace_id)
+    owed, owed_count = totals["owed_sen"], totals["owed_count"]
 
     # ---- needs you
     open_rows = (
@@ -197,26 +215,6 @@ async def summary(session: AsyncSession, *, now: datetime | None = None, workspa
     ).all()
     blocked_first = sorted(open_rows, key=lambda r: (0 if r[0].status == "blocked" else 1))
     needs = [needs_item(a, t, f, now) for a, t, f in blocked_first]
-
-    # ---- core finances (4 quick numbers for Mission Control)
-    month_start = today.replace(day=1)
-    posted_month = list(
-        (
-            await session.execute(
-                select(Transaction).where(
-                    Transaction.workspace_id == workspace_id,
-                    Transaction.type != "quotation",
-                    Transaction.approval_status.in_(("auto_posted", "approved")),
-                    Transaction.date.is_not(None),
-                    Transaction.date >= month_start,
-                )
-            )
-        ).scalars()
-    )
-    money_in_txns = [t for t in posted_month if t.direction == "in"]
-    money_out_txns = [t for t in posted_month if t.direction == "out"]
-    money_in_sen = sum(t.amount_sen for t in money_in_txns)
-    money_out_sen = sum(t.amount_sen for t in money_out_txns)
 
     # ---- caught & protected (agentic impact)
     caught_rows = (
@@ -263,15 +261,9 @@ async def summary(session: AsyncSession, *, now: datetime | None = None, workspa
         "greeting": f"{greeting(now)}, {ws.owner_name if ws else 'Chuan Zhe'}.",
         "headline": headline,
         "finances": {
-            "month_label": local.strftime("%b"),
+            **totals,
             "cash_on_hand_sen": hu["cash_today_sen"] if hu.get("available") else None,
             "cash_subline": "Bank balance" if hu.get("available") else "Import bank statement",
-            "money_in_sen": money_in_sen,
-            "money_in_count": len(money_in_txns),
-            "money_out_sen": money_out_sen,
-            "money_out_count": len(money_out_txns),
-            "owed_sen": owed,
-            "owed_count": len(ar),
         },
         "agent_impact": {
             "auto_handled": {
@@ -292,10 +284,10 @@ async def summary(session: AsyncSession, *, now: datetime | None = None, workspa
             },
             "chased": {
                 "amount_sen": owed,
-                "count": len(ar),
+                "count": owed_count,
                 "subline": (
-                    f"{len(ar)} invoice{'s' if len(ar) != 1 else ''} in active follow-up"
-                    if ar
+                    f"{owed_count} invoice{'s' if owed_count != 1 else ''} in active follow-up"
+                    if owed_count
                     else "No active follow-ups right now"
                 ),
             },
@@ -311,8 +303,8 @@ async def summary(session: AsyncSession, *, now: datetime | None = None, workspa
         },
         "owed": {
             "amount_sen": owed,
-            "count": len(ar),
-            "subline": f"{len(ar)} invoice{'s' if len(ar) != 1 else ''} · let jer is following up" if ar else "Nobody owes you right now",
+            "count": owed_count,
+            "subline": f"{owed_count} invoice{'s' if owed_count != 1 else ''} · let jer is following up" if owed_count else "Nobody owes you right now",
         },
         "needs_you": needs[:5],
         "needs_you_total": n_need,

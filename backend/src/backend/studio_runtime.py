@@ -6,17 +6,24 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 
 from backend.config import get_settings
-from backend.db import get_session_factory
+from backend.db import get_session_factory, run_for_workspaces
 from backend.services import studio
 from backend.services.audit import commit_and_publish
 
 
 async def _worker() -> None:
     while True:
-        try:
+        worked = False
+
+        async def tick_workspace() -> None:
+            nonlocal worked
             async with get_session_factory()() as session:
-                worked = await studio.tick(session)
+                did_work = await studio.tick(session)
                 await commit_and_publish(session)
+                worked = worked or did_work
+
+        try:
+            await run_for_workspaces(tick_workspace)
         except Exception:
             logging.getLogger(__name__).exception("Studio scheduler poll failed")
             worked = False

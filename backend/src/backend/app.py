@@ -11,6 +11,9 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.ask_jer import authorization
+from backend.workspace_access import WorkspaceAccess
+from backend.routes import auth
 from backend.config import get_settings
 from backend.db import close_database, create_database_engine, get_database_engine, set_database_engine
 from backend.email_intake import register_email_intake
@@ -42,7 +45,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     set_database_engine(engine)
     try:
         try:
-            if get_settings().auto_seed_demo and get_settings().finance_local_admin:
+            if get_settings().finance_auth_local_preview and get_settings().auto_seed_demo and get_settings().finance_local_admin:
                 from backend.db import get_session_factory
                 from backend.seed import seed_if_empty
 
@@ -91,6 +94,9 @@ def create_app() -> FastAPI:
 
     for local_router in (demo.router, settings.router):
         application.include_router(local_router, prefix="/api", dependencies=[Depends(require_local_admin)])
+    application.include_router(auth.router)
+    application.include_router(authorization.router)
+    application.add_middleware(WorkspaceAccess)
     register_capture_routes(application)
     register_telegram_routes(application)
     register_email_intake(application)

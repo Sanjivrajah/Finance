@@ -13,8 +13,9 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.core.policy import PolicyFacts, evaluate_policy
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, ProofLink, Transaction
+from backend.models import Approval, ProofLink, Transaction
 from backend.services import knowledge, ledger_view, policy_store, reconcile
 from backend.services.audit import queue_event, record_step
 from backend.services.proof import derive_proof_status, qty_text, rm, rm_short
@@ -75,9 +76,10 @@ def build_draft(
 
 
 async def agreed_terms(
-    session: AsyncSession, txn: Transaction, state: ledger_view.ProofState, *, workspace_id: int = DEFAULT_WORKSPACE_ID
+    session: AsyncSession, txn: Transaction, state: ledger_view.ProofState, *, workspace_id: int | None = None
 ) -> dict[str, Any] | None:
     """Slice 6b: the agreed price for this supplier from the company knowledge base, to quote (and cite)."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     if not txn.counterparty_name:
         return None
     ref = state.quote.ref if state.quote and state.quote.ref else None
@@ -97,9 +99,10 @@ async def _load(session: AsyncSession, txn_id: int, workspace_id: int) -> Transa
 
 
 async def request_credit_note(
-    session: AsyncSession, txn_id: int, *, workspace_id: int = DEFAULT_WORKSPACE_ID, at: datetime | None = None
+    session: AsyncSession, txn_id: int, *, workspace_id: int | None = None, at: datetime | None = None
 ) -> Approval:
     """Queue an Amber approval holding an editable credit-note draft. Sends nothing."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     txn = await _load(session, txn_id, workspace_id)
     state = await ledger_view.load_proof(session, txn)
     amount = ledger_view.credit_amount_sen(state)
@@ -217,10 +220,11 @@ async def accept_price(
     txn_id: int,
     *,
     reason: str | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
     at: datetime | None = None,
 ) -> Transaction:
     """The owner accepts the new price: the mismatch is resolved, the held approval is approved."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     txn = await _load(session, txn_id, workspace_id)
     state = await ledger_view.load_proof(session, txn)
     v = state.variance

@@ -20,11 +20,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from backend.tenancy import current_workspace
 from backend.channels.telegram import TelegramError, get_telegram
 from backend.config import get_settings
 from backend.core import clock
 from backend.db import get_session_factory
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, FollowUp
+from backend.models import Approval, FollowUp
 from backend.services import approvals as approvals_svc
 from backend.services import chaser as chaser_svc
 from backend.services import ledger, policy_store
@@ -44,7 +45,7 @@ AUDIO_TYPES = {"audio/ogg": ".ogg", "audio/mpeg": ".mp3", "audio/mp4": ".m4a", "
 
 
 async def owner_chat_id(session: AsyncSession) -> str | None:
-    ws = await policy_store.get_workspace(session, DEFAULT_WORKSPACE_ID)
+    ws = await policy_store.get_workspace(session, current_workspace())
     if ws is not None and ws.telegram_chat_id:
         return str(ws.telegram_chat_id)
     return get_settings().telegram_owner
@@ -54,7 +55,7 @@ async def role_of(session: AsyncSession, chat_id: str) -> tuple[str | None, str]
     """('owner' | 'staff' | None, display name) for an incoming chat."""
     owner = await owner_chat_id(session)
     if owner and chat_id == owner:
-        ws = await policy_store.get_workspace(session, DEFAULT_WORKSPACE_ID)
+        ws = await policy_store.get_workspace(session, current_workspace())
         return "owner", ws.owner_name if ws else "Owner"
     staff = get_settings().telegram_staff
     if chat_id in staff:
@@ -100,7 +101,7 @@ async def handle_update(
             )
             result["kind"] = "rejected"
             return result
-        company = (await policy_store.get_workspace(session, DEFAULT_WORKSPACE_ID)).company_name  # type: ignore[union-attr]
+        company = (await policy_store.get_workspace(session, current_workspace())).company_name  # type: ignore[union-attr]
 
     text = (msg.get("text") or "").strip()
     caption = (msg.get("caption") or "").strip() or None
@@ -298,7 +299,7 @@ def pending_buttons(approval: Approval) -> list[list[tuple[str, str]]]:
 
 async def pending_messages(session: AsyncSession, ids: list[int] | None = None) -> list[Approval]:
     stmt = select(Approval).where(
-        Approval.workspace_id == DEFAULT_WORKSPACE_ID,
+        Approval.workspace_id == current_workspace(),
         Approval.action_type.in_(chaser_svc.MESSAGE_ACTIONS),
         Approval.status == "pending",
     )

@@ -111,6 +111,7 @@ async def test_hybrid_search_returns_memories_and_cited_chunks(client: httpx.Asy
     top = res["chunks"][0]
     assert (top["source"], top["section"], top["relevant"]) == (AYAM_TERMS, "Payment terms", True)
     assert "30-day terms" in top["text"] and top["vector_score"] > 0 and top["text_rank"] > 0 and top["coverage"] == 1.0
+    assert res["answer"]["citation"]["chunk_id"] == top["chunk_id"]
     scores = [c["score"] for c in res["chunks"]]
     assert scores == sorted(scores, reverse=True)
 
@@ -121,8 +122,22 @@ async def test_hybrid_search_returns_memories_and_cited_chunks(client: httpx.Asy
     sop = (await client.get("/api/brain/search", params={"q": "How long do staff have to send a receipt?"})).json()["chunks"][0]
     assert sop["source"] == "SOP · Receipts within 48 h"
 
-    off_topic = (await client.get("/api/brain/search", params={"q": "nasi lemak recipe for tomorrow's party"})).json()["chunks"]
-    assert not any(c["relevant"] for c in off_topic)
+    off_topic = (await client.get("/api/brain/search", params={"q": "nasi lemak recipe for tomorrow's party"})).json()
+    assert off_topic["answer"] is None and not any(c["relevant"] for c in off_topic["chunks"])
+
+
+async def test_billed_unit_rate_compares_like_units_and_opens_the_source(client: httpx.AsyncClient) -> None:
+    query = "Ayam Segar charged me RM 71.00/kg. What did we agree?"
+    result = (await client.get("/api/brain/search", params={"q": query})).json()["answer"]
+    assert result["text"].startswith("RM 71.00/kg is RM 11.00/kg above the quoted RM 60.00/kg.")
+    citation = result["citation"]
+    doc = (await client.get(f"/api/brain/knowledge/{citation['document_id']}")).json()
+    clause = next(c for c in doc["chunks"] if c["id"] == citation["chunk_id"])
+    assert citation["quote"] in clause["text"]
+    assert "PO-118" in citation["quote"] and "November and December 2026" in result["text"]
+    for other in ("RM 71.00/box", "RM 71.00"):
+        res = (await client.get("/api/brain/search", params={"q": query.replace("RM 71.00/kg", other)})).json()
+        assert "above the quoted" not in (res["answer"] or {}).get("text", "")
 
 
 async def test_add_edit_archive_are_audited_reindexed_and_searchable(client: httpx.AsyncClient, session) -> None:
@@ -296,6 +311,9 @@ async def test_approvals_and_proof_check_carry_the_cited_source(client: httpx.As
     assert all(i["knowledge_used"] == [] for i in items if i["action_type"] == "post_transaction" and "Per " not in (i["rationale"] or ""))
     proof = (await client.get(f"/api/transactions/{hold['transaction_id']}")).json()
     assert proof["note"] == hold["rationale"]
+    assert proof["variance"]["unit_price_comparison"] == hold["proof"]["unit_price_comparison"] == (
+        "RM 71.00/kg is RM 11.00/kg above the quoted RM 60.00/kg."
+    )
     assert [k["source"] for k in proof["knowledge_used"]] == [AYAM_TERMS] and proof["knowledge_used"][0]["quote"] in proof["note"]
     plain = next(i for i in items if i["transaction_id"] and i["record_code"] != "SA-0414" and i["action_type"] == "post_transaction")
     assert (await client.get(f"/api/transactions/{plain['transaction_id']}")).json()["knowledge_used"] == []

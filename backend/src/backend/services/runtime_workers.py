@@ -12,6 +12,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from backend.config import get_settings
+from backend.tenancy import workspace_scope
 
 log = logging.getLogger("finance.workers")
 
@@ -58,10 +59,11 @@ async def _reconcile() -> None:
         _start_one("chaser-dispatcher", dispatcher.run_forever)
     from backend.telegram_intake import _prepare_polling, poll_telegram
 
-    if telegram_poll.should_poll() and await _prepare_polling():
-        _start_one("telegram-poll", poll_telegram)
-    if mail_poll.should_poll():
-        _start_one("imap-poll", mail_poll.poll_forever)
+    with workspace_scope(1):
+        if telegram_poll.should_poll() and await _prepare_polling():
+            _start_one("telegram-poll", poll_telegram)
+        if mail_poll.should_poll():
+            _start_one("imap-poll", mail_poll.poll_forever)
 
 
 async def start_all() -> None:

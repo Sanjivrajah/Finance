@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ask-jer",
+  "version": "0.1.0",
+  "description": "Look up customer receivables in your signed-in let jer workspace.",
+  "author": { "name": "let jer" },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Ask Jer",
+        "shortDescription": "Check customer receivables",
+        "category": "Productivity",
+        "logo": "./assets/let-jer-mark.svg",
+        "composerIcon": "./assets/let-jer-mark.svg",
+        "defaultPrompt": "Which customer invoices are overdue?"
+      }
+    }
+  }
+}
