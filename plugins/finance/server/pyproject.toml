@@ -1,0 +1,8 @@
+[project]
+name = "finance-mcp"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["mcp>=2.3,<3"]
+
+# Codex installs this project together with the plugin.
+[tool.uv.workspace]
