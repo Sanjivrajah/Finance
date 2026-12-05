@@ -13,6 +13,7 @@ The transaction ledger uses FastAPI and Postgres. Local demo capture uses the de
 | Live capture and review | The local API handles files, typed notes and voice notes, as well as approvals, policy settings, original evidence, and the audit trail. |
 | Audit history | Search records or investigation runs by ID in **Audit & History**. Each bank reconciliation shows its version, trigger, new findings and related records or approvals. Export the selected timeline as CSV. Cancelled reminders include the approval and cancellation reason. |
 | Live intake and matching | Import a bank statement CSV from Capture. With the channel enabled, file evidence from Telegram or email through the same capture flow. The import runs matching and returns a reconciliation summary. |
+| Scheduled Tasks Studio | Find backend processes for a recurring goal, choose which to include, and see what Studio can run. Save a cron schedule and versioned SKILL.md and inspect actual calls and reminder approvals. Schedules use the live API and Postgres. |
 | Live Follow-ups and Inbox | Review reminders, approve delivery, and undo sends within eight seconds. Read incoming mail and draft editable replies. |
 | Live Voice CFO | Open **Ask Jer** for a cash forecast, pending approvals, or a reminder draft. Confirm by voice, typing, or clicking the card. Scheduled reminders have an eight-second Undo window. |
 | Live Invoice Design | Save templates and drafts, preview branded PDFs, and send invoices with an eight-second Undo window. Invoice requests in **Ask Jer** require confirmation. |
@@ -41,6 +42,24 @@ The backend defaults to the Finance AI Hack Supabase project. For another projec
 For the live demo, follow [Local development](docs/local-development.md) to start Postgres, the API, and Vite and try Follow-ups, Inbox, and Invoice Design. Follow [Intake and approvals](docs/intake-and-approvals.md) to try a clean receipt, review an ambiguous total, and repeat a bank import using the [synthetic samples](samples/).
 
 The local demo also includes runtime Settings, connection tests, worker reloads, knowledge reindexing, and four injectable scenarios with reset. See [Local development](docs/local-development.md) for the loopback-only setup.
+
+## Try Scheduled Tasks Studio
+
+Start the migrated local API with deterministic providers and the Vite app as described in [Local development](docs/local-development.md). Keep the API running for scheduled work. In a synthetic workspace, run the following against the same database as the API to add a RM1,000 invoice that is 45 days overdue. The fixture is safe to run again.
+
+```bash
+(cd backend && uv run python -m backend.seed_studio)
+```
+
+1. Open **Scheduled Tasks Studio → New task**. Enter “Every Monday at 9 AM Kuala Lumpur time, list invoices overdue by more than 30 days and draft reminders.” Choose **Generate proposal**, review its matches, then choose **Use proposed skill** to load the cron and `SKILL.md`. You can also edit the Markdown directly. Set the invoice scope and choose whether the agent may prepare reminder drafts.
+2. Preview the matched processes and next local runs. Choose **Dry run** to exercise the previewed skill and check the result for **DEMO-AR-001**. The preview reads the live ledger. Choose **Activate schedule**, then **Run now** to try the first run immediately.
+3. Open the run result and follow its approval link. Running again reuses an outstanding reminder. Use **Pause** to stop future scheduled runs while keeping drafts available for review.
+
+For a different task, enter its whole description in **Describe a task to Jer** or choose processes from the catalog. Generate a proposal to see matching processes, their scheduling availability and any missing capabilities. Try “Every Monday at 9 AM, review customer payment habits and recommend early-payment incentives.” Finance has payment-history and invoice-term operations. Predicting the effect of a discount is a separate capability. The catalog is available from the live API at `GET /api/studio/tools`.
+
+Each run loads its pinned file. The agent can look up overdue invoices, inspect an invoice and stage an eligible reminder through the shared approval flow. Read-only scope and dry runs prevent draft creation. The run history preserves the tool trace, findings and approvals. Published edits need a new preview and activation. Earlier schedules retain their scope.
+
+Use `MODEL_PROVIDER=fake` for the local simulator, or the app's configured OpenAI model and API key for model-selected tool calls. The simulator supports the overdue-invoice example and reports unsupported instructions. Use fake mail for local trials. The scheduler checks due tasks about every ten seconds while idle. Set `STUDIO_WORKER_ENABLED=false` to exercise only manual runs.
 
 ## Documentation
 

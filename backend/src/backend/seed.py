@@ -55,6 +55,9 @@ from backend.services.intake import CaptureSource, Extraction, build_fields, rec
 from backend.services.policy_store import default_policy_rows, load_rule_specs, param_of
 
 SEED_TABLES = (
+    "studio_runs",
+    "studio_task_versions",
+    "studio_tasks",
     "invoices",
     "invoice_templates",
     "kb_chunks",

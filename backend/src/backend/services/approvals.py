@@ -126,7 +126,7 @@ def approval_view(
         "confidence": approval.confidence,
         "amount_sen": (
             int(payload.get("amount_sen", 0))
-            if approval.action_type == "request_credit_note" and payload.get("amount_sen")
+            if approval.action_type in ("send_reminder", "request_credit_note") and payload.get("amount_sen") is not None
             else txn.amount_sen
             if txn
             else int(payload.get("amount_sen", 0))

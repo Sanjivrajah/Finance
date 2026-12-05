@@ -32,6 +32,7 @@ from backend.core import clock
 from backend.core.policy import PolicyFacts, evaluate_policy
 from backend.models import Approval, AuditEvent, BankLine, Document, EmailMessage, FollowUp, ProofLink, Transaction
 from backend.services import policy_store
+from backend.services.receivables import verified_balance
 from backend.services.audit import queue_event, record_step
 
 KL = ZoneInfo("Asia/Kuala_Lumpur")
@@ -193,12 +194,9 @@ async def txn_of(session: AsyncSession, fu: FollowUp) -> Transaction | None:
 
 
 async def _receivable_payment_reason(session: AsyncSession, fu: FollowUp, txn: Transaction) -> str | None:
-    line = (
-        await session.execute(select(BankLine).where(BankLine.matched_transaction_id == txn.id).limit(1))
-    ).scalar_one_or_none()
-    if line is not None:
-        return f"The bank shows {rm(line.amount_sen)} from {fu.counterparty_name} on {day_label(line.date)}."
-    return "Marked as paid." if txn.paid_at is not None else None
+    balance = await verified_balance(session, txn)
+    return balance.reason if balance.amount_sen == 0 else None
+
 
 
 async def pending_approval(session: AsyncSession, fu: FollowUp) -> Approval | None:
@@ -603,6 +601,8 @@ async def create_message_approval(
     now = now or clock.now()
     if await pending_approval(session, fu) is not None:
         raise ChaserError("A draft is already waiting for your approval.", 409)
+    if fu.reminder_hold_reason and not (payload_extra or {}).get("is_reply"):
+        raise ChaserError(f"Reminder on hold: {fu.reminder_hold_reason}", 409)
     txn = await txn_of(session, fu)
     specs = await policy_store.load_rule_specs(session, fu.workspace_id)
     external = fu.tab != "missing_receipt"  # staff nudges are internal, but still wait for you in v1
@@ -1302,15 +1302,21 @@ async def dispatch_due(session: AsyncSession, *, now: datetime | None = None) ->
             if not in_reply_to:
                 in_reply_to, references = await _email_thread_headers(session, fu)
         if fu.tab == "ar_overdue" and txn is not None:
-            await session.refresh(txn, attribute_names=["paid_at"])
-            reason = await _receivable_payment_reason(session, fu, txn)
-            if reason is not None:
+            await session.refresh(txn)
+            balance = await verified_balance(session, txn)
+            if balance.amount_sen == 0:
                 await close(
-                    session, fu, "paid", reason=reason, title="Customer paid",
+                    session, fu, "paid", reason=balance.reason, title="Customer paid",
                     actor_type="agent", actor_name=ACTOR, now=now,
                 )
                 await commit_and_publish(session)
                 continue
+            if not (approval.payload_json or {}).get("is_reply"):
+                from backend.services.studio_operations import revalidate_reminder
+
+                if await revalidate_reminder(session, fu, txn, approval, balance, now=now):
+                    await commit_and_publish(session)
+                    continue
         # Claim it first: from here on an undo is refused ("it has already gone out").
         approval.payload_json = {
             **(approval.payload_json or {}),
@@ -1388,6 +1394,7 @@ async def close(
         approval.decided_by, approval.decided_via, approval.decided_at = "let jer", "policy", stamp
         approval.decision_note = f"Not needed — {reason[0].lower()}{reason[1:]}"
     fu.status = status
+    fu.reminder_hold_reason = None
     fu.closed_at = stamp
     fu.send_after = None
     fu.next_nudge_at = None

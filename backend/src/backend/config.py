@@ -127,6 +127,7 @@ class Settings(BaseSettings):
     # Chaser (Slice 3): seconds an approved message waits before it goes out (the Undo window),
     # and the in-process loop that dispatches due sends / runs the Chaser for due nudges.
     chaser_undo_seconds: int = 8
+    studio_worker_enabled: bool = True
     chaser_loop_enabled: bool = True
     chaser_scan_seconds: int = 60
 

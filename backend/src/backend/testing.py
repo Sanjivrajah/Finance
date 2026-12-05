@@ -57,6 +57,7 @@ def configure_test_env() -> str:
     os.environ["IMAP_USER"] = ""
     os.environ["IMAP_PASSWORD"] = ""
     os.environ["CHASER_LOOP_ENABLED"] = "false"
+    os.environ["STUDIO_WORKER_ENABLED"] = "false"
     # Company Brain: deterministic hashing embeddings, default learning threshold.
     os.environ["EMBEDDING_PROVIDER"] = "fake"
     os.environ["MEMORY_MIN_EVIDENCE"] = "2"

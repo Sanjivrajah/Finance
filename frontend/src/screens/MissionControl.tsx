@@ -15,6 +15,7 @@ import {
   type NeedsYouItem,
   type Tier,
 } from '../api/client.ts'
+import { fetchStudioAttention, type AttentionFinding } from '../api/studio.ts'
 import { Icon, type IconName } from '../components/Icon.tsx'
 import { HowItWorks } from '../components/HowItWorks.tsx'
 import { TierDot } from '../components/Status.tsx'
@@ -34,6 +35,7 @@ interface Props {
   onSeeFollowUps: () => void
   onSeeForecast: () => void
   onSeeLedger: () => void
+  onOpenStudio: (taskId: number, runId: number) => void
   onReset?: () => void
 }
 
@@ -77,6 +79,8 @@ function filterFeed(items: ActivityItem[], filter: FeedFilter): ActivityItem[] {
 
 export function MissionControl(props: Props) {
   const { refreshKey, tab } = props
+  const [studioFindings, setStudioFindings] = useState<AttentionFinding[]>([])
+  const [studioUnavailable, setStudioUnavailable] = useState(false)
   const [data, setData] = useState<DashboardSummary | null>(null)
   const [totals, setTotals] = useState<OverviewTotals | null>(null)
   useEffect(() => {
@@ -105,6 +109,15 @@ export function MissionControl(props: Props) {
       cancelled = true
     }
   }, [refreshKey])
+
+  useEffect(() => {
+    if (tab !== 'overview') return
+    let active = true
+    fetchStudioAttention().then(({ findings }) => {
+      if (active) { setStudioFindings(findings); setStudioUnavailable(false) }
+    }).catch(() => { if (active) setStudioUnavailable(true) })
+    return () => { active = false }
+  }, [tab, refreshKey])
 
   useEffect(() => {
     if (tab !== 'activity') return
@@ -184,6 +197,18 @@ export function MissionControl(props: Props) {
         <div className="canvas-inner">
           {error && <div className="banner banner-danger">{error}</div>}
 
+          {tab === 'overview' && (studioFindings.length > 0 || studioUnavailable) && (
+            <section className="studio-card studio-mission">
+              <h2>Scheduled tasks needing attention</h2>
+              {studioUnavailable && <p className="studio-secondary" role="status">Scheduled findings could not be refreshed.</p>}
+              <ul className="studio-task-list">{studioFindings.map(finding =>
+                <li key={finding.run_id + '-' + finding.transaction_id}><button type="button" onClick={() => props.onOpenStudio(finding.task_id, finding.run_id)}>
+                  <span className="studio-icon"><Icon name="calendar" size={16}/></span>
+                  <span><strong>{finding.customer} · {finding.invoice_ref || finding.record_code}</strong><small>{finding.task_name} · {finding.reason}</small></span>
+                  <span className="link-btn">Open run <Icon name="arrowRight" size={14}/></span>
+                </button></li>)}</ul>
+            </section>
+          )}
       {tab === 'overview' && fin && (
           <section className="mc-finances-section" aria-label="Core finances">
             <div className="mc-band-header">

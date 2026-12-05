@@ -34,6 +34,26 @@ async def test_private_workspaces_and_session_revocation(seeded, monkeypatch):
                 assert "HttpOnly" in response.headers["set-cookie"] and "Secure" in response.headers["set-cookie"]
                 assert (await client.get("/api/auth/session")).status_code == 204
                 assert (await client.get("/api/workspace")).json()["workspace_name"] == "My business"
+            definition = {"name": "Weekly invoice review", "cron": "0 9 * * 1", "timezone": "Asia/Kuala_Lumpur",
+                          "catch_up": "latest", "overdue_days": 0, "skill_file": "List overdue invoices.",
+                          "allowed_tools": ["list_overdue_invoices"]}
+            plan = await first.post("/api/studio/preview", json={"definition": definition})
+            assert plan.status_code == 200, plan.text
+            plan = plan.json()
+            preview = await first.post("/api/studio/dry-run", json={"definition": plan["definition"],
+                                                                   "plan_token": plan["plan_token"]})
+            assert preview.status_code == 200, preview.text
+            payload = {"definition": plan["definition"], "preview_token": preview.json()["preview_token"]}
+            saved = await first.post("/api/studio/tasks", json=payload)
+            assert saved.status_code == 200, saved.text
+            task = f"/api/studio/tasks/{saved.json()['id']}"
+            activated = await first.post(task + "/activate", json={"version": 1, "preview_token": payload["preview_token"]})
+            assert activated.status_code == 200, activated.text
+            run = await first.post(task + "/run")
+            assert run.json()["outcome"] == "completed", run.text
+            assert (await second.get("/api/studio/tasks")).json()["tasks"] == []
+            assert (await second.get(task + "/runs")).status_code == 404
+            assert (await second.post("/api/studio/tasks", json=payload)).status_code == 409
             mem = await first.post("/api/brain/memories", json={"statement": "Delivery requires a signed invoice"})
             assert mem.status_code == 201, mem.text
             resource = "/api/brain/memories/" + str(mem.json()["memory"]["id"])

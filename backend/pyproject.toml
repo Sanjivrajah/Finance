@@ -5,6 +5,7 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.14",
     "asyncpg>=0.30",
+    "croniter>=6.0,<7",
     "fastapi>=0.115",
     "httpx>=0.28",
     "fpdf2>=2.8.0",
