@@ -87,3 +87,5 @@ The iOS companion is planned. Track implementation scope on the [Jira board](htt
 ## Contributing
 
 Work from an assigned Jira ticket and branch from `main` using `<type>/OH-<number>`, such as `feature/OH-123`. Include the ticket and verification in the pull request. See [AGENTS.md](AGENTS.md) for the full workflow.
+
+In the owner's private Telegram chat, text Ask Jer a question such as “How much cash do we have before payroll?” and follow up in the same chat. Ask Jer uses the configured text model and the same finance tools as voice. Review a proposed action and reply `yes` or `no`. Staff can continue sending documents and voice notes for capture.

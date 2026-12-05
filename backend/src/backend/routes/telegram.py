@@ -7,6 +7,7 @@ Local-only like the rest of v1 (no auth) — never expose this API publicly.
 from __future__ import annotations
 
 from typing import Any, Literal
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
@@ -71,7 +72,7 @@ async def simulate_message(
     fake = _fake_only()
     chat_id, name = _chat_for(role)
     message: dict[str, Any] = {
-        "message_id": fake.next_update_id() + 1000,
+        "message_id": uuid4().int >> 80,
         "chat": {"id": int(chat_id), "type": "private"},
         "from": {"id": int(chat_id), "first_name": name},
     }

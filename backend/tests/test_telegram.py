@@ -229,3 +229,56 @@ async def test_a_non_financial_photo_is_not_filed(client: httpx.AsyncClient, ses
     # the web upload says so too (422, nothing filed)
     r = await client.post("/api/capture/file", files={"file": ("selfie.jpg", b"\xff\xd8\xff\xe0selfie", "image/jpeg")})
     assert r.status_code == 422 and "doesn't look like a receipt" in r.json()["detail"]
+
+
+async def test_private_owner_text_uses_ask_jer_and_replays_decisions_once(client, frozen, tg):
+    async def send(text, role="owner"):
+        response = await client.post("/api/telegram/simulate/message", data={"role": role, "text": text})
+        return response.json()["result"]
+
+    cash = await send("What is our cash situation before payroll?")
+    assert cash["kind"] == "conversation" and "RM" in cash["replies"][0]
+    assert (await send("What is our cash situation?", "staff"))["kind"] == "text"
+    draft = await send("Approve the reminder to Kedai Maju")
+    assert "Reply yes" in draft["replies"][0] and "ali@kedaimaju.my" in draft["replies"][0]
+    assert "not now" in (await send("no"))["replies"][0].lower()
+    await send("Approve the reminder to Kedai Maju")
+    update = {"message": {"message_id": 777, "chat": {"id": 100001, "type": "private"},
+                          "from": {"id": 100001}, "text": "yes"}}
+    first = await telegram_bot.handle_update(update)
+    assert first["ok"] and "8" in first["replies"][0]
+    assert (await telegram_bot.handle_update(update))["replies"] == first["replies"]
+    undo = (await send("undo"))["replies"][0].lower()
+    assert "undone" in undo or "undo" in undo
+
+
+async def test_model_answers_a_freeform_followup_using_prior_chat_and_tool_data(client, tg, monkeypatch):
+    import json
+    from openai import AsyncOpenAI
+    from backend.config import get_settings
+    from finance_agents import telegram_chat
+
+    calls = []
+
+    def completion(request):
+        messages = json.loads(request.content)["messages"]
+        calls.append(messages)
+        if len(calls) == 1:
+            answer = {"tool_calls": [{"id": "lookup", "type": "function",
+                                     "function": {"name": "get_cash_runway", "arguments": "{}"}}]}
+        elif len(calls) == 2:
+            answer = {"content": json.loads(messages[-1]["content"])["say"]}
+        else:
+            assert any(line["role"] == "assistant" and "RM" in line["content"] for line in messages)
+            answer = {"content": "The safety buffer is the cash you aim to keep available."}
+        return httpx.Response(200, json={"id": "test", "created": 0, "model": "test", "object": "chat.completion",
+                                         "choices": [{"index": 0, "message": {"role": "assistant", **answer},
+                                                      "finish_reason": "tool_calls" if "tool_calls" in answer else "stop"}]})
+
+    monkeypatch.setattr(get_settings(), "model_provider", "openai")
+    monkeypatch.setattr(telegram_chat, "AsyncOpenAI", lambda **kw: AsyncOpenAI(
+        api_key="offline-test", http_client=httpx.AsyncClient(transport=httpx.MockTransport(completion))))
+    for question, expected in [("Can we keep the lights on?", "RM"), ("What does that buffer mean?", "cash you aim")]:
+        res = await client.post("/api/telegram/simulate/message", data={"role": "owner", "text": question})
+        assert expected in res.json()["result"]["replies"][0]
+    assert len(calls) == 3

@@ -285,6 +285,8 @@ async def start(
 ) -> AuditEvent:
     workspace_id = current_workspace() if workspace_id is None else workspace_id
     label = "Simulated voice session (offline)" if provider == "fake" else f"Live call · {model}"
+    if provider == "telegram":
+        label = "Ask Jer on Telegram"
     if backend and backend.get("model"):
         label += f" + {backend['model']}"
     ev = await record_step(
@@ -358,13 +360,13 @@ async def add_line(
         unknown = [sen for sen in money_mentions(words) if not (_variants(sen) & allowed)]
         unconfirmed = claims_completion(words) and not await change_done_since_last_card(session, sid)
     flagged = bool(unknown) or unconfirmed
-    who = YOU if role == "user" else ACTOR
+    who = ("You (Telegram)" if source == "telegram" else YOU) if role == "user" else ACTOR
     ev = await record_step(
         session,
         actor_type="human" if role == "user" else "agent",
         actor_name=who,
         step_title=("You said" if role == "user" else "Voice CFO said") + (" (typed)" if source == "typed" else ""),
-        summary=words[:2000],
+        summary=words if source == "telegram" else words[:2000],
         details={"kind": LINE, "session_id": sid, "role": role, "source": source, "item_id": item_id,
                  "unverified_amounts": [rm(s) for s in unknown] or None, "unconfirmed_claim": unconfirmed or None},  # fmt: skip
         tier="amber" if flagged else None,
@@ -530,6 +532,8 @@ async def add_decision(
     else:
         title = f"You said not now: {what}" if via == "voice" else f"You clicked Not now: {what}"
         tier = None
+    if via == "telegram":
+        title = f"You replied on Telegram: {what}"
     ev = await record_step(
         session,
         actor_type="human",

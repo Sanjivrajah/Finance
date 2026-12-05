@@ -561,6 +561,8 @@ class VoiceCFO:
     orchestrator: Any | None = None
     brain: FakeVoiceCFO = field(default_factory=lambda: FakeVoiceCFO())
 
+    channel: str = "voice"
+
     @classmethod
     def from_settings(cls) -> VoiceCFO:
         return cls()
@@ -1601,7 +1603,7 @@ class VoiceCFO:
             payload["terms_days"] = max(0, int(due_in_days))
 
         inv = await invoices_svc.create_invoice(
-            session, payload, created_via="voice", workspace_id=self.workspace_id, now=now, commit=False
+            session, payload, created_via=self.channel, workspace_id=self.workspace_id, now=now, commit=False
         )
         items_summary = ", ".join(str(i.get("description") or "") for i in (inv.line_items_json or [])[:3])
         if len(inv.line_items_json or []) > 3:
@@ -1659,7 +1661,7 @@ class VoiceCFO:
             record_code=record_code,
             patch=patch,
             reason=reason,
-            via="voice",
+            via=self.channel,
             actor=ACTOR,
             workspace_id=self.workspace_id,
         )
@@ -1683,7 +1685,7 @@ class VoiceCFO:
             adj_date=adj_date,
             reason=reason,
             reference_no=reference_no,
-            via="voice",
+            via=self.channel,
             actor=ACTOR,
             workspace_id=self.workspace_id,
         )
@@ -1691,10 +1693,10 @@ class VoiceCFO:
     # ---- control tools
 
     async def _t_confirm_action(self, session: AsyncSession, sid: str, args: dict[str, Any], *, now: datetime, **_: Any) -> ToolResult:
-        return await self._confirm(session, sid, (args.get("confirmation_id") or None), now=now, via="voice")
+        return await self._confirm(session, sid, (args.get("confirmation_id") or None), now=now, via=self.channel)
 
     async def _t_cancel_action(self, session: AsyncSession, sid: str, args: dict[str, Any], *, now: datetime, **_: Any) -> ToolResult:
-        return await self._cancel(session, sid, (args.get("confirmation_id") or None), now=now, via="voice")
+        return await self._cancel(session, sid, (args.get("confirmation_id") or None), now=now, via=self.channel)
 
     _STATE_SAY = {
         "confirmed": "That's already done.",
@@ -1721,7 +1723,7 @@ class VoiceCFO:
             return ToolResult("confirm_action", "error", self._STATE_SAY.get(conf.state, "That card isn't open."), {"card_state": conf.state},
                               card=conf.card_view(), title=f"Didn't confirm: card {conf.state}", record_code=conf.record_code)  # fmt: skip
         utterance = None
-        if via == "voice":
+        if via in ("voice", "telegram"):
             line = await vsvc.latest_user_line(session, sid)
             if line is None or line.id < conf.event.id or not is_affirmative(line.summary or ""):
                 heard = f" I heard “{(line.summary or '')[:80]}”." if line is not None and line.id > conf.event.id else ""
@@ -1753,7 +1755,7 @@ class VoiceCFO:
         if fresh is None or fresh.state != "pending":
             state = fresh.state if fresh else "missing"
             return ToolResult("cancel_action", "error", self._STATE_SAY.get(state, "That card isn't open."), title=f"Didn't cancel: card {state}")
-        line = await vsvc.latest_user_line(session, sid) if via == "voice" else None
+        line = await vsvc.latest_user_line(session, sid) if via in ("voice", "telegram") else None
         owner = await self._owner(session)
         await vsvc.add_decision(session, conf, outcome="declined", via=via, utterance=line.summary if line else None, owner=owner,
                                 workspace_id=self.workspace_id)  # fmt: skip
@@ -1778,7 +1780,7 @@ class VoiceCFO:
         for fu in waiting:
             try:
                 async with session.begin_nested():
-                    await chaser_svc.undo_send(session, fu.id, via="voice", now=now, workspace_id=self.workspace_id)
+                    await chaser_svc.undo_send(session, fu.id, via=self.channel, now=now, workspace_id=self.workspace_id)
                 undone.append(fu)
             except chaser_svc.ChaserError:
                 continue
@@ -1800,7 +1802,7 @@ class VoiceCFO:
                 f"Undone — invoice {labels} didn't go out. It stays as a draft.",
                 {"undone_invoices": [inv.invoice_number for inv in undone_inv]},
                 ui={"undone_invoices": [inv.id for inv in undone_inv]},
-                title=f"Undid invoice send by voice: {labels}",
+                title=f"Undid invoice send by {self.channel}: {labels}",
                 tier="amber",
             )
         names = " and ".join(f.counterparty_name for f in undone)
@@ -1808,7 +1810,7 @@ class VoiceCFO:
         return ToolResult(
             "undo_last_send", "done", f"Undone — the message to {names} didn't go out. It's back in Needs your OK.",
             {"undone": [f.counterparty_name for f in undone]}, ui={"undone": [f.id for f in undone]},
-            title=f"Undid the send by voice: {names}", record_code=txn.record_code if txn and len(undone) == 1 else None,
+            title=f"Undid the send by {self.channel}: {names}", record_code=txn.record_code if txn and len(undone) == 1 else None,
             transaction_id=txn.id if txn and len(undone) == 1 else None, tier="amber",
         )  # fmt: skip
 
@@ -1824,7 +1826,7 @@ class VoiceCFO:
     async def _execute(self, session: AsyncSession, sid: str, conf: vsvc.Confirmation, *, now: datetime, via: str) -> ToolResult:
         from finance_agents.extraction import CollectorError
 
-        decided_via = "voice" if via == "voice" else "ui"
+        decided_via = "ui" if via == "click" else via
         a = conf.action
         kind = a.get("type")
         ui: dict[str, Any] = {}
@@ -1842,7 +1844,7 @@ class VoiceCFO:
                     who = fu.counterparty_name
                     to = "the reminder to" if fu.tab == "ar_overdue" else "the message to" if fu.tab == "missing_receipt" else "the email to"
                     say = (f"Done — {to} {who} goes out in {chaser_svc.undo_seconds()} seconds. Say “undo” if you change your mind.")
-                    title = f"Approved by {'voice' if via == 'voice' else 'click'}: {conf.card.get('title')}"
+                    title = f"Approved by {via}: {conf.card.get('title')}"
                 else:
                     approval = await approvals_svc.decide(
                         session, int(a["approval_id"]),
@@ -1853,7 +1855,7 @@ class VoiceCFO:
                     is_msg = approval.action_type in chaser_svc.MESSAGE_ACTIONS
                     say = (f"Done — it goes out in {chaser_svc.undo_seconds()} seconds." if is_msg
                            else f"Approved — {conf.card.get('amount') or 'it'} is in your books.")  # fmt: skip
-                    title = f"Approved by {'voice' if via == 'voice' else 'click'}: {approval.title}"
+                    title = f"Approved by {via}: {approval.title}"
                     ui["open"] = {"screen": "approvals", "id": approval.id}
             elif kind == "inbox_reply":
                 await inbox_svc.schedule_email(
@@ -1870,7 +1872,7 @@ class VoiceCFO:
                 )
                 who = str(a.get("peer_name") or a["to"])
                 say = f"Done — your reply to {who} goes out in {chaser_svc.undo_seconds()} seconds."
-                title = f"Replied by {'voice' if via == 'voice' else 'click'}: {who}"
+                title = f"Replied by {via}: {who}"
                 ui["open"] = {"screen": "inbox", "id": None}
             elif kind == "gap":
                 result = await self._sentinel().send_gap_reminders(session, [int(i) for i in a["follow_up_ids"]], now=now, decided_via=decided_via)
@@ -1880,10 +1882,10 @@ class VoiceCFO:
                     raise chaser_svc.ChaserError(result.skipped[0]["reason"] if result.skipped else "Nothing could be sent.", 409)
                 say = (f"Done — reminders to {' and '.join(sent)} go out in {chaser_svc.undo_seconds()} seconds. Say “undo” to stop them."
                        + (f" Skipped: {'; '.join(s['counterparty'] + ' — ' + s['reason'] for s in result.skipped)}." if result.skipped else ""))  # fmt: skip
-                title = f"Sent by {'voice' if via == 'voice' else 'click'}: {conf.card.get('title')}"
+                title = f"Sent by {via}: {conf.card.get('title')}"
                 data["skipped"] = result.skipped
             elif kind == "expense":
-                run = await self._orchestrator().capture_text(session, text=a["text"], channel="voice", sender=await self._owner(session))
+                run = await self._orchestrator().capture_text(session, text=a["text"], channel=self.channel, sender=await self._owner(session))
                 out = run.outcome
                 code, txn_id = out.transaction.record_code, out.transaction.id
                 status = out.approval.status
@@ -1897,7 +1899,7 @@ class VoiceCFO:
                 data.update({"record_code": code, "tier": out.approval.tier, "status": status})
                 ui["open"] = {"screen": "approvals", "id": out.approval.id}
                 ui["record_code"] = code
-                title = f"Logged a cash expense by voice: {code}"
+                title = f"Logged a cash expense by {self.channel}: {code}"
             elif kind == "send_invoice":
                 res = await invoices_svc.schedule_send_invoice(
                     session, int(a["invoice_id"]), decided_via=decided_via, now=now, workspace_id=self.workspace_id
@@ -1907,7 +1909,7 @@ class VoiceCFO:
                     f"Done — invoice {inv_view['invoice_number']} to {inv_view['customer_name']} goes out in "
                     f"{res['undo_seconds']} seconds. Say “undo” if you change your mind."
                 )
-                title = f"Scheduled invoice by {'voice' if via == 'voice' else 'click'}: {inv_view['invoice_number']}"
+                title = f"Scheduled invoice by {via}: {inv_view['invoice_number']}"
                 data["invoice"] = inv_view
                 ui["pending_invoice_send"] = inv_view
                 ui["open"] = {"screen": "inbox", "id": None}
@@ -1920,7 +1922,7 @@ class VoiceCFO:
                 say = f"Done — let jer will remember: {mem.statement}"
                 data["memory_id"] = mem.id
                 ui["open"] = {"screen": "knowledge", "id": mem.id}
-                title = f"Remembered by {'voice' if via == 'voice' else 'click'}: {mem.statement}"[:200]
+                title = f"Remembered by {via}: {mem.statement}"[:200]
             else:
                 raise chaser_svc.ChaserError("I don't know how to do that one.", 400)
         except (chaser_svc.ChaserError, tsvc.TreasuryError, approvals_svc.DecisionError, CollectorError, mem_svc.BrainError, invoices_svc.InvoiceError) as exc:

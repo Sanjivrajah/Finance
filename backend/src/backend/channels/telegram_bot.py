@@ -13,6 +13,7 @@ Anything from an unknown chat is refused (audited, nothing is processed). The bo
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from typing import Any
@@ -33,13 +34,15 @@ from backend.services.audit import commit_and_publish, discard_pending, queue_ev
 
 log = logging.getLogger("finance.telegram")
 
+_treasury_tasks: set[asyncio.Task[None]] = set()
+
 HELP = (
     "Hi! I'm let jer, the finance assistant for {company}.\n\n"
     "• Send a photo or PDF of a receipt or invoice and I'll file it and match it to the bank.\n"
     "• Send a voice note (\"bayar pomen RM 350 semalam\") and I'll log it.\n"
     "{owner_line}"
 )
-OWNER_LINE = "• /pending shows reminders waiting for your OK (with Approve buttons).\n"
+OWNER_LINE = "• Text Ask Jer about cash, approvals, emails or your company. You can ask follow-up questions.\n• /pending shows reminders waiting for your OK (with Approve buttons).\n"
 FILE_TYPES = {"application/pdf": ".pdf", "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 AUDIO_TYPES = {"audio/ogg": ".ogg", "audio/mpeg": ".mp3", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/wav": ".wav"}
 
@@ -137,6 +140,29 @@ async def handle_update(
     if command == "/whoami":
         await _reply(chat_id, f"You're {name} ({role}). Chat id {chat_id}.", result["replies"])
         result["ok"] = True
+        return result
+    if (role == "owner" and text and not command and msg["chat"].get("type") == "private"
+            and str((msg.get("from") or {}).get("id")) == chat_id):
+        from finance_agents.telegram_chat import answer_message
+        from backend.routes.agent_deps import treasury_check
+
+        result["kind"] = "conversation"
+        try:
+            reply, changed = await answer_message(factory, chat_id, str(msg["message_id"]), text)
+            for start in range(0, len(reply), 4000):
+                await _reply(chat_id, reply[start:start + 4000], result["replies"])
+            result["ok"] = "".join(result["replies"]) == reply
+            if changed:
+                if get_telegram().name == "telegram":
+                    # The poller must be ready for Undo during the send window.
+                    task = asyncio.create_task(treasury_check())
+                    _treasury_tasks.add(task)
+                    task.add_done_callback(_treasury_tasks.discard)
+                else:
+                    await treasury_check()
+        except Exception as exc:
+            log.warning("Ask Jer Telegram turn failed (%s)", type(exc).__name__)
+            await _reply(chat_id, "I couldn't finish that request. Check your recent activity before retrying an action.", result["replies"])
         return result
     await _reply(
         chat_id,
