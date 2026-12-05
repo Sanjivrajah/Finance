@@ -1,0 +1,16 @@
+:root {
+  color-scheme: light;
+  --canvas: #f4f8fb;
+  --surface: #fff;
+  --ink: #15233d;
+  --muted: #475870;
+  --line: #d7e2ec;
+  --accent: #1458a8;
+  --accent-soft: #e6f2fc;
+  --good: #156044;
+  --warning: #8a4a09;
+
+  font-family: system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
+}
