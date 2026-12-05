@@ -1,18 +1,18 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ask-jer",
-  "version": "0.2.0",
-  "description": "Count and inspect customer invoices and review pending approvals in your signed-in let jer workspace.",
+  "version": "0.3.0",
+  "description": "Review your let jer workspace, check cash flow, investigate records, and confirm approvals and other finance actions.",
   "author": { "name": "let jer" },
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Ask Jer",
-        "shortDescription": "Check invoices and pending approvals",
+        "shortDescription": "Review and act on your finance workspace",
         "category": "Productivity",
         "logo": "./assets/let-jer-mark.svg",
         "composerIcon": "./assets/let-jer-mark.svg",
-        "defaultPrompt": "Which customer invoices are overdue?"
+        "defaultPrompt": "What needs my approval today?"
       }
     }
   }
