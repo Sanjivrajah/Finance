@@ -1,3 +1,5 @@
+import { invoiceApiEnabled } from '../api/liveInvoices.ts'
+import { InvoiceReceivables } from './InvoiceActivity.tsx'
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { TabUnderline } from '../components/MotionPrimitives.tsx'
@@ -170,6 +172,7 @@ export function LedgerScreen({ refreshKey, focus, search = null, onChanged, onTo
       {...dragProps}
     >
       <div className="split-main">
+        {invoiceApiEnabled && <InvoiceReceivables />}
         <div className="split-topbar">
           <header className="screen-header ledger-header">
             <div className="ledger-heading">

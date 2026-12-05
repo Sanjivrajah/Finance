@@ -9,6 +9,9 @@ dependencies = [
     "psycopg[binary,pool]==3.3.9",
 ]
 
+[project.entry-points."finance.voice"]
+invoice = "finance_agents.voice_cfo:VoiceCFO"
+
 [build-system]
 requires = ["uv_build>=0.11,<0.14"]
 build-backend = "uv_build"

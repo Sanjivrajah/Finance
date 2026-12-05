@@ -49,6 +49,17 @@ To run the standalone preview, start Vite without `VITE_RECEIPT_API=true`. Resta
 
 The API process runs the delivery dispatcher alongside the configured inbound workers. Keep `CHASER_LOOP_ENABLED=true` (the default) for the delivery demo.
 
+## Try customer invoicing
+
+Add `FINANCE_INVOICE_WORKER=1` to the local API command above and `VITE_INVOICE_API=true` to the Vite command. Keep `MAIL_PROVIDER=fake` for the demo. Invoices and logos use the same `UPLOAD_DIR` as other stored documents. The web app uses the Invoice Design route and composer from SusunAI2 at `42699f7660e3515fa0c6c70b84eb838959083a00`.
+
+1. Open **Invoice Design**, upload a company logo, and save the template.
+2. Choose **New invoice**, enter a customer such as `accounts@example.test`, and add a line item. Save a draft or preview its PDF.
+3. Review the email in the composer and choose **Send invoice**. Use **Undo** within eight seconds.
+4. Schedule the invoice again and let the worker dispatch it. Check **Inbox → Sent**, **Records**, and **Audit & History**. The fake provider records the email locally.
+
+In **Ask Finance**, try `Invoice Kedai Maju RM 240 for coffee beans, due in 14 days`. In the local fake session, the invoice stays in draft until you confirm the card.
+
 ## Configuration
 
 | Setting | What to configure |

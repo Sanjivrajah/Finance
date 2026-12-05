@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from backend.db import close_database, create_database_engine, set_database_engine
 from backend.email_intake import email_intake_lifespan, register_email_intake
 from backend.follow_up_runtime import follow_up_lifespan
+from backend.invoice_integration import invoice_lifespan, mount_invoicing
 from backend.receipt_capture import register_capture_routes, seed_capture_demo
 from backend.routes import follow_ups
 from backend.telegram_intake import register_telegram_routes, telegram_lifespan
@@ -29,7 +30,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     set_database_engine(engine)
     try:
         await seed_capture_demo()
-        async with follow_up_lifespan(), telegram_lifespan(), email_intake_lifespan():
+        async with follow_up_lifespan(), telegram_lifespan(), email_intake_lifespan(), invoice_lifespan():
             yield
     finally:
         await close_database()
@@ -60,6 +61,7 @@ def create_app() -> FastAPI:
     register_telegram_routes(application)
     register_email_intake(application)
     application.include_router(follow_ups.router, prefix="/api")
+    mount_invoicing(application)
     return application
 
 

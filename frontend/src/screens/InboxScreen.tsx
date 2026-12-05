@@ -1,3 +1,4 @@
+import { SentInvoiceEmails } from './InvoiceActivity.tsx'
 import { useEffect, useState } from 'react'
 import {
   aiDraftNewEmail,
@@ -24,6 +25,9 @@ import {
   type MailStatus,
 } from '../api/client.ts'
 import { Icon } from '../components/Icon.tsx'
+import { InvoiceComposerModal } from '../components/LiveInvoiceComposerModal.tsx'
+import { invoiceApiEnabled } from '../api/liveInvoices.ts'
+import { receiptApiEnabled } from '../api/receiptTransport.ts'
 import type { PendingSend } from '../components/UndoToast.tsx'
 import { pendingFrom } from './followUpSend.ts'
 
@@ -88,6 +92,7 @@ const COMPOSE_CHIPS = [
 
 export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpenAudit, onOpenFollowUp }: Props) {
   const [tab, setTab] = useState<InboxTab>('all')
+  const [composingInvoice, setComposingInvoice] = useState(false)
   const [search, setSearch] = useState('')
   const [list, setList] = useState<InboxListResponse | null>(null)
   const [mailStatus, setMailStatus] = useState<MailStatus | null>(null)
@@ -454,10 +459,24 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
               )}
             </div>
           )}
+          {invoiceApiEnabled && (
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => {
+              setComposing(false)
+              setComposingInvoice(true)
+              setError(null)
+            }}
+          >
+            <Icon name="plus" size={14} /> New invoice
+          </button>
+          )}
           <button
             type="button"
             className="btn-primary"
             onClick={() => {
+              setComposingInvoice(false)
               setComposing(true)
               setError(null)
             }}
@@ -467,6 +486,7 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
         </div>
       </header>
 
+      {invoiceApiEnabled && !receiptApiEnabled && tab === 'sent' && <SentInvoiceEmails />}
       <div className="inbox-layout">
         {/* Left pane: thread list */}
         <section className="inbox-list-pane" aria-label="Email threads">
@@ -505,7 +525,7 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
             <ul className="inbox-thread-list">
               {threads.map((t) => {
                 const badge = threadBadge(t)
-                const active = !composing && selectedId === t.id
+                const active = !composing && !composingInvoice && selectedId === t.id
                 return (
                   <li key={t.id}>
                     <button
@@ -513,6 +533,7 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
                       className={`inbox-thread-item ${active ? 'active' : ''}`}
                       onClick={() => {
                         setComposing(false)
+                        setComposingInvoice(false)
                         setSelectedId(t.id)
                         setError(null)
                       }}
@@ -544,11 +565,25 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
           )}
         </section>
 
-        {/* Right pane: compose OR thread reader + AI/manual reply */}
-        <section className="inbox-detail-pane" aria-label={composing ? 'Compose email' : 'Email thread'}>
+        {/* Right pane: new invoice OR compose OR thread reader + AI/manual reply */}
+        <section
+          className="inbox-detail-pane"
+          aria-label={composingInvoice ? 'New customer invoice' : composing ? 'Compose email' : 'Email thread'}
+        >
           {error && <div className="banner banner-danger">{error}</div>}
 
-          {composing ? (
+          {composingInvoice ? (
+            <InvoiceComposerModal
+              embedded
+              onClose={() => setComposingInvoice(false)}
+              onSaved={() => onChanged()}
+              onScheduled={(pending) => {
+                onScheduled(pending)
+                onChanged()
+              }}
+              onToast={onToast}
+            />
+          ) : composing ? (
             <div className="inbox-compose">
               <div className="inbox-compose-head">
                 <div>

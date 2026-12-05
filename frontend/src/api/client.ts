@@ -1,3 +1,5 @@
+import { invoiceApiEnabled } from './receiptTransport.ts'
+import type { InvoiceRecord as LiveInvoiceRecord } from './liveInvoices.ts'
 import { previewLedgerExport, previewRequest } from './preview'
 
 import { receiptApiEnabled, usesReceiptApi } from './receiptTransport'
@@ -537,7 +539,7 @@ export function fetchAudit(filters: { days: number; agent?: string; tier?: strin
   if (filters.agent && filters.agent !== 'any') params.set('agent', filters.agent)
   if (filters.tier && filters.tier !== 'any') params.set('tier', filters.tier)
   if (filters.q) params.set('q', filters.q)
-  return request<{ records: AuditRecord[]; actors: string[] }>(`/api/audit?${params}`)
+  return request<{ records: AuditRecord[]; actors: string[] }>(`/api/audit?${params}`, undefined, invoiceApiEnabled || undefined)
 }
 
 export const fetchPolicyRules = () => request<PolicyRulesResponse>('/api/policy/rules')
@@ -1366,7 +1368,7 @@ export interface VoiceCard {
   id: string
   state: VoiceCardState
   expires_at: string
-  kind: 'message' | 'gap' | 'expense' | 'approval' | 'memory'
+  kind: 'message' | 'gap' | 'expense' | 'approval' | 'memory' | 'invoice'
   badge: string
   tone: 'amber'
   title: string
@@ -1397,8 +1399,10 @@ export interface VoiceToolResult {
   card: VoiceCard | null
   ui: {
     pending_send?: FollowUpDetail[]
+    pending_invoice_send?: LiveInvoiceRecord
+    undone_invoices?: number[]
     undone?: number[]
-    open?: { screen: 'approvals' | 'follow-ups' | 'ledger' | 'knowledge'; id: number | null }
+    open?: { screen: 'approvals' | 'follow-ups' | 'ledger' | 'knowledge' | 'inbox'; id: number | null }
     record_code?: string
     /** Slice 6b: where a company-knowledge answer came from ("Supplier terms · Ayam Segar"). */
     sources?: KnowledgeSource[]

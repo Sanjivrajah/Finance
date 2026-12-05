@@ -12,7 +12,8 @@ The stack is React, TypeScript, and Vite on the web, FastAPI and Python for the 
 | Live capture and review | The local API handles files, typed notes and voice notes, as well as approvals, policy settings, original evidence, and the audit trail. |
 | Live intake and matching | Import a bank statement CSV from Capture. With the channel enabled, file evidence from Telegram or email through the same capture flow. The import runs matching and returns a reconciliation summary. |
 | Live Follow-ups and Inbox | Review reminders, approve delivery, and undo sends within eight seconds. Read incoming mail and draft editable replies. |
-| Remaining workspace screens | Ledger, Treasury, Company Knowledge, Invoice Design, and Voice CFO use preview data. Voice CFO accepts typed turns. |
+| Live Invoice Design | Save templates and drafts, preview branded PDFs, and send invoices with an eight-second Undo window. Invoice requests in **Ask Finance** require confirmation. |
+| Remaining workspace screens | Ledger, Treasury, Company Knowledge, and general Voice CFO queries use preview data. Voice CFO accepts typed turns. |
 
 ## Quick start
 
@@ -24,7 +25,7 @@ For the preview, use Node.js 22.12 or newer and run this from the repo root.
 
 Open [Finance](http://localhost:5173). Select **Capture** to add evidence or **Ask Finance** to open the assistant.
 
-For the live demo, follow [Local development](docs/local-development.md) to start Postgres, the API, and Vite and try Follow-ups and Inbox. Follow [Intake and approvals](docs/intake-and-approvals.md) to try a clean receipt, review an ambiguous total, and repeat a bank import using the [synthetic samples](samples/).
+For the live demo, follow [Local development](docs/local-development.md) to start Postgres, the API, and Vite and try Follow-ups, Inbox, and Invoice Design. Follow [Intake and approvals](docs/intake-and-approvals.md) to try a clean receipt, review an ambiguous total, and repeat a bank import using the [synthetic samples](samples/).
 
 ## Documentation
 

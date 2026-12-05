@@ -56,7 +56,9 @@ async def seeded(migrated_db: None) -> dict[str, int]:
 
 
 @pytest.fixture
-async def client(seeded: dict[str, int]) -> AsyncIterator[httpx.AsyncClient]:
+async def client(seeded: dict[str, int], request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx.AsyncClient]:
+    if request.node.path.name == "test_invoices.py":
+        monkeypatch.setenv("FINANCE_INVOICE_WORKER", "1")
     app = create_app()
     app.include_router(telegram_reference_router, prefix="/api")
 

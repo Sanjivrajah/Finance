@@ -42,7 +42,7 @@ flowchart LR
 
 In the default web mode, the in-browser preview handles product actions. Vite proxies requests that go to `/api` to port `8000`. Set `VITE_RECEIPT_API=true` when starting Vite to use the live API for Capture, Approvals, Audit & Policy, Follow-ups, Inbox, and workspace data, and to connect to the live activity stream. Bank CSV import uses the live API from Capture. Telegram settings and Capture's email controls depend on the server's channel configuration.
 
-Ledger, Treasury, Company Knowledge, Invoice Design, and Voice CFO still read from preview fixtures. The backend has supporting tables, services and agent code for several of these areas. [`create_app()` and its registration calls](../backend/src/backend/app.py) define the API surface that is actually available. FastAPI exposes the registered routes at `/docs` while the API is running.
+Set `VITE_INVOICE_API=true` in Vite and `FINANCE_INVOICE_WORKER=1` in the API to use live invoice templates, drafts, PDF generation, email delivery, and invoice-specific Voice CFO confirmation. Posted invoices appear in the Records receivables section. Ledger, Treasury, Company Knowledge, and general Voice CFO queries still use preview fixtures. The backend has supporting tables, services and agent code for several of these areas. [`create_app()` and its registration calls](../backend/src/backend/app.py) define the API surface that is actually available. FastAPI exposes the registered routes at `/docs` while the API is running.
 
 ## Records, policy, and events
 
