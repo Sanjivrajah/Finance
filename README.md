@@ -16,6 +16,7 @@ The transaction ledger uses FastAPI and Postgres. Receipt extraction requires an
 | Live Voice CFO | Open **Ask Finance** for a cash forecast, pending approvals, or a reminder draft. Confirm by voice, typing, or clicking the card. Scheduled reminders have an eight-second Undo window. |
 | Live Invoice Design | Save templates and drafts, preview branded PDFs, and send invoices with an eight-second Undo window. Invoice requests in **Ask Finance** require confirmation. |
 | Live Mission Control and Treasury | See the briefing, Needs you, and live agent activity. In Cashflow, view bank actuals or open **Projection** to forecast cash, edit commitments, and simulate collections. |
+| Live Knowledge | Upload supplier terms and price lists, search cited passages, edit the company profile, and review or forget what Finance learned from owner corrections. Ask Finance uses the same sources. |
 | Live Ledger | Browse posted records, inspect reconciliation and supporting evidence, and edit eligible records. |
 
 ## Quick start
@@ -44,7 +45,7 @@ For the live demo, follow [Local development](docs/local-development.md) to star
 
 ## Roadmap
 
-An upcoming slice covers Company Knowledge. The iOS companion is planned. Track implementation scope on the [Jira board](https://forge-testing-jt.atlassian.net/jira/software/projects/OH/boards/35).
+The iOS companion is planned. Track implementation scope on the [Jira board](https://forge-testing-jt.atlassian.net/jira/software/projects/OH/boards/35).
 
 ## Deployment entry points
 
