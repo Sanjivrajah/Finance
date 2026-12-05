@@ -11,7 +11,8 @@ The stack is React, TypeScript, and Vite on the web, FastAPI and Python for the 
 | Web preview | Explore the workspace with synthetic data and no backend. Preview edits reset on reload. |
 | Live capture and review | The local API handles files, typed notes and voice notes, as well as approvals, policy settings, original evidence, and the audit trail. |
 | Live intake and matching | Import a bank statement CSV from Capture. With the channel enabled, file evidence from Telegram or email through the same capture flow. The import runs matching and returns a reconciliation summary. |
-| Remaining workspace screens | Ledger, Follow-ups, Treasury, Inbox, Company Knowledge, and Voice CFO still use preview data. Voice CFO accepts typed turns. |
+| Live Follow-ups and Inbox | Review reminders, approve delivery, and undo sends within eight seconds. Read incoming mail and draft editable replies. |
+| Remaining workspace screens | Ledger, Treasury, Company Knowledge, Invoice Design, and Voice CFO use preview data. Voice CFO accepts typed turns. |
 
 ## Quick start
 
@@ -23,7 +24,7 @@ For the preview, use Node.js 22.12 or newer and run this from the repo root.
 
 Open [Finance](http://localhost:5173). Select **Capture** to add evidence or **Ask Finance** to open the assistant.
 
-For the live demo, follow [Local development](docs/local-development.md) to run Postgres, migrate the database, and start the API and Vite with live capture enabled. Follow [Intake and approvals](docs/intake-and-approvals.md) to try a clean receipt, review an ambiguous total, and repeat a bank import using the [synthetic samples](samples/).
+For the live demo, follow [Local development](docs/local-development.md) to start Postgres, the API, and Vite and try Follow-ups and Inbox. Follow [Intake and approvals](docs/intake-and-approvals.md) to try a clean receipt, review an ambiguous total, and repeat a bank import using the [synthetic samples](samples/).
 
 ## Documentation
 
@@ -37,7 +38,7 @@ For the live demo, follow [Local development](docs/local-development.md) to run 
 
 ## Roadmap
 
-The initial scaffold, shared capture and review, Telegram and email intake, and CSV import are runnable locally. The next slices bring the Ledger and reconciliation UI, follow-up approval and delivery, 14-, 30-, and 60-day treasury scenarios, Voice CFO confirmations, and Company Knowledge into the live workspace. The iOS companion is planned. Track implementation scope on the [Jira board](https://forge-testing-jt.atlassian.net/jira/software/projects/OH/boards/35).
+Upcoming slices cover the live Ledger and reconciliation UI, 14-, 30-, and 60-day treasury scenarios, Voice CFO confirmations, and Company Knowledge. The iOS companion is planned. Track implementation scope on the [Jira board](https://forge-testing-jt.atlassian.net/jira/software/projects/OH/boards/35).
 
 ## Deployment entry points
 

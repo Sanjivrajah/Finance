@@ -190,6 +190,15 @@ async def txn_of(session: AsyncSession, fu: FollowUp) -> Transaction | None:
     return await session.get(Transaction, fu.transaction_id) if fu.transaction_id else None
 
 
+async def _receivable_payment_reason(session: AsyncSession, fu: FollowUp, txn: Transaction) -> str | None:
+    line = (
+        await session.execute(select(BankLine).where(BankLine.matched_transaction_id == txn.id).limit(1))
+    ).scalar_one_or_none()
+    if line is not None:
+        return f"The bank shows {rm(line.amount_sen)} from {fu.counterparty_name} on {day_label(line.date)}."
+    return "Marked as paid." if txn.paid_at is not None else None
+
+
 async def pending_approval(session: AsyncSession, fu: FollowUp) -> Approval | None:
     stmt = (
         select(Approval)
@@ -443,15 +452,8 @@ async def sync(
         if txn is None or fu.send_after is not None:
             continue
         if fu.tab == "ar_overdue":
-            line = (
-                await session.execute(select(BankLine).where(BankLine.matched_transaction_id == txn.id).limit(1))
-            ).scalar_one_or_none()
-            if line is not None or txn.paid_at is not None:
-                reason = (
-                    f"The bank shows {rm(line.amount_sen)} from {fu.counterparty_name} on {day_label(line.date)}."
-                    if line is not None
-                    else "Marked as paid."
-                )
+            reason = await _receivable_payment_reason(session, fu, txn)
+            if reason is not None:
                 await close(session, fu, "paid", reason=reason, title="Customer paid", actor_type="agent", actor_name=ACTOR, now=now, at=at, publish=publish)
                 result.closed.append((fu, reason))
         elif fu.tab == "missing_receipt":
@@ -1218,12 +1220,21 @@ async def dispatch_due(session: AsyncSession, *, now: datetime | None = None) ->
                 fu.send_after = None  # nothing scheduled any more (e.g. undone in the same instant)
             await session.commit()
             continue
+        txn = await txn_of(session, fu)
+        if fu.tab == "ar_overdue" and txn is not None:
+            reason = await _receivable_payment_reason(session, fu, txn)
+            if reason is not None:
+                await close(
+                    session, fu, "paid", reason=reason, title="Customer paid",
+                    actor_type="agent", actor_name=ACTOR, now=now,
+                )
+                await commit_and_publish(session)
+                continue
         attachments = None
         in_reply_to = (approval.payload_json or {}).get("in_reply_to")
         references = (approval.payload_json or {}).get("references")
         company_name = "Kopi & Co Sdn Bhd"
         if fu.channel == "email":
-            txn = await txn_of(session, fu)
             company_name = await _company(session, fu.workspace_id)
             attachments = await _email_attachments(session, fu, txn)
             if not in_reply_to:
@@ -1249,10 +1260,8 @@ async def dispatch_due(session: AsyncSession, *, now: datetime | None = None) ->
         await commit_and_publish(session)
         done.append(fu.id)
     from backend.services import inbox as inbox_svc
-    from backend.services import invoices as invoices_svc
 
     await inbox_svc.dispatch_due_emails(session, now=now)
-    await invoices_svc.dispatch_due_invoices(session, now=now)
     return done
 
 
@@ -1278,6 +1287,10 @@ async def close(
 ) -> None:
     assert status in CLOSED_STATUSES
     stamp = at or now
+    if fu.send_after is not None:
+        scheduled = await approval_in_state(session, fu, "scheduled")
+        if scheduled is not None:
+            scheduled.payload_json = {**(scheduled.payload_json or {}), "send_state": "cancelled", "send_after": None}
     for approval in list(
         (
             await session.execute(
@@ -1350,10 +1363,6 @@ async def mark_paid(
         raise ChaserError(f"Already {fu.status}.", 409)
     if fu.tab == "missing_receipt":
         raise ChaserError("A missing receipt is closed by the receipt itself — send it on Telegram or upload it.", 409)
-    # an approved message still inside its Undo window is cancelled: there's no point sending it now
-    scheduled = await approval_in_state(session, fu, "scheduled")
-    if scheduled is not None:
-        scheduled.payload_json = {**(scheduled.payload_json or {}), "send_state": "cancelled"}
     owner = await _owner(session, workspace_id)
     txn = await txn_of(session, fu)
     if fu.tab == "ar_overdue":

@@ -1,4 +1,4 @@
-"""Enable the pinned inbound email routes and IMAP worker in Finance."""
+"""Connect the reference mail API and IMAP worker to Finance."""
 
 import asyncio
 from collections.abc import AsyncIterator
@@ -7,14 +7,11 @@ from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI
 
 from backend.channels import mail_poll
-from backend.config import get_settings
-from backend.routes import mail_intake
+from backend.routes import mail
 
 
 def register_email_intake(app: FastAPI) -> None:
-    settings = get_settings()
-    if settings.mail_simulator_enabled or mail_poll.should_poll(settings):
-        app.include_router(mail_intake.router, prefix="/api")
+    app.include_router(mail.router, prefix="/api")
 
 
 @asynccontextmanager

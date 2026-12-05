@@ -27,7 +27,7 @@ The first enabled rule that matches wins. The seeded order is duplicates, three-
 | Amber | The item waits for an owner decision. Depending on the item, the owner can approve, edit and approve, choose an amount, or reject. |
 | Red | The item is blocked. The owner can reject it or explicitly override the hold with a reason. |
 
-Messages prepared by the Chaser require explicit owner approval before scheduling delivery, even when the external-message rule is disabled. That service behavior is separate from the preview Follow-ups screen.
+Messages prepared by the Chaser require explicit owner approval before scheduling delivery, even when the external-message rule is disabled. The [Follow-ups and Inbox demo](local-development.md#try-follow-ups-and-inbox) shows the approval, Undo, and delivery flow.
 
 ## API entry points
 

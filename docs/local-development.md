@@ -42,6 +42,13 @@ A reachable database returns HTTP 200 with `status: ok` and `database: ready`. I
 
 To run the standalone preview, start Vite without `VITE_RECEIPT_API=true`. Restart Vite after changing the flag.
 
+## Try Follow-ups and Inbox
+
+1. Open **Follow-ups**, select the **Kedai Maju** reminder, then review, edit, and approve the draft. Select **Undo** within eight seconds to restore it. Approve it again and wait for the window to close. The fake delivery appears in the conversation and audit trail.
+2. Open **Inbox → Simulate incoming → Supplier invoice PDF email** using the simulator flags above. Open the thread to view its attachment and captured record, then select **Ask AI to reply** to generate an editable draft. Sending the reply uses the same eight-second Undo window.
+
+The API process runs the delivery dispatcher alongside the configured inbound workers. Keep `CHASER_LOOP_ENABLED=true` (the default) for the delivery demo.
+
 ## Configuration
 
 | Setting | What to configure |

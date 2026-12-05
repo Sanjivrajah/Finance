@@ -17,7 +17,11 @@ flowchart LR
     Policy --> Records[Record, approval and audit services]
     API -->|Owner decisions| Records
     Bank --> Records
+    API -->|Follow-ups and Inbox| Messages[Drafts and send approvals]
+    Messages --> Records
     Records --> DB[(PostgreSQL)]
+    DB -->|Approved sends due| Dispatch[Delivery dispatcher]
+    Dispatch --> Providers[Email and Telegram providers]
     Controller --> Files[Local evidence files]
     Records -->|After database commit| SSE[In-process event bus and SSE]
     SSE --> Web
@@ -28,7 +32,7 @@ flowchart LR
 | Area | Owns |
 | --- | --- |
 | [Web entry point](../frontend/src/App.tsx) and [API client](../frontend/src/api/client.ts) | UI state, transport and preview fixtures. [`receiptTransport.ts`](../frontend/src/api/receiptTransport.ts) defines the default live route families. Bank import and channel actions explicitly opt into live requests. |
-| [FastAPI application](../backend/src/backend/app.py) and [routes](../backend/src/backend/routes/) | Request validation, response shapes and API registration. The application lifespan manages the database engine, optional demo seed, and configured Telegram and IMAP pollers. |
+| [FastAPI application](../backend/src/backend/app.py) and [routes](../backend/src/backend/routes/) | Request validation, response shapes and API registration. The application lifespan manages the database engine, optional demo seed, configured Telegram and IMAP pollers, and the [follow-up delivery runtime](../backend/src/backend/follow_up_runtime.py). |
 | [Channel adapters](../backend/src/backend/channels/) | Telegram updates and inbound email parsing. Adapters hand financial evidence to shared capture and send bank statement attachments through CSV import. |
 | [Backend services](../backend/src/backend/services/) | Capture persistence, approvals, matching, audit, and domain rules. [`core/policy.py`](../backend/src/backend/core/policy.py) evaluates facts against ordered rules without database access. |
 | [Agents](../agents/src/susunai_agents/) | Extraction, orchestration, and specialist work. The Finance Controller runs Collector, Auditor, Chaser, and Treasury steps when applicable. Agents call backend services directly, and [`agent_deps.py`](../backend/src/backend/routes/agent_deps.py) imports agents lazily. |
@@ -36,9 +40,9 @@ flowchart LR
 
 ## Live and preview boundaries
 
-In the default web mode, the in-browser preview handles product actions. Vite proxies requests that go to `/api` to port `8000`. Set `VITE_RECEIPT_API=true` when starting Vite to use the live API for Capture, Approvals, Audit & Policy, and workspace data, and to connect to the live activity stream. Bank CSV import uses the live API from Capture. Telegram settings and Capture's email controls depend on the server's channel configuration.
+In the default web mode, the in-browser preview handles product actions. Vite proxies requests that go to `/api` to port `8000`. Set `VITE_RECEIPT_API=true` when starting Vite to use the live API for Capture, Approvals, Audit & Policy, Follow-ups, Inbox, and workspace data, and to connect to the live activity stream. Bank CSV import uses the live API from Capture. Telegram settings and Capture's email controls depend on the server's channel configuration.
 
-Ledger, Follow-ups, Treasury, Inbox, Company Knowledge, and Voice CFO still read from preview fixtures. The backend has supporting tables, services and agent code for several of these areas. [`create_app()` and its registration calls](../backend/src/backend/app.py) define the API surface that is actually available. FastAPI exposes the registered routes at `/docs` while the API is running.
+Ledger, Treasury, Company Knowledge, Invoice Design, and Voice CFO still read from preview fixtures. The backend has supporting tables, services and agent code for several of these areas. [`create_app()` and its registration calls](../backend/src/backend/app.py) define the API surface that is actually available. FastAPI exposes the registered routes at `/docs` while the API is running.
 
 ## Records, policy, and events
 
@@ -46,6 +50,7 @@ Ledger, Follow-ups, Treasury, Inbox, Company Knowledge, and Voice CFO still read
 - **Evidence** has a database row for source metadata and a local file in `UPLOAD_DIR`. Repeated file content can reuse the stored bytes while preserving a separate capture and audit record.
 - **Decisions** attach a rule, reason, and tier to the proposed action. Owner decisions go through the approval service. The [capture guide](intake-and-approvals.md) describes each outcome.
 - **Bank lines** come from structured CSV import. Fingerprints scoped to the workspace catch repeated rows, and proof links associate statement lines with supporting transactions and documents.
+- **Delivery** uses the same approval and scheduling services for Follow-ups and Inbox. The API process runs a dispatcher that sends approved messages after the Undo window closes.
 - **Audit** is persisted in `audit_events`. `commit_and_publish()` publishes its queued events after a successful database commit. [`GET /api/events/stream`](../backend/src/backend/routes/events.py) streams recent and new events from the current API process. The audit API serves the durable history.
 
 ## Runtime choices

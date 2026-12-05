@@ -573,4 +573,5 @@ def is_fake_mail() -> bool:
 
 
 def is_fake_inbound() -> bool:
-    return (get_settings().mail_inbound_provider or "fake").strip().lower() == "fake"
+    settings = get_settings()
+    return settings.mail_simulator_enabled and (settings.mail_inbound_provider or "fake").strip().lower() == "fake"

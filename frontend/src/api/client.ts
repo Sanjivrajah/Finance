@@ -421,6 +421,78 @@ function jsonInit(method: string, body: unknown): RequestInit {
 export const fetchHealth = () => request<HealthStatus>('/api/health')
 export const fetchWorkspace = () => request<WorkspaceSummary>('/api/workspace')
 
+export type InvoiceLayoutStyle = 'classic' | 'minimal' | 'modern'
+
+export interface InvoiceTemplate {
+  layout_style: InvoiceLayoutStyle
+  accent_color: string
+  company_name: string
+  ssm_number: string
+  company_address: string
+  company_email: string
+  company_phone: string
+  logo_url: string | null
+  show_logo: boolean
+  invoice_prefix: string
+  next_number: number
+  next_invoice_number: string
+  default_terms_days: number
+  default_sst_pct: number
+  bank_name: string
+  bank_account_name: string
+  bank_account_no: string
+  show_duitnow_qr: boolean
+  duitnow_id: string
+  footer_notes: string
+  updated_at: string | null
+}
+
+export type InvoiceTemplatePatch = Partial<Omit<InvoiceTemplate, 'next_invoice_number' | 'updated_at'>>
+
+export interface InvoiceCustomerSuggestion {
+  name: string
+  email: string
+  address: string | null
+}
+
+export interface InvoiceDraftInput {
+  customer_name: string
+  customer_email: string
+  customer_address?: string
+  issue_date: string
+  due_date: string
+  line_items: { description: string; qty: number; unit_price_sen: number }[]
+  discount_sen: number
+  sst_pct: number
+  notes?: string
+}
+
+export interface InvoiceRecord extends Omit<InvoiceDraftInput, 'line_items'> {
+  id: number
+  invoice_number: string
+  status: 'draft'
+  line_items: (InvoiceDraftInput['line_items'][number] & { line_total_sen: number })[]
+  subtotal_sen: number
+  sst_sen: number
+  total_sen: number
+}
+
+export const fetchInvoiceTemplate = () => request<InvoiceTemplate>('/api/invoices/template')
+export const updateInvoiceTemplate = (patch: InvoiceTemplatePatch) =>
+  request<InvoiceTemplate>('/api/invoices/template', jsonInit('PUT', patch))
+export const fetchInvoiceCustomers = () => request<{ customers: InvoiceCustomerSuggestion[] }>('/api/invoices/customers')
+export const fetchInvoices = () => request<{ invoices: InvoiceRecord[] }>('/api/invoices')
+export const createInvoice = (body: InvoiceDraftInput) =>
+  request<{ invoice: InvoiceRecord }>('/api/invoices', jsonInit('POST', body))
+export const updateInvoice = (id: number, body: InvoiceDraftInput) =>
+  request<{ invoice: InvoiceRecord }>(`/api/invoices/${id}`, jsonInit('PUT', body))
+
+export function uploadInvoiceLogo(file: File) {
+  const form = new FormData()
+  form.append('file', file)
+  return request<InvoiceTemplate>('/api/invoices/template/logo', { method: 'POST', body: form })
+}
+
 export function fetchApprovals(tab: ApprovalTab, q?: string) {
   const params = new URLSearchParams({ tab })
   if (q) params.set('q', q)
@@ -735,10 +807,10 @@ export interface MailMessage {
   created_at: string | null
 }
 
-export const fetchMailStatus = (live = false) => request<MailStatus>('/api/mail/status', undefined, live)
+export const fetchMailStatus = (live?: boolean) => request<MailStatus>('/api/mail/status', undefined, live)
 export const fetchMailMessages = (limit = 30) =>
   request<{ messages: MailMessage[] }>(`/api/mail/messages?${new URLSearchParams({ limit: String(limit) })}`)
-export const pollMailNow = (live = false) => request<MailPollResult>('/api/mail/poll-now', { method: 'POST' }, live)
+export const pollMailNow = (live?: boolean) => request<MailPollResult>('/api/mail/poll-now', { method: 'POST' }, live)
 
 export type InboxTab = 'all' | 'inbox' | 'sent' | 'needs_ok'
 
@@ -901,7 +973,7 @@ export const sendInboxEmail = (payload: {
 export const undoMailSend = (approvalId: number) =>
   request<{ undone: boolean; approval_id: number }>(`/api/mail/send/${approvalId}/undo`, { method: 'POST' })
 
-export function simulateInboundEmail(sample: 'supplier_invoice' | 'duplicate_invoice' | 'lim_chong_receipt' | 'utility_bill', live = false) {
+export function simulateInboundEmail(sample: 'supplier_invoice' | 'duplicate_invoice' | 'lim_chong_receipt' | 'utility_bill', live?: boolean) {
   const form = new FormData()
   form.append('sample', sample)
   return request<EmailReplySimResult>('/api/mail/simulate/inbound', { method: 'POST', body: form }, live)
@@ -1399,7 +1471,7 @@ export const fetchScenarios = () => request<{ items: DemoScenario[] }>('/api/dem
 export const injectScenario = (key: DemoScenario['key']) => request<InjectResult>(`/api/demo/inject/${key}`, { method: 'POST' })
 
 /** Fake mode only: pretend staff replied on Telegram with the Lim Chong Hardware receipt. */
-export function simulateTelegramReceipt(live = false) {
+export function simulateTelegramReceipt(live = receiptApiEnabled) {
   const form = new FormData()
   form.append('role', 'staff')
   form.append('sample', 'lim_chong_receipt')
