@@ -16,24 +16,24 @@ async def test_ambiguous_or_unsupported_instruction_needs_clarification(instruct
     assert "definition" not in result
 
 
-async def test_monday_kl_draft_chain():
+async def test_monday_kl_proposes_skill_and_drafting_permission():
     result = await interpret("Every Monday at 9 AM Kuala Lumpur time, list invoices overdue by more than 30 days and draft reminders.")
     definition = result["definition"]
     assert definition["cron"] == "0 9 * * 1"
     assert definition["timezone"] == "Asia/Kuala_Lumpur"
-    assert definition["steps"] == [
-        {"op": "list_overdue_invoices", "days": 30},
-        {"op": "draft_reminders", "when": "has_findings"},
-    ]
+    assert definition["overdue_days"] == 30
+    assert "30" in definition["skill_file"]
+    assert definition["allowed_tools"] == ["list_overdue_invoices", "inspect_invoice", "draft_reminder"]
+    assert "steps" not in definition
 
 
 async def test_read_only_explicit_time_zone():
     result = await interpret("Daily at 18:45 UTC, list overdue invoices")
     assert result["definition"]["cron"] == "45 18 * * *"
     assert result["definition"]["timezone"] == "UTC"
-    assert len(result["definition"]["steps"]) == 1
+    assert result["definition"]["allowed_tools"] == ["list_overdue_invoices", "inspect_invoice"]
 
 
 async def test_unsupported_operation_explained_before_timing():
     result = await interpret("Check supplier prices")
-    assert "available steps" in result["clarification"]
+    assert "available tools" in result["clarification"]

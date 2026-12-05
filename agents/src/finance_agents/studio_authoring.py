@@ -7,6 +7,7 @@ from zoneinfo import available_timezones
 from pydantic import BaseModel
 
 from backend.config import get_settings
+from backend.services.studio_skill import DRAFT_TOOL, READ_TOOLS, make_overdue_skill
 from finance_agents.models import model_settings
 
 DAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
@@ -25,8 +26,18 @@ ACTION = re.compile(
     r"(?: (?:and |then |and then )?(?:draft|prepare) (?:a |the |email )?reminders?(?: for (?:each|them))?)?",
     re.I,
 )
-HELP = ("The available steps are listing overdue customer invoices and drafting individual reminders. "
-        "Choose a cadence and time, or use the step editor to specify the workflow.")
+HELP = ("The available tools check overdue customer invoices, inspect balances and approvals, and draft reminders. "
+        "Describe the invoice check and its timing, or edit SKILL.md directly.")
+
+
+def _proposal(name: str, cron: str, timezone: str, days: int, draft: bool, markdown: str) -> dict:
+    tools = list(READ_TOOLS)
+    if draft:
+        tools.append(DRAFT_TOOL)
+    return {"definition": {
+        "name": name, "cron": cron, "timezone": timezone, "catch_up": "latest",
+        "overdue_days": days, "allowed_tools": tools, "skill_file": markdown,
+    }}
 
 
 def _offline(instruction: str) -> dict:
@@ -63,18 +74,16 @@ def _offline(instruction: str) -> dict:
     days = int(match[1] or 0)
     if days > 3650:
         return {"clarification": "Choose an overdue threshold between 0 and 3650 days."}
-    steps = [{"op": "list_overdue_invoices", "days": days}]
-    if re.search(r"\b(draft|prepare)\b", action):
-        steps.append({"op": "draft_reminders", "when": "has_findings"})
-    return {"definition": {
-        "name": "Overdue invoice reminders" if len(steps) == 2 else "Overdue invoice review",
-        "steps": steps, "cron": f"{minute} {hour} * * {CADENCES[cadence[0]]}",
-        "timezone": timezone, "catch_up": "latest",
-    }}
+    draft = bool(re.search(r"\b(draft|prepare)\b", action))
+    return _proposal(
+        "Overdue invoice reminders" if draft else "Overdue invoice review",
+        f"{minute} {hour} * * {CADENCES[cadence[0]]}", timezone, days, draft, make_overdue_skill(days, draft),
+    )
 
 
 class Proposal(BaseModel):
     clarification: str | None
+    skill_markdown: str
     name: str
     cron: str
     timezone: str
@@ -94,12 +103,15 @@ async def interpret(instruction: str) -> dict:
     agent = Agent(
         name="Studio schedule interpreter",
         instructions=(
-            "Propose a recurring schedule. The ONLY operations are listing overdue customer invoices "
-            "and optionally drafting one reminder per invoice. Only filter: days overdue, strictly greater than "
-            "an integer from 0 to 3650. Set clarification for unsupported filters, compound requests that "
-            "cannot be represented in full, external sends, or ambiguous action, cadence or time. "
-            "Use 5-field cron and an IANA timezone. The local default is Asia/Kuala_Lumpur. "
-            "Use list_and_draft only for an explicit drafting instruction. Never execute anything."
+            "Translate the owner's entire request into a recurring schedule and an editable Markdown skill. "
+            "Describe the goal, decision criteria, evidence, and expected outcome. Preserve restrictions, "
+            "including conditional instructions. The runtime will choose its own tool calls. Available tools "
+            "search overdue customer invoices, inspect balances and existing approvals, and stage one reminder "
+            "draft per invoice. Use list_and_draft only for an explicit request to prepare drafts. "
+            "Always require fresh human approval for external sends. Ask for clarification when intent, cadence "
+            "or time is ambiguous or any requested work exceeds these tools. "
+            "Use a five-field cron, an IANA timezone (local default Asia/Kuala_Lumpur) and a strict minimum "
+            "overdue-days scope from 0 to 3650. Never execute the request."
         ),
         output_type=Proposal, model=settings.openai_model_default, model_settings=model_settings(settings),
     )
@@ -107,8 +119,5 @@ async def interpret(instruction: str) -> dict:
     parsed = result.final_output_as(Proposal, raise_if_incorrect_type=True)
     if parsed.clarification:
         return {"clarification": parsed.clarification}
-    steps = [{"op": "list_overdue_invoices", "days": parsed.days}]
-    if parsed.action == "list_and_draft":
-        steps.append({"op": "draft_reminders", "when": "has_findings"})
-    return {"definition": {"name": parsed.name, "cron": parsed.cron, "timezone": parsed.timezone,
-                           "catch_up": "latest", "steps": steps}}
+    return _proposal(parsed.name, parsed.cron, parsed.timezone, parsed.days,
+                     parsed.action == "list_and_draft", parsed.skill_markdown)
