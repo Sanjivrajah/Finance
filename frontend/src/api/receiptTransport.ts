@@ -5,3 +5,5 @@ const receiptRoute = /^\/api\/(capture|approvals|audit|policy|workspace|follow-u
 export function usesReceiptApi(path: string) {
   return receiptApiEnabled && receiptRoute.test(path)
 }
+
+export const invoiceApiEnabled = import.meta.env.VITE_INVOICE_API === 'true'

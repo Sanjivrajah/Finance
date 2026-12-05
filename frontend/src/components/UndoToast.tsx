@@ -6,7 +6,7 @@ import { UndoDispatchRing } from './RiveExtras.tsx'
 export interface PendingSend {
   /** Follow-up IDs (default) or standalone mail approval IDs waiting out their Undo window. */
   ids: number[]
-  kind?: 'follow_up' | 'mail'
+  kind?: 'follow_up' | 'mail' | 'invoice'
   message: string
   /** `Date.now()` when the server's `send_after` passes. */
   deadline: number

@@ -27,8 +27,10 @@ import { VoiceCFO, type VoiceHandle, type VoiceStatus } from './components/Voice
 import { ApprovalsScreen, type FocusRequest } from './screens/ApprovalsScreen.tsx'
 import { AuditPolicyScreen, type AuditPolicyTab } from './screens/AuditPolicyScreen.tsx'
 import { FollowUpsScreen } from './screens/FollowUpsScreen.tsx'
-import { InboxScreen } from './screens/InboxScreen.tsx'
 import { InvoiceDesignScreen } from './screens/InvoiceDesignScreen.tsx'
+import { InvoiceDesignScreen as LiveInvoiceDesignScreen } from './screens/LiveInvoiceDesignScreen.tsx'
+import { invoiceApiEnabled, undoInvoiceSend } from './api/liveInvoices.ts'
+import { InboxScreen } from './screens/InboxScreen.tsx'
 import { KnowledgeScreen } from './screens/KnowledgeScreen.tsx'
 import { LedgerScreen } from './screens/LedgerScreen.tsx'
 import { pendingFromGap } from './screens/followUpSend.ts'
@@ -559,14 +561,16 @@ export default function App() {
   const undoPending = useCallback(() => {
     const current = pendingSend
     if (!current) return
-    const undoFn = current.kind === 'mail' ? undoMailSend : undoSend
+    const undoFn = current.kind === 'invoice' ? undoInvoiceSend : current.kind === 'mail' ? undoMailSend : undoSend
     Promise.allSettled(current.ids.map((id) => undoFn(id))).then((results) => {
       setPendingSend(null)
       const ok = results.filter((r) => r.status === 'fulfilled').length
       const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
       showToast(
         ok
-          ? current.kind === 'mail'
+          ? current.kind === 'invoice'
+            ? 'Undone. The invoice is back in drafts.'
+            : current.kind === 'mail'
             ? 'Undone. The email was not sent.'
             : `Undone. ${ok === 1 ? 'The draft is' : `${ok} drafts are`} back in Needs your OK.`
           : failed?.reason instanceof Error
@@ -799,7 +803,9 @@ export default function App() {
 
       <main className={`main-pane ${CANVAS_SCREENS.has(activeNav) ? 'main-canvas' : 'main-flush'}`}>
         <div className="finance-preview">
-          {showsLocalData ? (
+          {invoiceApiEnabled && activeNav === 'invoice-design' ? (
+            <span><strong>Local invoices</strong> <span className="preview-explanation">· Saved to Postgres</span></span>
+          ) : showsLocalData ? (
             <span><strong>{isCorrespondenceScreen ? 'Local data' : 'Local capture'}</strong> <span className="preview-explanation">· Saved to Postgres</span></span>
           ) : (
             <span><strong>Preview</strong> <span className="preview-explanation">· Sample data and simulated actions</span><span className="preview-short"> · Simulated</span></span>
@@ -909,7 +915,9 @@ export default function App() {
             onOpenFollowUp={openFollowUp}
           />
         )}
-        {activeNav === 'invoice-design' && <InvoiceDesignScreen refreshKey={refreshKey} onToast={showToast} />}
+        {activeNav === 'invoice-design' && (invoiceApiEnabled
+          ? <LiveInvoiceDesignScreen refreshKey={refreshKey} onChanged={bump} onToast={showToast} onScheduled={scheduled} />
+          : <InvoiceDesignScreen refreshKey={refreshKey} onToast={showToast} />)}
         {activeNav === 'treasury' && (
           <TreasuryScreen
             refreshKey={refreshKey}
@@ -990,4 +998,9 @@ export default function App() {
     </div>
     </MotionConfig>
   )
+}
+
+if (invoiceApiEnabled) {
+  void import('./screens/live-invoice-design.css')
+  void import('./components/live-invoice-composer.css')
 }

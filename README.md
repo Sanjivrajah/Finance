@@ -85,6 +85,17 @@ For a configured inbox, set `MAIL_INBOUND_PROVIDER=imap`, `IMAP_HOST`, `IMAP_USE
 
 In **Capture → Bank statement (CSV)**, upload [the sample Maybank statement](samples/maybank-statement-nov-2026.csv). The import summary shows new, duplicate, matched, and unresolved lines. Upload the same file again to see the repeat result.
 
+### Try customer invoicing locally
+
+Start the API on localhost with `FINANCE_INVOICE_WORKER=1 MAIL_PROVIDER=fake` after applying the migrations. Start Vite with `VITE_INVOICE_API=true` to open the live composer. Set `UPLOAD_DIR` to a local directory for document and logo storage. The web app uses the Invoice Design route and composer from SusunAI2 at `42699f7660e3515fa0c6c70b84eb838959083a00`.
+
+1. Open **Invoice Design**, upload a company logo, and save the template.
+2. Choose **New invoice**, enter a customer such as `accounts@example.test`, and add a line item. Save a draft or preview its PDF.
+3. Review the email in the composer and choose **Send invoice**. Use **Undo** within eight seconds.
+4. Schedule the invoice again and let the worker dispatch it. Check **Inbox → Sent**, **Records**, and **Audit & History**. The fake provider records the email locally.
+
+In **Ask Finance**, try `Invoice Kedai Maju RM 240 for coffee beans, due in 14 days`. In the local fake session, the invoice stays in draft until you confirm the card.
+
 ### Verification
 
 ```bash

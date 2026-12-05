@@ -1,3 +1,4 @@
+import { invoiceApiEnabled, decideInvoiceVoice, invoicePdfUrl, startInvoiceVoice, turnInvoiceVoice } from '../api/liveInvoices.ts'
 import {
   useCallback,
   useEffect,
@@ -225,11 +226,17 @@ function pendingFromVoice(res: VoiceToolResult): PendingSend | null {
     : pendingFrom(followUps.map((follow_up) => ({ follow_up })))
 }
 
+const INVOICE_INTENT = /^(?:please[, ]+)?(?:(?:draft|create|send) (?:an? )?)?(?:invoice|bill|charge)\s+.*\b(?:RM|MYR)\s*\d/i
+const CONFIRM_INVOICE = /^(?:yes(?:,? (?:send|schedule) it)?|send it|confirm)[.!]?$/i
+const DECLINE_INVOICE = /^(?:no|cancel|decline)[.!]?$/i
+
 function agentLabelForCard(card: VoiceCard): string {
   switch (card.kind) {
     case 'message':
     case 'gap':
       return 'Chaser'
+    case 'invoice':
+      return 'Kira'
     case 'expense':
       return 'Collector'
     case 'approval':
@@ -482,7 +489,7 @@ export function VoiceCFO(props: Props) {
   }, [])
 
   const showDoneBanner = useCallback(
-    (text: string, canUndo: boolean) => {
+    (text: string, canUndo: boolean, duration = 6500) => {
       clearDoneTimer()
       setCard(null)
       setAnswer(null)
@@ -494,7 +501,7 @@ export function VoiceCFO(props: Props) {
         // a live call stays online in the background (the owner can still say "undo"); a typed session ends
         if (!callRef.current) void finishRef.current('close')
         doneTimerRef.current = null
-      }, 6500)
+      }, duration)
     },
     [clearDoneTimer],
   )
@@ -505,6 +512,9 @@ export function VoiceCFO(props: Props) {
     onStatus({ open, phase, activity })
   }, [open, phase, activity, onStatus])
 
+  const invoiceVoiceSession = useRef<string | null>(null)
+  const lastInvoiceSend = useRef(false)
+  const invoicePreviewId = useRef<number | null>(null)
   // Audio analyser setup for live voice waveform & Kira lip-sync
   const attachAudio = useCallback((stream: MediaStream, which: 'local' | 'remote') => {
     try {
@@ -581,6 +591,24 @@ export function VoiceCFO(props: Props) {
 
   const applyResult = useCallback(
     (res: VoiceToolResult) => {
+      if (res.card?.kind === 'invoice' && typeof res.output.invoice_id === 'number') invoicePreviewId.current = res.output.invoice_id
+      const invoice = res.ui.pending_invoice_send
+      if (invoice) {
+        const deadline = Date.now() + invoice.undo_ms_left
+        propsRef.current.onScheduled({
+          ids: [invoice.id], kind: 'invoice', channel: 'email', deadline,
+          message: `Sending ${invoice.invoice_number} to ${invoice.customer_name}`,
+        })
+        lastInvoiceSend.current = true
+        showDoneBanner('Invoice scheduled', true, invoice.undo_ms_left)
+        return
+      }
+      if (res.ui.undone_invoices?.length) {
+        lastInvoiceSend.current = false
+        propsRef.current.onUndone(res.ui.undone_invoices)
+        showDoneBanner('Delivery undone. Invoice back in drafts.', false)
+        return
+      }
       if (res.card) {
         setDoneBanner(null)
         setAnswer(null)
@@ -588,7 +616,10 @@ export function VoiceCFO(props: Props) {
         if (res.card.state === 'pending') setOpen(true) // a card needs the owner: re-expand from the collapsed pill
       }
       const pending = pendingFromVoice(res)
-      if (pending) propsRef.current.onScheduled(pending)
+      if (pending) {
+        lastInvoiceSend.current = false
+        propsRef.current.onScheduled(pending)
+      }
       if (res.ui.undone?.length) {
         propsRef.current.onUndone(res.ui.undone)
         propsRef.current.onChanged()
@@ -841,6 +872,20 @@ export function VoiceCFO(props: Props) {
     [applyResult],
   )
 
+  const handleInvoiceTranscript = useCallback(async (text: string, current: VoiceCard | null) => {
+    if (!invoiceApiEnabled) return false
+    const invoiceCommand = INVOICE_INTENT.test(text)
+    const invoiceDecision = current?.kind === 'invoice' && (CONFIRM_INVOICE.test(text) || DECLINE_INVOICE.test(text))
+    const invoiceUndo = /^undo[.!]?$/i.test(text) && lastInvoiceSend.current
+    if (!invoiceCommand && !invoiceDecision && !invoiceUndo) return false
+    const sid = invoiceVoiceSession.current ?? (await startInvoiceVoice()).session_id
+    invoiceVoiceSession.current = sid
+    const result = await turnInvoiceVoice(sid, text)
+    for (const tool of result.results) applyResult(tool)
+    if (!result.results.length && result.reply) setAnswer({ kind: 'text', title: 'Finance', body: result.reply })
+    return true
+  }, [applyResult])
+
   /** A whole line from the grouped GPT-Live captions: audit it, show the Voice CFO's words, and correct the voice
    *  model when the server flags an amount no tool gave it or a "sent / done" claim when nothing ran. */
   const onLiveLine = useCallback(
@@ -848,9 +893,12 @@ export function VoiceCFO(props: Props) {
       const sid = sessionRef.current?.session_id
       if (!sid) return
       if (line.role === 'user') {
-        void track(postVoiceTranscript(sid, 'user', line.text, 'speech', `live:${line.startMs}`)).then((res) => {
-          if (res?.control_intent) void runControl(res.control_intent, line.text)
-        })
+        void handleInvoiceTranscript(line.text.trim(), cardRef.current).then((handled) => {
+          if (handled) return
+          return track(postVoiceTranscript(sid, 'user', line.text, 'speech', `live:${line.startMs}`)).then((res) => {
+            if (res?.control_intent) void runControl(res.control_intent, line.text)
+          })
+        }).catch((err: unknown) => propsRef.current.onToast(err instanceof Error ? err.message : 'Could not prepare invoice.'))
         return
       }
       const sources = pendingSources.current
@@ -878,7 +926,7 @@ export function VoiceCFO(props: Props) {
         }
       })
     },
-    [runControl, track],
+    [handleInvoiceTranscript, runControl, track],
   )
 
   useEffect(() => {
@@ -1219,11 +1267,12 @@ export function VoiceCFO(props: Props) {
     if (preset === undefined) setDraft('')
     setError(null)
     setDoneBanner(null)
-    setCard(null)
     setAnswer(null)
     setBusy(true)
     setThinkingLabel(inferTypedActivity(text))
     try {
+      if (await handleInvoiceTranscript(text, card)) return
+      setCard(null)
       if (mode === 'live' && callRef.current) {
         const call = callRef.current
         const posted = await postVoiceTranscript(s.session_id, 'user', text, 'typed').catch(() => undefined)
@@ -1280,6 +1329,17 @@ export function VoiceCFO(props: Props) {
     const s = sessionRef.current
     const c = card
     if (!s || !c || c.state !== 'pending' || busy) return
+    if (c.kind === 'invoice' && invoiceVoiceSession.current) {
+      setBusy(true)
+      try {
+        applyResult(await decideInvoiceVoice(invoiceVoiceSession.current, c.id, decision))
+      } catch (err) {
+        propsRef.current.onToast(err instanceof Error ? err.message : 'Could not update invoice approval.')
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
     if (decision === 'decline') {
       setBusy(true)
       try {
@@ -1338,6 +1398,10 @@ export function VoiceCFO(props: Props) {
     setThinkingLabel('Undoing scheduled send…')
     setDoneBanner(null)
     try {
+      if (lastInvoiceSend.current) {
+        await handleInvoiceTranscript('undo', null)
+        return
+      }
       const res = await runVoiceTool(s.session_id, 'undo_last_send', {})
       lastControl.current = res.status === 'done' ? { name: 'undo_last_send', at: performance.now(), cardId: null, output: res.output } : null
       applyResult(res)
@@ -1628,6 +1692,9 @@ export function VoiceCFO(props: Props) {
                 </div>
               )}
 
+              {card.kind === 'invoice' && invoicePreviewId.current !== null && (
+                <a href={invoicePdfUrl(invoicePreviewId.current)} target="_blank" rel="noreferrer">Review invoice PDF</a>
+              )}
               <footer className="island-card-foot">
                 <form className="island-followup-form" onSubmit={sendText}>
                   <input
