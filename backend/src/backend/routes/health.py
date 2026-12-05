@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from backend.config import get_settings
-from backend.core.policy import PolicyConfig
 from backend.db import check_db_connection, get_session_factory
 from backend.services import approvals as approvals_svc
 from backend.services import chaser as chaser_svc
@@ -64,18 +63,13 @@ async def health() -> HealthResponse:
 
 @router.get("/workspace", response_model=WorkspaceSummaryResponse)
 async def workspace_summary() -> WorkspaceSummaryResponse:
-    company, owner, buffer, open_count, fu_count = "Kopi & Co Sdn Bhd", "Chuan Zhe", PolicyConfig().safety_buffer_sen, 0, 0
-    # Fall back to defaults when Postgres is down so the shell still renders.
-    if await check_db_connection():
-        try:
-            async with get_session_factory()() as session:
-                ws = await policy_store.get_workspace(session)
-                if ws is not None:
-                    company, owner, buffer = ws.company_name, ws.owner_name, ws.safety_buffer_sen
-                    open_count = (await approvals_svc.counts(session))["open"]
-                    fu_count = await chaser_svc.needs_you_count(session)
-        except Exception:  # tables not migrated yet
-            pass
+    async with get_session_factory()() as session:
+        ws = await policy_store.get_workspace(session)
+        if ws is None:
+            raise HTTPException(503, "Workspace unavailable. Run the Finance database migrations and restart the API.")
+        company, owner, buffer = ws.company_name, ws.owner_name, ws.safety_buffer_sen
+        open_count = (await approvals_svc.counts(session))["open"]
+        fu_count = await chaser_svc.needs_you_count(session)
     return WorkspaceSummaryResponse(
         workspace_name=company,
         workspace_initials=_initials(company, ampersand=True),

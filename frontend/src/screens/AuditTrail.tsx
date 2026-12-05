@@ -1,5 +1,4 @@
-import { previewProofUrl } from '../api/preview'
-import { receiptApiEnabled } from '../api/receiptTransport'
+import { documentFileUrl } from '../api/client'
 import { useEffect, useMemo, useState } from 'react'
 import {
   fetchAudit,
@@ -303,11 +302,7 @@ function RecordDetail({ record, onOpenLedger }: { record: AuditRecord; onOpenLed
                   fields={s.details!.fields as FieldReading[]}
                   tookMs={Number(s.details!.took_ms ?? 0)}
                   documentUrl={
-                    s.details!.has_file && s.details!.document_id
-                      ? (receiptApiEnabled
-                        ? `/api/documents/${String(s.details!.document_id)}/file`
-                        : previewProofUrl(String(s.details!.document_id)))
-                      : null
+                    s.details!.has_file && s.details!.document_id ? documentFileUrl(String(s.details!.document_id)) : null
                   }
                   onPreview={(url) => setPreview({ url, mediaType })}
                 />

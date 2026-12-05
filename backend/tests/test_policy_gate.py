@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from backend.core.policy import PolicyFacts, RuleSpec, default_rules, evaluate_policy, validate_rule_params
-from backend.services.policy_store import last_month_sample, simulate
+from backend.services.policy_store import simulate
 
 
 def _with(rules: list[RuleSpec], key: str, **changes) -> list[RuleSpec]:
@@ -96,12 +96,8 @@ def test_validate_rule_params() -> None:
         validate_rule_params("nope", {})
 
 
-def test_last_month_simulation_matches_mockup_and_reacts_to_rules() -> None:
-    assert len(last_month_sample()) == 462
-    sim = simulate(default_rules())
-    assert (sim["automatic"], sim["waits_for_you"], sim["held_back"]) == (412, 41, 9)
-    assert (sim["automatic_pct"], sim["waits_for_you_pct"], sim["held_back_pct"]) == (89, 9, 2)
-    assert sim["summary"] == "About 14.4 hours of your time saved, 41 quick approvals."
-
-    no_dupes = simulate(_with(default_rules(), "possible_duplicate", enabled=False))
-    assert no_dupes["held_back"] == 3
+def test_simulation_uses_only_supplied_facts() -> None:
+    assert simulate(default_rules(), [])["total"] == 0
+    facts = [PolicyFacts(amount_sen=1200, is_duplicate=True)]
+    assert simulate(default_rules(), facts)["held_back"] == 1
+    assert simulate(_with(default_rules(), "possible_duplicate", enabled=False), facts)["automatic"] == 1

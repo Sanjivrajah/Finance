@@ -6,6 +6,8 @@ The stack is React, TypeScript, and Vite on the web, FastAPI and Python for the 
 
 ## What runs today
 
+The transaction ledger uses FastAPI and Postgres. Receipt extraction requires an OpenAI project key and a vision-capable model available to that project.
+
 | Mode or feature | Available behavior |
 | --- | --- |
 | Web preview | Explore the workspace with synthetic data and no backend. Preview edits reset on reload. |

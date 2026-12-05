@@ -1,50 +1,16 @@
-"""Reference read views used by the unchanged Telegram acceptance tests.
-
-Finance exposes these reads inside the test app while Ledger and the
-dashboard remain on Finance's preview transport.
+"""Activity feed view for Telegram tests until the dashboard API is mounted.
 """
 
-from typing import Any, Literal
+from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.db import get_session
-from backend.models import DEFAULT_WORKSPACE_ID, AuditEvent, Transaction
-from backend.services import ledger_view
+from backend.models import DEFAULT_WORKSPACE_ID, AuditEvent
 
 router = APIRouter()
-
-
-def _month(month: str | None) -> str | None:
-    try:
-        ledger_view.parse_month(month)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return month
-
-
-@router.get("/transactions")
-async def list_transactions(
-    filter: Literal["all", "proof_found"] = "all",
-    month: str | None = Query(default=None, max_length=7),
-    q: str | None = Query(default=None, max_length=100),
-    session: AsyncSession = Depends(get_session),
-) -> dict[str, Any]:
-    return await ledger_view.list_ledger(session, month=_month(month), filter=filter, q=q)
-
-
-async def _txn(session: AsyncSession, txn_id: int) -> Transaction:
-    txn = await session.get(Transaction, txn_id)
-    if txn is None or txn.workspace_id != DEFAULT_WORKSPACE_ID or txn.type == "quotation" or txn.approval_status == "merged":
-        raise HTTPException(status_code=404, detail="Ledger entry not found")
-    return txn
-
-
-@router.get("/transactions/{txn_id}")
-async def get_transaction(txn_id: int, session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
-    return await ledger_view.detail(session, await _txn(session, txn_id))
 
 
 def activity_view(ev: AuditEvent) -> dict[str, Any]:
