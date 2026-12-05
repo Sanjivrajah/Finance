@@ -17,6 +17,8 @@ SKILL = {"skill_file": make_overdue_skill(30, True), "overdue_days": 30,
 async def _invoice(session, frozen):
     txn = await session.scalar(select(Transaction).where(Transaction.record_code == "SA-0391"))
     txn.due_date = chaser.kl_date(frozen.now()) - timedelta(days=31)
+    follow_up = await chaser.find_for_transaction(session, "ar_overdue", txn.id, txn.workspace_id)
+    follow_up.next_nudge_at = frozen.now()
     txn.amount_sen = 100_000
     await session.flush()
     return txn
@@ -84,6 +86,24 @@ async def test_next_run_after_send_creates_a_fresh_approval(session, frozen, mai
     second = await _run(session, frozen, txn)
     assert second["status"] == "draft" and second["approval_id"] != first["approval_id"]
     assert len(mail_fake.outbox) == 1
+
+
+async def test_owner_deferral_survives_preview_and_runs_until_due(session, frozen):
+    from backend.services.approvals import DecideInput, decide
+
+    txn = await _invoice(session, frozen)
+    first = await _run(session, frozen, txn)
+    await decide(session, first["approval_id"], DecideInput(decision="reject"))
+    follow_up = await chaser.find_for_transaction(session, "ar_overdue", txn.id, txn.workspace_id)
+    frozen.set(follow_up.next_nudge_at - timedelta(seconds=1))
+    count = await session.scalar(select(func.count(Approval.id)))
+    for dry_run in (True, False):
+        deferred = await _run(session, frozen, txn, dry_run=dry_run)
+        assert deferred["status"] == "deferred" and deferred["approval_id"] is None
+    assert await session.scalar(select(func.count(Approval.id))) == count
+    frozen.advance(1)
+    fresh = await _run(session, frozen, txn)
+    assert fresh["status"] == "draft" and fresh["approval_id"] != first["approval_id"]
 
 
 async def test_uncertain_balance_cancels_an_approved_reminder(session, frozen, mail_fake):

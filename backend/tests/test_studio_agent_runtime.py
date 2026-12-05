@@ -78,6 +78,8 @@ async def test_server_enforces_read_only_even_if_planner_requests_a_write(sessio
 async def test_title_edit_preserves_actions_but_amount_clause_changes_its_decisions(session, frozen):
     invoice = await session.scalar(select(Transaction).where(Transaction.record_code == "SA-0391"))
     invoice.due_date = chaser.kl_date(frozen.now()) - timedelta(days=31)
+    follow_up = await chaser.find_for_transaction(session, "ar_overdue", invoice.id, invoice.workspace_id)
+    follow_up.next_nudge_at = frozen.now()
     await session.flush()
     skill = definition()
     skill["skill_file"] = skill["skill_file"].replace("# Overdue invoice review", "# Weekly receivables review")

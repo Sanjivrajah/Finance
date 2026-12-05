@@ -19,7 +19,7 @@ class InvoiceFinding(TypedDict):
     customer: str
     days_overdue: int
     balance_sen: int | None
-    status: Literal["overdue", "preview", "draft", "pending", "approved", "held", "review", "paid"]
+    status: Literal["overdue", "preview", "draft", "pending", "approved", "held", "deferred", "review", "paid"]
     reason: str
     approval_id: int | None
 
@@ -127,6 +127,10 @@ async def _finding(session: AsyncSession, txn: Transaction, *, now: datetime, dr
         return {**row, "status": "review"}
     if not await _customer_email(session, txn):
         return {**row, "status": "review", "reason": "Confirm the customer's email on the invoice."}
+    if fu and fu.next_nudge_at and now < fu.next_nudge_at:
+        return {**row, "status": "deferred",
+                "reason": f"The next reminder check is due {chaser.day_label(fu.next_nudge_at)} "
+                          f"at {fu.next_nudge_at.astimezone(chaser.KL):%H:%M} MYT."}
     if dry_run:
         return {**row, "status": "preview", "reason": "Would draft a reminder for owner approval."}
     approval = await _draft(session, fu, balance.amount_sen, now)

@@ -20,7 +20,7 @@ export interface StudioFinding {
   customer: string
   days_overdue: number
   balance_sen: number | null
-  status: 'overdue' | 'preview' | 'draft' | 'pending' | 'approved' | 'held' | 'review'
+  status: 'overdue' | 'preview' | 'draft' | 'pending' | 'approved' | 'held' | 'deferred' | 'review'
   reason: string
   approval_id: number | null
 }

@@ -5,7 +5,7 @@ import { Icon, type IconName } from '../components/Icon.tsx'
 
 const findingLabels: Record<StudioFinding['status'], string> = {
   overdue: 'Overdue', preview: 'Proposed draft', draft: 'Draft prepared', pending: 'Waiting for approval',
-  approved: 'Approved', held: 'On hold', review: 'Needs review',
+  approved: 'Approved', held: 'On hold', deferred: 'Reminder deferred', review: 'Needs review',
 }
 
 const traceIcons: Record<string, IconName> = {
