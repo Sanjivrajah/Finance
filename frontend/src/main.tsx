@@ -12,23 +12,61 @@ import '@fontsource/plus-jakarta-sans/700.css'
 import '@fontsource/plus-jakarta-sans/800.css'
 import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
+import { checkSession, liveAuthEnabled } from './api/auth.ts'
 import './index.css'
 
-function mountApp() {
+const root = createRoot(document.getElementById('root')!)
+const destinationKey = 'let-jer.workspace-destination'
+
+async function mountApp() {
+  const Workspace = lazy(() => import('./App.tsx'))
+  const AuthScreen = lazy(() => import('./screens/AuthScreen.tsx'))
   const url = new URL(window.location.href)
-  if (url.pathname === '/' && !url.hash && !url.searchParams.has('tool') && !url.searchParams.has('record')) {
+  const entry = url.pathname === '/' && !url.hash && !url.searchParams.has('tool') && !url.searchParams.has('record')
+  if (!liveAuthEnabled && entry) {
     url.pathname = '/auth'
     window.history.replaceState(null, '', url)
   }
   const authPage = /^\/auth(?:\/|$)/.test(url.pathname)
-  const App = lazy(authPage ? () => import('./screens/AuthScreen.tsx') : () => import('./App.tsx'))
-  createRoot(document.getElementById('root')!).render(
+  let screen = authPage ? <AuthScreen /> : <Workspace />
+  if (liveAuthEnabled && (!authPage || /^\/auth\/?$/.test(url.pathname))) {
+    root.render(<p role="status">Checking your session…</p>)
+    try {
+      const session = await checkSession()
+      if (session === 'signed-out' && !authPage) {
+        if (!entry && url.pathname === '/') sessionStorage.setItem(destinationKey, url.search + url.hash)
+        window.location.replace(entry ? '/auth' : '/auth/sign-in')
+        return
+      }
+      if (session === 'no-access') {
+        screen = <AuthScreen workspaceProblem="no-access" />
+      } else if (session === 'signed-in') {
+        screen = <Workspace />
+        // Only restore a query or hash on the workspace root, including after a provider redirect.
+        const destination = sessionStorage.getItem(destinationKey)
+        sessionStorage.removeItem(destinationKey)
+        if (destination?.startsWith('#') || destination?.startsWith('?')) {
+          window.history.replaceState(null, '', '/' + destination)
+        } else if (authPage || entry) {
+          window.history.replaceState(null, '', '/#mission-control')
+        }
+      }
+    } catch {
+      if (!authPage) screen = <AuthScreen workspaceProblem="unavailable" />
+    }
+  }
+  root.render(
     <StrictMode>
       <Suspense fallback={<p role="status">Loading…</p>}>
-        <App />
+        {screen}
       </Suspense>
     </StrictMode>,
   )
 }
 
-mountApp()
+if (liveAuthEnabled) {
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) window.location.reload()
+  })
+}
+void mountApp()

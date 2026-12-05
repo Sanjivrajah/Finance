@@ -1,3 +1,5 @@
+import { liveAuthEnabled } from './api/auth.ts'
+import { SignOutButton } from './components/SignOutButton.tsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { AgentWorkforceDock, type AgentPulse, type SpecialistKey } from './components/AgentWorkforceDock.tsx'
@@ -808,6 +810,7 @@ export default function App() {
             <span className="nav-label">Settings</span>
           </motion.button>
           {health?.local_admin && <DemoInjector refreshKey={refreshKey} onInjected={injected} onToast={showToast} onReset={doReset} />}
+          {liveAuthEnabled && <SignOutButton inSidebar />}
           <div className="sidebar-footer">
             <span className="owner-avatar">{workspace?.owner_initials ?? '—'}</span>
             <div className="nav-label">

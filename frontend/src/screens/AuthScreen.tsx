@@ -3,10 +3,13 @@ import { liveAuthEnabled, submitCredentials, type AuthMode } from '../api/auth.t
 import logo from '../assets/logo/let-jer-lockup.svg'
 import receiptTray from '../assets/receipt-tray.jpg'
 import { Icon } from '../components/Icon.tsx'
+import { SignOutButton } from '../components/SignOutButton.tsx'
 import './auth.css'
 
 const headings = {
   landing: 'Your finance workspace',
+  'no-access': 'Workspace access needed',
+  unavailable: 'We couldn’t check your session',
   'sign-in': 'Welcome back',
   'sign-up': 'Create your account',
 }
@@ -15,7 +18,7 @@ function AuthForm({ mode }: { mode: AuthMode }) {
   const signingUp = mode === 'sign-up'
   const [visible, setVisible] = useState(false)
   const [pending, setPending] = useState(false)
-  const [previewComplete, setPreviewComplete] = useState(false)
+  const [result, setResult] = useState<'form' | 'preview' | 'confirm-email'>('form')
   const [error, setError] = useState('')
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -26,22 +29,29 @@ function AuthForm({ mode }: { mode: AuthMode }) {
     const email = String(data.get('email')).trim()
     const password = String(data.get('password'))
     if (signingUp && password !== data.get('confirmation')) {
-      const confirmation = form.elements.namedItem('confirmation') as HTMLInputElement
-      confirmation.setCustomValidity('Enter the same password in both fields.')
-      confirmation.reportValidity()
+      const confirmation = form.elements.namedItem('confirmation')
+      if (confirmation instanceof HTMLInputElement) {
+        confirmation.setCustomValidity('Enter the same password in both fields.')
+        confirmation.reportValidity()
+      }
       return
     }
     setError('')
     if (!liveAuthEnabled) {
       form.reset()
-      setPreviewComplete(true)
+      setResult('preview')
       return
     }
     setPending(true)
     try {
-      await submitCredentials(mode, email, password)
+      const outcome = await submitCredentials(mode, email, password)
       form.reset()
-      window.location.assign('/#mission-control')
+      if (outcome === 'confirm-email') {
+        setResult('confirm-email')
+        setPending(false)
+      } else {
+        window.location.replace('/#mission-control')
+      }
     } catch (cause) {
       setError(cause instanceof TypeError ? 'Couldn’t reach the account service. Check your connection and try again.' :
         cause instanceof Error ? cause.message : 'Please try again.')
@@ -49,19 +59,26 @@ function AuthForm({ mode }: { mode: AuthMode }) {
     }
   }
 
-  if (previewComplete) {
+  if (result === 'confirm-email') {
+    return <div className="auth-result">
+      <p role="status"><strong>Check your email.</strong> Open the confirmation link in your inbox to finish signing up.</p>
+      <a href="/auth/sign-in" className="auth-button">Go to sign in</a>
+    </div>
+  }
+
+  if (result === 'preview') {
     return (
       <div className="auth-result">
         <p role="status"><strong>Preview complete.</strong> Your sample details stayed in this page. Connect the account service to {signingUp ? 'create an account' : 'start a session'}.</p>
-        <button type="button" className="auth-button" autoFocus onClick={() => { setPreviewComplete(false); setVisible(false) }}>Try again</button>
+        <button type="button" className="auth-button" autoFocus onClick={() => { setResult('form'); setVisible(false) }}>Try again</button>
       </div>
     )
   }
 
   return (
     <form className="auth-form" method="post" onSubmit={submit} onInput={(event) => {
-      const confirm = event.currentTarget.elements.namedItem('confirmation') as HTMLInputElement | null
-      confirm?.setCustomValidity('')
+      const confirm = event.currentTarget.elements.namedItem('confirmation')
+      if (confirm instanceof HTMLInputElement) confirm.setCustomValidity('')
       if (error) setError('')
     }}>
       <div className="auth-field">
@@ -93,15 +110,16 @@ function AuthForm({ mode }: { mode: AuthMode }) {
   )
 }
 
-export default function AuthScreen() {
+export default function AuthScreen({ workspaceProblem }: { workspaceProblem?: 'no-access' | 'unavailable' }) {
   const path = window.location.pathname.replace(/\/$/, '')
-  const page = path === '/auth/sign-in' ? 'sign-in' : path === '/auth/sign-up' ? 'sign-up' : 'landing'
+  const page = workspaceProblem ?? (path === '/auth/sign-in' ? 'sign-in' : path === '/auth/sign-up' ? 'sign-up' : 'landing')
   const landing = page === 'landing'
   const signingUp = page === 'sign-up'
+  const confirmationFailed = page === 'sign-in' && new URLSearchParams(window.location.search).get('error') === 'confirmation'
 
   useEffect(() => {
-    document.title = `${landing ? 'Your finance workspace' : signingUp ? 'Create account' : 'Sign in'} | let jer`
-  }, [landing, signingUp])
+    document.title = `${headings[page]} | let jer`
+  }, [page])
 
   return (
     <main className={`auth-page${landing ? ' auth-landing' : ''}`}>
@@ -111,15 +129,23 @@ export default function AuthScreen() {
             <a href="/auth" aria-label="let jer home"><img src={logo} alt="let jer" width="152" height="48" /></a>
           </header>
           <section className="auth-content" aria-labelledby="auth-title">
-            {!landing && <a className="auth-back" href="/auth"><Icon name="chevronRight" size={15} /> Back</a>}
+            {!landing && !workspaceProblem && <a className="auth-back" href="/auth"><Icon name="chevronRight" size={15} /> Back</a>}
             <h1 id="auth-title">{headings[page]}</h1>
-            <p className="auth-description">{landing
-              ? 'Sign in to manage receipts, invoices, and cashflow for your business.'
-              : signingUp ? 'Use the email you’ll sign in with.' : 'Sign in to your let jer workspace.'}</p>
-            {landing ? <div className="auth-actions">
-              <a className="auth-button" href="/auth/sign-in">Sign in</a>
-              <a className="auth-button auth-secondary" href="/auth/sign-up">Create an account</a>
-            </div> : <>
+            {page === 'no-access' ? <>
+              <p className="auth-description">Your account doesn’t have access to this workspace. Ask the owner for access or sign in with another account.</p>
+              <div className="auth-actions"><SignOutButton /></div>
+            </> : page === 'unavailable' ? <>
+              <p className="auth-description">Check your connection and try again.</p>
+              <div className="auth-actions"><button className="auth-button" onClick={() => window.location.reload()}>Try again</button></div>
+            </> : landing ? <>
+              <p className="auth-description">Sign in to manage receipts, invoices, and cashflow for your business.</p>
+              <div className="auth-actions">
+                <a className="auth-button" href="/auth/sign-in">Sign in</a>
+                <a className="auth-button auth-secondary" href="/auth/sign-up">Create an account</a>
+              </div>
+            </> : <>
+              <p className="auth-description">{signingUp ? 'Use the email you’ll sign in with.' : 'Sign in to your let jer workspace.'}</p>
+              {confirmationFailed && <p className="auth-error" role="alert">Email confirmation didn’t finish. Open the link in the browser you used to sign up, or sign in if you already confirmed your email.</p>}
               {!liveAuthEnabled && <p className="auth-preview"><Icon name="eye" />Frontend preview. Use sample details.</p>}
               <AuthForm mode={page} />
               <p className="auth-switch">{signingUp ? 'Already have an account?' : 'New to let jer?'}{' '}
