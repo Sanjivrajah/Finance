@@ -4,7 +4,7 @@
 
 ## Project status
 
-The React preview covers the Finance web workspace with synthetic data. It runs with the API and Postgres stopped. The local development scaffold also provides Postgres and a FastAPI health endpoint.
+The React preview covers the Finance web workspace with synthetic data. It runs with the API and Postgres stopped. Local development also runs receipt capture, approvals, and the audit trail against FastAPI and Postgres.
 
 ## Build roadmap
 
@@ -48,18 +48,36 @@ uv sync --locked --all-packages
 In one terminal, start the API on port 8000.
 
 ```bash
-(cd backend && uv run uvicorn backend.app:app --reload)
+(cd backend && AUTO_SEED_DEMO=true MODEL_PROVIDER=fake uv run uvicorn backend.app:app --reload)
 ```
 
 In a second terminal, start the web app on port 5173.
 
 ```bash
-(cd frontend && npm ci && npm run dev)
+(cd frontend && npm ci && VITE_RECEIPT_API=true npm run dev)
 ```
 
 Open [the web app](http://localhost:5173). Under **Settings → Local services**, select **Check local services**. The API and Postgres should show **Connected**. The [health endpoint](http://localhost:8000/api/health) returns HTTP 503 with a database status of `unavailable` if Postgres cannot be reached.
 
+Use **Capture** to upload the PDFs in [`samples/`](samples/). The 99 Speed Mart receipt auto-posts, the faded Econsave receipt asks you to pick an amount, and the seeded Syarikat Maju duplicate is blocked. **Open** shows the decision and original document in Approvals. **Audit trail** shows the recorded steps. A repeat upload reuses the stored file and records a separate duplicate hold.
+
+`AUTO_SEED_DEMO=true` seeds an empty migrated database with synthetic workspace data. Keep the same `UPLOAD_DIR` (default `backend/uploads/` when starting the API from `backend/`) to retain the original files. With `VITE_RECEIPT_API=true`, Capture, Approvals, and Audit & Policy use the database. Other screens use preview data.
+
 The default database is the local Compose service. To use another database, export `DATABASE_URL` before running the API and Alembic. Use `backend/.env.example` as a reference for the connection format.
+
+### Telegram capture
+
+For a local demo, add `TELEGRAM_SIMULATOR_ENABLED=true` to the API startup command and keep `TELEGRAM_PROVIDER=fake`. In the live web app, open **Settings → Telegram → Simulate Telegram receipt**. The synthetic Lim Chong receipt goes through capture, and **Open audit trail** opens the saved record and its source.
+
+For a local Bot API connection, set `TELEGRAM_PROVIDER=telegram`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID`, and `TELEGRAM_STAFF_CHAT_IDS` (comma-separated `chat_id:Name` entries) before starting the API. One API process polls for the bot. The allow-listed chats can send photos, supported documents, and voice notes. Keep the fake simulator on localhost.
+
+### Email and bank statement intake
+
+For a local email demo, add `MAIL_SIMULATOR_ENABLED=true` to the API startup command. With the default fake inbound provider, open **Capture → Simulate invoice email** and follow **Open audit trail** to the filed record.
+
+For a configured inbox, set `MAIL_INBOUND_PROVIDER=imap`, `IMAP_HOST`, `IMAP_USER`, and `IMAP_PASSWORD` before starting the local API. The worker checks the inbox, and **Capture → Check inbox** runs a check on demand. Receipts and invoices use the shared capture rules. Bank statement attachments go to reconciliation.
+
+In **Capture → Bank statement (CSV)**, upload [the sample Maybank statement](samples/maybank-statement-nov-2026.csv). The import summary shows new, duplicate, matched, and unresolved lines. Upload the same file again to see the repeat result.
 
 ### Verification
 

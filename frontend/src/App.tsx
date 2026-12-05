@@ -15,6 +15,7 @@ import {
   type NeedsYouItem,
   type WorkspaceSummary,
 } from './api/client.ts'
+import { receiptApiEnabled } from './api/receiptTransport'
 import markSvg from './assets/logo/susunai-mark.svg'
 import { CaptureModal } from './components/CaptureModal.tsx'
 import { DemoInjector } from './components/DemoInjector.tsx'
@@ -108,6 +109,8 @@ const NAV_ITEMS: NavItem[] = [
 ]
 
 // Live SSE events that change what the screens show.
+const RECEIPT_REFRESH_EVENTS = new Set(['capture.processed', 'approval.created', 'approval.decided', 'audit.step'])
+
 const LIVE_EVENTS = [
   'capture.processed',
   'approval.decided',
@@ -315,30 +318,34 @@ export default function App() {
         setWorkspace(w)
         setApiError(null)
       })
-      .catch((err: unknown) => !cancelled && setApiError(err instanceof Error ? err.message : 'Preview fixtures unavailable'))
+      .catch((err: unknown) => !cancelled && setApiError(err instanceof Error ? err.message : 'Could not load workspace'))
     return () => {
       cancelled = true
     }
   }, [refreshKey])
 
-  // The fixture transport uses the same event names for the reference dock animations.
+  // Capture events update the same dock as the offline preview.
   useEffect(() => {
+    const stream = receiptApiEnabled ? new EventSource('/api/events/stream') : null
     const listeners = LIVE_EVENTS.map((name) => {
-      const onPreview = () => {
+      const onEvent = () => {
+        if (stream && RECEIPT_REFRESH_EVENTS.has(name)) bump()
         const meta = EVENT_PULSE[name]
         if (!meta) return
         setAgentPulse({ ...meta, at: Date.now() })
         window.clearTimeout(pulseTimer.current)
         pulseTimer.current = window.setTimeout(() => setAgentPulse(null), 5500)
       }
-      window.addEventListener(name, onPreview)
-      return [name, onPreview] as const
+      window.addEventListener(name, onEvent)
+      stream?.addEventListener(name, onEvent)
+      return [name, onEvent] as const
     })
     return () => {
       listeners.forEach(([name, listener]) => window.removeEventListener(name, listener))
+      stream?.close()
       window.clearTimeout(pulseTimer.current)
     }
-  }, [])
+  }, [bump])
 
   useEffect(() => {
     const initialVoice = ROUTE.tool === 'voice-cfo' ? window.setTimeout(() => voiceRef.current?.open(), 0) : undefined
@@ -724,7 +731,7 @@ export default function App() {
             collapsed={collapsed}
             onOpenActivity={openActivity}
           />
-          <DemoInjector refreshKey={refreshKey} onInjected={injected} onToast={showToast} onReset={doReset} />
+          {!receiptApiEnabled && <DemoInjector refreshKey={refreshKey} onInjected={injected} onToast={showToast} onReset={doReset} />}
           <motion.button
             type="button"
             className={`nav-item nav-item-settings ${activeNav === 'settings' ? 'active' : ''}`}
@@ -753,10 +760,14 @@ export default function App() {
 
       <main className={`main-pane ${CANVAS_SCREENS.has(activeNav) ? 'main-canvas' : 'main-flush'}`}>
         <div className="finance-preview">
-          <span><strong>Preview</strong> <span className="preview-explanation">· Sample data and simulated actions</span><span className="preview-short"> · Simulated</span></span>
+          {receiptApiEnabled && (showCapture || activeNav === 'approvals' || activeNav === 'audit-policy' || (activeNav === 'settings' && settingsTab === 'telegram')) ? (
+            <span><strong>Local capture</strong> <span className="preview-explanation">· Saved to Postgres</span></span>
+          ) : (
+            <span><strong>Preview</strong> <span className="preview-explanation">· Sample data and simulated actions</span><span className="preview-short"> · Simulated</span></span>
+          )}
           <button type="button" className="link-btn" onClick={() => setShowCapture(true)}><Icon name="plus" />Capture</button>
         </div>
-        {apiError && <div className="banner banner-danger">Preview fixtures unavailable. {apiError}</div>}
+        {apiError && <div className="banner banner-danger">{apiError}</div>}
 
         {activeNav === 'approvals' && (
           <ApprovalsScreen
@@ -767,10 +778,10 @@ export default function App() {
             onAddSomething={() => setShowCapture(true)}
             onGoPolicy={goPolicy}
             onOpenAudit={openAudit}
-            onOpenLedger={openLedger}
-            onScheduled={scheduled}
-            onOpenFollowUp={openFollowUp}
-            onOpenKnowledge={openKnowledge}
+            onOpenLedger={receiptApiEnabled ? undefined : openLedger}
+            onScheduled={receiptApiEnabled ? undefined : scheduled}
+            onOpenFollowUp={receiptApiEnabled ? undefined : openFollowUp}
+            onOpenKnowledge={receiptApiEnabled ? undefined : openKnowledge}
           />
         )}
 
@@ -794,6 +805,7 @@ export default function App() {
             onChanged={bump}
             onToast={showToast}
             onGoPolicy={goPolicy}
+            onOpenAudit={openAudit}
           />
         )}
         {activeNav === 'audit-policy' && (
@@ -804,7 +816,7 @@ export default function App() {
             focus={focusRecord}
             onToast={showToast}
             onAddSomething={() => setShowCapture(true)}
-            onOpenLedger={openLedger}
+            onOpenLedger={receiptApiEnabled ? undefined : openLedger}
           />
         )}
 
@@ -903,7 +915,11 @@ export default function App() {
             setShowCapture(false)
             openApproval(id)
           }}
-          onOpenLedger={() => {
+          onOpenAudit={(recordCode) => {
+            setShowCapture(false)
+            openAudit(recordCode)
+          }}
+          onOpenLedger={receiptApiEnabled ? undefined : () => {
             setShowCapture(false)
             setActiveNav('ledger')
           }}

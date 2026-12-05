@@ -104,6 +104,10 @@
   gap: 16px;
 }
 
+.st-telegram-intake .st-card-head {
+  flex-wrap: wrap;
+}
+
 .st-card-title {
   margin: 0;
   font: var(--text-section);

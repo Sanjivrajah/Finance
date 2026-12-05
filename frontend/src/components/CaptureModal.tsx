@@ -12,6 +12,7 @@ import {
   type CaptureResult,
   type MailStatus,
 } from '../api/client.ts'
+import { receiptApiEnabled } from '../api/receiptTransport'
 import { CapturePolicyVisual, type CaptureGatePhase } from './CapturePolicyVisual.tsx'
 import { Icon } from './Icon.tsx'
 import { VoiceRecorderOrb } from './RiveExtras.tsx'
@@ -41,10 +42,11 @@ interface Props {
   onClose: () => void
   onCaptured: () => void
   onOpenApproval: (approvalId: number) => void
-  onOpenLedger: () => void
+  onOpenLedger?: () => void
+  onOpenAudit: (recordCode: string) => void
 }
 
-export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger }: Props) {
+export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger, onOpenAudit }: Props) {
   const [mode, setMode] = useState<Mode>('file')
   const [rows, setRows] = useState<ResultRow[]>([])
   const [dragging, setDragging] = useState(false)
@@ -63,10 +65,11 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
   const [mailStatus, setMailStatus] = useState<MailStatus | null>(null)
   const [mailBusy, setMailBusy] = useState(false)
   const [mailNotice, setMailNotice] = useState<string | null>(null)
+  const [mailRecord, setMailRecord] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    fetchMailStatus()
+    fetchMailStatus(receiptApiEnabled)
       .then((st) => !cancelled && setMailStatus(st))
       .catch(() => {})
     return () => {
@@ -79,7 +82,7 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
     setBankError(null)
     setBankResult(null)
     try {
-      const res = await importBankCsv(file)
+      const res = await importBankCsv(file, receiptApiEnabled)
       setBankResult(res)
       onCaptured()
     } catch (err) {
@@ -292,7 +295,12 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
                       <div className="muted">Test a supplier emailing an invoice PDF straight into Finance.</div>
                     </>
                   )}
-                  {mailNotice && <div className="cap-mail-notice">{mailNotice}</div>}
+                  {mailNotice && <div className="cap-mail-notice" role="status">{mailNotice}</div>}
+                  {mailRecord && (
+                    <button type="button" className="link-btn" onClick={() => onOpenAudit(mailRecord)}>
+                      Open audit trail
+                    </button>
+                  )}
                 </div>
                 {mailStatus.inbound_polling ? (
                   <button
@@ -302,9 +310,11 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
                     onClick={() => {
                       setMailBusy(true)
                       setMailNotice(null)
-                      pollMailNow()
+                      setMailRecord(null)
+                      pollMailNow(receiptApiEnabled)
                         .then((r) => {
                           const filed = r.results.filter((x) => x.kind === 'intake' || x.kind === 'reply')
+                          if (receiptApiEnabled) setMailRecord(filed.flatMap((x) => x.captured_records ?? [])[0] ?? null)
                           setMailNotice(
                             filed.length
                               ? `Processed ${filed.length} new email${filed.length === 1 ? '' : 's'} — screens updated.`
@@ -326,9 +336,15 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
                     onClick={() => {
                       setMailBusy(true)
                       setMailNotice(null)
-                      simulateInboundEmail('supplier_invoice')
+                      setMailRecord(null)
+                      simulateInboundEmail('supplier_invoice', receiptApiEnabled)
                         .then((r) => {
+                          if (!r.ok) {
+                            setMailNotice(r.reason ?? 'Could not process the simulated email.')
+                            return
+                          }
                           const rec = r.captured_records?.[0]
+                          if (receiptApiEnabled) setMailRecord(rec ?? null)
                           setMailNotice(rec ? `Filed emailed invoice as ${rec}.` : 'Simulated email processed.')
                           onCaptured()
                         })
@@ -498,9 +514,11 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
                     {bankResult.audit.mismatches} don’t match
                   </span>
                 </span>
-                <button type="button" className="sa-btn sa-btn--sm" onClick={onOpenLedger}>
-                  Open Ledger
-                </button>
+                {onOpenLedger && (
+                  <button type="button" className="sa-btn sa-btn--sm" onClick={onOpenLedger}>
+                    Open Ledger
+                  </button>
+                )}
               </div>
             )}
           </div>
