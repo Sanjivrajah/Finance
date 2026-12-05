@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from typing import Any
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
@@ -48,9 +49,22 @@ def kind() -> str:
 
 
 def postgres_dsn(database_url: str) -> str:
-    """psycopg wants a plain libpq URL: ``postgresql+asyncpg://…`` → ``postgresql://…``."""
-    head, sep, rest = database_url.partition("://")
-    return f"{head.split('+', 1)[0]}{sep}{rest}" if sep else database_url
+    """Convert SQLAlchemy/asyncpg connection settings to a psycopg URL."""
+    scheme, separator, remainder = database_url.partition("://")
+    if not separator:
+        return database_url
+
+    dsn = f"{scheme.split('+', 1)[0]}://{remainder}"
+    url = urlsplit(dsn)
+    parameters = parse_qsl(url.query, keep_blank_values=True)
+    asyncpg_ssl_modes = [value for key, value in parameters if key == "ssl"]
+    if not asyncpg_ssl_modes:
+        return dsn
+
+    libpq_parameters = [(key, value) for key, value in parameters if key != "ssl"]
+    if not any(key == "sslmode" for key, _ in libpq_parameters):
+        libpq_parameters.append(("sslmode", asyncpg_ssl_modes[-1]))
+    return url._replace(query=urlencode(libpq_parameters, quote_via=quote)).geturl()
 
 
 async def open_postgres(database_url: str, *, setup_timeout: float = 20.0) -> None:

@@ -76,6 +76,24 @@ def test_engine_setting_is_normalised(monkeypatch) -> None:
     get_settings.cache_clear()
 
 
+def test_checkpoint_dsn_adapts_supabase_tls_for_psycopg() -> None:
+    from psycopg.conninfo import conninfo_to_dict
+
+    dsn = checkpoint.postgres_dsn(
+        "postgresql+asyncpg://finance:p%40ss@pooler.example:5432/postgres?ssl=require&application_name=finance%20agent"
+    )
+    settings = conninfo_to_dict(dsn)
+    assert settings["sslmode"] == "require"
+    assert settings["application_name"] == "finance agent"
+    assert settings["password"] == "p@ss"
+
+
+def test_checkpoint_dsn_preserves_explicit_sslmode() -> None:
+    dsn = "postgresql://finance@localhost/postgres?sslmode=verify-full"
+    assert checkpoint.postgres_dsn(dsn) == dsn
+    assert checkpoint.postgres_dsn(f"{dsn}&ssl=require") == dsn
+
+
 # ------------------------------------------------------------------------------------------------ capture graph
 
 
