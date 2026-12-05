@@ -109,7 +109,27 @@ const NAV_ITEMS: NavItem[] = [
 ]
 
 // Live SSE events that change what the screens show.
-const RECEIPT_REFRESH_EVENTS = new Set(['capture.processed', 'approval.created', 'approval.decided', 'audit.step'])
+const LIVE_REFRESH_EVENTS = new Set([
+  'capture.processed',
+  'approval.created',
+  'approval.decided',
+  'audit.step',
+  'chaser.follow_up',
+  'chaser.drafted',
+  'chaser.scheduled',
+  'chaser.undone',
+  'chaser.sent',
+  'chaser.failed',
+  'chaser.paid',
+  'chaser.resolved',
+  'chaser.completed',
+  'mail.received',
+  'mail.intake',
+  'mail.scheduled',
+  'mail.undone',
+  'mail.sent',
+  'mail.failed',
+])
 
 const LIVE_EVENTS = [
   'capture.processed',
@@ -266,7 +286,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null)
   const [toastOutcome, setToastOutcome] = useState<ToastOutcomeEvent | null>(null)
   const [sendingGap, setSendingGap] = useState(false)
-  const live = false
+  const [eventsConnected, setEventsConnected] = useState(false)
   const [collapsed, setCollapsed] = useState(isNarrow)
   const [navPulses, setNavPulses] = useState<Partial<Record<NavIconKind, number>>>({})
   const bumpNavPulse = useCallback((kind: NavIconKind) => {
@@ -324,12 +344,16 @@ export default function App() {
     }
   }, [refreshKey])
 
-  // Capture events update the same dock as the offline preview.
+  // Live events refresh the affected screens and update the same dock as the offline preview.
   useEffect(() => {
     const stream = receiptApiEnabled ? new EventSource('/api/events/stream') : null
+    if (stream) {
+      stream.onopen = () => setEventsConnected(true)
+      stream.onerror = () => setEventsConnected(false)
+    }
     const listeners = LIVE_EVENTS.map((name) => {
       const onEvent = () => {
-        if (stream && RECEIPT_REFRESH_EVENTS.has(name)) bump()
+        if (stream && LIVE_REFRESH_EVENTS.has(name)) bump()
         const meta = EVENT_PULSE[name]
         if (!meta) return
         setAgentPulse({ ...meta, at: Date.now() })
@@ -544,7 +568,7 @@ export default function App() {
   }, [pendingSend, showToast, bump])
   const pendingExpired = useCallback(() => {
     setPendingSend((current) => {
-      if (current) {
+      if (current && !receiptApiEnabled) {
         showToast(
           current.channel === 'telegram'
             ? 'Sent on Telegram.'
@@ -612,6 +636,11 @@ export default function App() {
 
   const openCount = workspace?.open_approvals ?? 0
   const followUpCount = workspace?.follow_ups_needing_you ?? 0
+  const isCorrespondenceScreen = activeNav === 'follow-ups' || activeNav === 'inbox'
+  const showsLocalData = receiptApiEnabled && (
+    isCorrespondenceScreen || showCapture || activeNav === 'approvals' || activeNav === 'audit-policy' ||
+    (activeNav === 'settings' && settingsTab === 'telegram')
+  )
 
   return (
     <MotionConfig reducedMotion="user">
@@ -724,7 +753,7 @@ export default function App() {
 
         <div className="sidebar-bottom">
           <AgentWorkforceDock
-            live={live}
+            live={eventsConnected}
             provider={health?.model_provider}
             pulse={agentPulse}
             voiceLive={voice.phase === 'live'}
@@ -760,8 +789,8 @@ export default function App() {
 
       <main className={`main-pane ${CANVAS_SCREENS.has(activeNav) ? 'main-canvas' : 'main-flush'}`}>
         <div className="finance-preview">
-          {receiptApiEnabled && (showCapture || activeNav === 'approvals' || activeNav === 'audit-policy' || (activeNav === 'settings' && settingsTab === 'telegram')) ? (
-            <span><strong>Local capture</strong> <span className="preview-explanation">· Saved to Postgres</span></span>
+          {showsLocalData ? (
+            <span><strong>{isCorrespondenceScreen ? 'Local data' : 'Local capture'}</strong> <span className="preview-explanation">· Saved to Postgres</span></span>
           ) : (
             <span><strong>Preview</strong> <span className="preview-explanation">· Sample data and simulated actions</span><span className="preview-short"> · Simulated</span></span>
           )}
@@ -779,8 +808,8 @@ export default function App() {
             onGoPolicy={goPolicy}
             onOpenAudit={openAudit}
             onOpenLedger={receiptApiEnabled ? undefined : openLedger}
-            onScheduled={receiptApiEnabled ? undefined : scheduled}
-            onOpenFollowUp={receiptApiEnabled ? undefined : openFollowUp}
+            onScheduled={scheduled}
+            onOpenFollowUp={openFollowUp}
             onOpenKnowledge={receiptApiEnabled ? undefined : openKnowledge}
           />
         )}
@@ -825,7 +854,7 @@ export default function App() {
             refreshKey={refreshKey}
             tab={missionTab}
             onTabChange={setMissionTab}
-            live={live}
+            live={false}
             onAddSomething={() => setShowCapture(true)}
             onNavigate={navigate}
             onOpenAudit={openAudit}

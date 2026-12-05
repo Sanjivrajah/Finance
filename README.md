@@ -4,7 +4,7 @@
 
 ## Project status
 
-The React preview covers the Finance web workspace with synthetic data. It runs with the API and Postgres stopped. Local development also runs receipt capture, approvals, and the audit trail against FastAPI and Postgres.
+The React preview covers the Finance web workspace with synthetic data. It runs with the API and Postgres stopped. Local development also runs receipt capture, approvals, the audit trail, Follow-ups, and Inbox against FastAPI and Postgres.
 
 ## Build roadmap
 
@@ -15,13 +15,13 @@ Each milestone should leave behind a runnable demo. Bring the database migration
 | 0. Local scaffold | Start Postgres, check `/api/health`, and open the web shell. |
 | 1. Capture and approvals | Upload a sample receipt, see the policy decision, and review the audit trail. |
 | 2. Bank reconciliation | Import a bank CSV, open matching proof in the Ledger, and review a mismatch. |
-| 3. Follow-ups and Telegram | Stage and approve a reminder, undo it, and see activity update live. |
+| 3. Follow-ups and Inbox | Stage and approve a reminder, undo it, and see delivery update live. Receive a supplier email and draft a reply. |
 | 4. Treasury | Forecast 14-, 30-, or 60-day cash runway and simulate collecting overdue invoices. |
 | 5. Voice CFO | Ask about cash runway and confirm a proposed action by voice or in the UI. |
 | 6. Company Brain | Cite company documents, learn from owner corrections, and resume a pending workflow after a restart. |
 | 7. iOS companion | Review approvals and cash runway and capture evidence from the companion app. |
 
-Track email, ledger editing, UI refinements, and runtime configuration as separate Jira tickets.
+Track ledger editing, UI refinements, and runtime configuration as separate Jira tickets.
 
 ## Run the web preview
 
@@ -61,9 +61,15 @@ Open [the web app](http://localhost:5173). Under **Settings → Local services**
 
 Use **Capture** to upload the PDFs in [`samples/`](samples/). The 99 Speed Mart receipt auto-posts, the faded Econsave receipt asks you to pick an amount, and the seeded Syarikat Maju duplicate is blocked. **Open** shows the decision and original document in Approvals. **Audit trail** shows the recorded steps. A repeat upload reuses the stored file and records a separate duplicate hold.
 
-`AUTO_SEED_DEMO=true` seeds an empty migrated database with synthetic workspace data. Keep the same `UPLOAD_DIR` (default `backend/uploads/` when starting the API from `backend/`) to retain the original files. With `VITE_RECEIPT_API=true`, Capture, Approvals, and Audit & Policy use the database. Other screens use preview data.
+`AUTO_SEED_DEMO=true` seeds an empty migrated database with synthetic workspace data. Keep the same `UPLOAD_DIR` (default `backend/uploads/` when starting the API from `backend/`) to retain the original files. With `VITE_RECEIPT_API=true`, Capture, Approvals, Audit & Policy, Follow-ups, and Inbox use the database. Other screens use preview data.
 
 The default database is the local Compose service. To use another database, export `DATABASE_URL` before running the API and Alembic. Use `backend/.env.example` as a reference for the connection format.
+
+### Follow-ups and Inbox
+
+With the default fake mail and Telegram providers, open **Follow-ups → Kedai Maju** to edit and approve a reminder. Select **Undo** within eight seconds to restore the draft. Approve again and let the window expire to see the fake delivery in the conversation and Audit trail.
+
+Start the API with `MAIL_SIMULATOR_ENABLED=true` to use **Inbox → Simulate incoming → Supplier invoice**. The incoming thread shows the attachment and captured record. Select **Ask AI to reply** to draft an editable response. Sending from Inbox uses the same eight-second Undo window. The API process runs the delivery dispatcher and any configured inbound pollers.
 
 ### Telegram capture
 

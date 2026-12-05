@@ -1,7 +1,7 @@
 """Reference read views used by the unchanged Telegram acceptance tests.
 
-Finance exposes these reads inside the test app while the Ledger, Follow-ups
-and dashboard remain on Finance's preview transport.
+Finance exposes these reads inside the test app while Ledger and the
+dashboard remain on Finance's preview transport.
 """
 
 from typing import Any, Literal
@@ -10,36 +10,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.core.clock import Clock, get_clock
 from backend.db import get_session
 from backend.models import DEFAULT_WORKSPACE_ID, AuditEvent, Transaction
-from backend.services import chaser as chaser_svc
-from backend.services import followups_view, ledger_view
+from backend.services import ledger_view
 
 router = APIRouter()
-
-
-Tab = Literal["ar_overdue", "missing_receipt", "supplier_dispute"]
-
-
-@router.get("/follow-ups")
-async def list_follow_ups(
-    tab: Tab = "ar_overdue", session: AsyncSession = Depends(get_session), clk: Clock = Depends(get_clock)
-) -> dict[str, Any]:
-    return await followups_view.list_tab(session, tab, now=clk.now())
-
-
-async def _detail(session: AsyncSession, fu_id: int, clk: Clock) -> dict[str, Any]:
-    try:
-        fu = await chaser_svc.get_follow_up(session, fu_id)
-    except chaser_svc.ChaserError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
-    return await followups_view.detail(session, fu, now=clk.now())
-
-
-@router.get("/follow-ups/{fu_id}")
-async def get_follow_up(fu_id: int, session: AsyncSession = Depends(get_session), clk: Clock = Depends(get_clock)) -> dict[str, Any]:
-    return await _detail(session, fu_id, clk)
 
 
 def _month(month: str | None) -> str | None:

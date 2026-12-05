@@ -735,10 +735,10 @@ export interface MailMessage {
   created_at: string | null
 }
 
-export const fetchMailStatus = (live = false) => request<MailStatus>('/api/mail/status', undefined, live)
+export const fetchMailStatus = (live?: boolean) => request<MailStatus>('/api/mail/status', undefined, live)
 export const fetchMailMessages = (limit = 30) =>
   request<{ messages: MailMessage[] }>(`/api/mail/messages?${new URLSearchParams({ limit: String(limit) })}`)
-export const pollMailNow = (live = false) => request<MailPollResult>('/api/mail/poll-now', { method: 'POST' }, live)
+export const pollMailNow = (live?: boolean) => request<MailPollResult>('/api/mail/poll-now', { method: 'POST' }, live)
 
 export type InboxTab = 'all' | 'inbox' | 'sent' | 'needs_ok'
 
@@ -901,7 +901,7 @@ export const sendInboxEmail = (payload: {
 export const undoMailSend = (approvalId: number) =>
   request<{ undone: boolean; approval_id: number }>(`/api/mail/send/${approvalId}/undo`, { method: 'POST' })
 
-export function simulateInboundEmail(sample: 'supplier_invoice' | 'duplicate_invoice' | 'lim_chong_receipt' | 'utility_bill', live = false) {
+export function simulateInboundEmail(sample: 'supplier_invoice' | 'duplicate_invoice' | 'lim_chong_receipt' | 'utility_bill', live?: boolean) {
   const form = new FormData()
   form.append('sample', sample)
   return request<EmailReplySimResult>('/api/mail/simulate/inbound', { method: 'POST', body: form }, live)
@@ -1399,7 +1399,7 @@ export const fetchScenarios = () => request<{ items: DemoScenario[] }>('/api/dem
 export const injectScenario = (key: DemoScenario['key']) => request<InjectResult>(`/api/demo/inject/${key}`, { method: 'POST' })
 
 /** Fake mode only: pretend staff replied on Telegram with the Lim Chong Hardware receipt. */
-export function simulateTelegramReceipt(live = false) {
+export function simulateTelegramReceipt(live = receiptApiEnabled) {
   const form = new FormData()
   form.append('role', 'staff')
   form.append('sample', 'lim_chong_receipt')

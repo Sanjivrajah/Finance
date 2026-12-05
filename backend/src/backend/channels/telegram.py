@@ -251,4 +251,5 @@ def set_telegram(client: TelegramClient | None) -> None:
 
 
 def is_fake() -> bool:
-    return get_settings().telegram_provider == "fake"
+    settings = get_settings()
+    return settings.telegram_simulator_enabled and settings.telegram_provider == "fake"
