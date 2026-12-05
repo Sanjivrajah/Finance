@@ -26,7 +26,7 @@ In a terminal, start the API with the demo seed and the two inbound simulators e
 
 ## Start the web app
 
-In another terminal, run these commands and open [let jer](http://localhost:5173).
+In another terminal, run these commands and open the [let jer workspace](http://localhost:5173/#mission-control). The [account landing page](http://localhost:5173/auth) previews email sign-in and sign-up.
 
 ```bash
 (cd frontend && npm ci && npm run dev)
@@ -40,7 +40,7 @@ curl --fail --silent --show-error http://localhost:8000/api/health
 
 A reachable database returns HTTP 200 with `status: ok` and `database: ready`. If the database is unavailable, the endpoint returns HTTP 503. Open [FastAPI's interactive reference](http://localhost:8000/docs) for request and response shapes. Try the [sample capture workflow](intake-and-approvals.md) once both services are ready.
 
-All screens use the API by default. Set `VITE_INVOICE_API=false` only for the standalone invoice design preview.
+Workspace screens use the API by default. Set `VITE_INVOICE_API=false` only for the standalone invoice design preview. The account forms run locally until you connect the [email and password API](../README.md#email-and-password-frontend).
 
 ## Runtime controls and demo data
 
