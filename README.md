@@ -13,6 +13,7 @@ The transaction ledger uses FastAPI and Postgres. Receipt extraction requires an
 | Live capture and review | The local API handles files, typed notes and voice notes, as well as approvals, policy settings, original evidence, and the audit trail. |
 | Live intake and matching | Import a bank statement CSV from Capture. With the channel enabled, file evidence from Telegram or email through the same capture flow. The import runs matching and returns a reconciliation summary. |
 | Live Follow-ups and Inbox | Review reminders, approve delivery, and undo sends within eight seconds. Read incoming mail and draft editable replies. |
+| Live Voice CFO | Open **Ask Finance** for a cash forecast, pending approvals, or a reminder draft. Confirm by voice, typing, or clicking the card. Scheduled reminders have an eight-second Undo window. |
 | Live Invoice Design | Save templates and drafts, preview branded PDFs, and send invoices with an eight-second Undo window. Invoice requests in **Ask Finance** require confirmation. |
 | Live Mission Control and Treasury | See the briefing, Needs you, and live agent activity. In Cashflow, view bank actuals or open **Projection** to forecast cash, edit commitments, and simulate collections. |
 | Live Ledger | Browse posted records, inspect reconciliation and supporting evidence, and edit eligible records. |
@@ -24,6 +25,8 @@ Start the API and Postgres using [Local development](docs/local-development.md).
 ```bash
 (cd frontend && npm ci && npm run dev)
 ```
+
+Set `VOICE_PROVIDER=fake` on the API for typed Voice CFO sessions without credentials. Use `openai` for Realtime or `live` for GPT-Live with a configured OpenAI key. Ask Finance uses `/api/voice`. Set `FINANCE_INVOICE_WORKER=1` for invoice delivery and the invoice-specific `/api/invoices/voice` endpoints.
 
 Open [Finance](http://localhost:5173). Select **Capture** to add evidence or **Ask Finance** to open the assistant.
 
@@ -41,7 +44,7 @@ For the live demo, follow [Local development](docs/local-development.md) to star
 
 ## Roadmap
 
-Upcoming slices cover Voice CFO confirmations and Company Knowledge. The iOS companion is planned. Track implementation scope on the [Jira board](https://forge-testing-jt.atlassian.net/jira/software/projects/OH/boards/35).
+An upcoming slice covers Company Knowledge. The iOS companion is planned. Track implementation scope on the [Jira board](https://forge-testing-jt.atlassian.net/jira/software/projects/OH/boards/35).
 
 ## Deployment entry points
 
