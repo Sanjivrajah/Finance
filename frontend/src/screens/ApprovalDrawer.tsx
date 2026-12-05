@@ -179,7 +179,7 @@ export function ApprovalDrawer({
   const primaryDisabled = busy || amountInvalid || draftInvalid || (isBlocked && reason.trim().length < 3)
 
   const docSub = docWarning ? null : `via ${a.channel ?? 'web'} · ${formatDay(a.created_at)} ${formatTime(a.created_at)}`
-  const ruleText = a.rule.order_index ? `#${a.rule.order_index} ${a.rule.name}` : 'Anything else → wait for you'
+  const ruleText = a.rule.order_index ? `#${a.rule.order_index} ${a.rule.name}` : a.rule.name
   const showProof = a.agent_name === 'Auditor' && a.transaction_id != null && !!onOpenLedger
   const showFollowUp = a.follow_up_id != null && !!onOpenFollowUp
 

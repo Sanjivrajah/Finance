@@ -69,6 +69,7 @@ async def test_rule_edits_change_live_capture_outcome(client: httpx.AsyncClient,
 async def test_rule_validation(client: httpx.AsyncClient) -> None:
     big = await _rule(client, "big_amounts")
     assert (await client.put(f"/api/policy/rules/{big['id']}", json={"params": {"over_sen": -5}})).status_code == 422
+    assert (await client.put(f"/api/policy/rules/{big['id']}", json={"params": {"over_sen": 100.5}})).status_code == 422
     assert (await client.put(f"/api/policy/rules/{big['id']}", json={"params": {"pct": 5}})).status_code == 422
     assert (await client.put(f"/api/policy/rules/{big['id']}", json={})).status_code == 400
     assert (await client.put("/api/policy/rules/9999", json={"enabled": False})).status_code == 404
@@ -135,6 +136,20 @@ async def test_audit_events_are_append_only(session) -> None:
 
 async def test_demo_reset_is_unavailable(client: httpx.AsyncClient) -> None:
     assert (await client.post("/api/demo/reset")).status_code == 404
+
+
+async def test_lower_confidence_threshold_still_requires_amount_selection(client: httpx.AsyncClient) -> None:
+    small = await _rule(client, "confident_and_small")
+    update = await client.put(f"/api/policy/rules/{small['id']}", json={"params": {"min_confidence": 0.5}})
+    assert update.status_code == 200
+    before = update.json()["simulation"]
+    response = await client.post("/api/capture/file", files={"file": sample_pdf("econsave_faded")})
+    assert response.status_code == 200
+    capture = response.json()
+    assert (capture["tier"], capture["status"], capture["approval"]["action_type"]) == ("amber", "pending", "pick_amount")
+    after = (await client.get("/api/policy/simulation")).json()
+    assert after["waits_for_you"] == before["waits_for_you"] + 1
+    assert after["automatic"] == before["automatic"]
 
 
 async def test_capture_decision_is_searchable_and_exportable(client: httpx.AsyncClient) -> None:

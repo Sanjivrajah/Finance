@@ -11,6 +11,7 @@ from backend.config import Settings
 from backend.models import Approval, AuditEvent, BankLine, PolicyRule, ProofLink, Transaction
 from backend.seed_ledger import statement_csv
 from backend.services import bank as bank_svc
+from backend.services import policy_store
 from backend.services.matcher import LineView, Match, TxnView
 from backend.testing import ledger_pdf, sample_pdf
 from susunai_agents import auditor as auditor_mod
@@ -136,8 +137,15 @@ async def test_editing_the_rm_1_tolerance_changes_what_counts_as_a_mismatch(sess
     (await _rule(session, "three_way_mismatch")).params_json = {"max_diff_sen": 25_000}  # RM 250
     (await _rule(session, "price_creep")).params_json = {"pct": 50.0}
     await session.commit()
-    code, _ = await _capture_sri(session)  # RM 200 gap, +22%: inside both new limits
-    assert (await _txn(session, code)).proof_status == "quote_bill_bank"  # inside the edited limits → no mismatch
+    code, approval_id = await _capture_sri(session)  # RM 200 gap, +22%: inside both new limits
+    assert (await _txn(session, code)).proof_status == "quote_bill_bank"
+    before = await policy_store.simulate_history(session, await policy_store.load_rule_specs(session))
+    (await _rule(session, "three_way_mismatch")).params_json = {"max_diff_sen": 100}
+    after = await policy_store.simulate_history(session, await policy_store.load_rule_specs(session))
+    assert after["held_back"] > before["held_back"]
+    approval = await session.get(Approval, approval_id)
+    assert approval.payload_json["facts"]["three_way_diff_sen"] == 20_000
+    assert approval.status == "pending"
 
 
 async def test_bank_paid_less_than_the_invoice_without_a_quotation(session) -> None:

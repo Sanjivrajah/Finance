@@ -576,7 +576,7 @@ async def create_message_approval(
     txn = await txn_of(session, fu)
     specs = await policy_store.load_rule_specs(session, fu.workspace_id)
     external = fu.tab != "missing_receipt"  # staff nudges are internal, but still wait for you in v1
-    facts = PolicyFacts(amount_sen=fu.amount_sen, confidence=1.0, is_external_message=external)
+    facts = PolicyFacts(amount_sen=fu.amount_sen, confidence=1.0, is_external_message=external, requires_owner_input=True)
     decision = evaluate_policy(facts, rules=specs)
     # A message sent on your behalf is never automatic — even if rule #4 was switched off.
     tier = "red" if decision.tier == "red" else "amber"

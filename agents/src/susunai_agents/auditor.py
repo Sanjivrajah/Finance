@@ -913,10 +913,10 @@ class AuditorAgent:
 
         if variance.mismatch:
             summary.mismatches += 1
-            await self._hold(session, txn, variance, quote_art, invoice_art, note, specs, clock, publish, summary, terms)
+        await self._apply_proof_policy(session, txn, variance, quote_art, invoice_art, note, specs, clock, publish, summary, terms)
         return True
 
-    async def _hold(
+    async def _apply_proof_policy(
         self,
         session: AsyncSession,
         txn: Transaction,
@@ -930,13 +930,32 @@ class AuditorAgent:
         summary: AuditSummary,
         terms: dict[str, Any] | None = None,
     ) -> None:
+        stmt = (
+            select(Approval)
+            .where(
+                Approval.transaction_id == txn.id,
+                Approval.status.in_(("pending", "blocked", "auto_posted")),
+                Approval.action_type.in_(("post_transaction", "pick_amount", "confirm_duplicate")),
+            )
+            .order_by(Approval.status == "auto_posted", Approval.id)
+            .limit(1)
+        )
+        approval = (await session.execute(stmt)).scalar_one_or_none()
+        payload = approval.payload_json if approval else {}
+        confidence = approval.confidence if approval and approval.confidence is not None else 1.0
         facts = PolicyFacts(
             amount_sen=txn.amount_sen,
-            confidence=1.0,
-            is_duplicate=False,
+            confidence=confidence,
+            is_duplicate=bool(payload.get("duplicate_of")),
+            requires_owner_input=bool(payload.get("alternatives_sen")),
             three_way_diff_sen=variance.total_diff_sen,
             unit_price_variance_pct=max(variance.unit_price_variance_pct, 0.0),
         )
+        # Replay uses the observed proof totals even when today's limits tolerate the difference.
+        if approval is not None:
+            approval.payload_json = {**payload, "facts": facts.to_dict()}
+        if not variance.mismatch or payload.get("rule_key") == "possible_duplicate":
+            return
         decision = evaluate_policy(facts, rules=specs)
         if decision.rule_key in ("fallback", "confident_and_small"):
             return  # the owner switched the mismatch rules off: it is still shown, but nothing is held
@@ -950,25 +969,12 @@ class AuditorAgent:
         status = "blocked" if decision.tier == "red" else "pending"
         payload_update = {
             "facts": facts.to_dict(),
-            "rule_key": decision.rule_key,
+            **decision.approval_metadata(),
             "proof_note": note,
             "variance": variance.to_dict(),
             # Slice 6b: the citation in the note, for the source pill (empty when nothing was cited this time)
             "knowledge_used": [{**terms, "used_for": "note"}] if terms else [],
         }
-        stmt = (
-            select(Approval)
-            .where(
-                Approval.transaction_id == txn.id,
-                Approval.status.in_(("pending", "blocked")),
-                Approval.action_type.in_(("post_transaction", "pick_amount")),
-            )
-            .order_by(Approval.id)
-            .limit(1)
-        )
-        approval = (await session.execute(stmt)).scalar_one_or_none()
-        if approval is not None and (approval.payload_json or {}).get("rule_key") == "possible_duplicate":
-            return  # an existing duplicate hold is already Red; the comparison step records the rest
         if approval is None:
             approval = Approval(
                 workspace_id=self.workspace_id,
@@ -981,13 +987,17 @@ class AuditorAgent:
                 rationale=note,
                 action_type="post_transaction",
                 payload_json={"fields": [], **payload_update},
-                confidence=1.0,
+                confidence=confidence,
                 matched_rule_id=decision.rule_id,
             )
             if clock.at is not None:
                 approval.created_at = clock.tick() or clock.at
             session.add(approval)
         else:
+            if approval.status == "auto_posted":
+                approval.decided_at = None
+                approval.decided_by = None
+                approval.decided_via = None
             approval.agent_name = ACTOR
             approval.tier = decision.tier
             approval.status = status
@@ -995,7 +1005,6 @@ class AuditorAgent:
             approval.subtitle = subtitle[:300]
             approval.rationale = note
             approval.matched_rule_id = decision.rule_id
-            approval.confidence = 1.0
             approval.payload_json = {**(approval.payload_json or {}), **payload_update}
         txn.approval_status = decision.approval_status
         await session.flush()
