@@ -8,6 +8,16 @@
 - Keep the initial build local-first. Defer MyInvois, enterprise approval chains, and production infrastructure unless the ticket explicitly includes them.
 - Read [AWS.md](AWS.md) before working on AWS. The Finance repository instructions take precedence.
 
+## Working with Codex
+
+- **Plan the change.** Give Codex the owner’s goal and a concrete example. Ask it to trace the existing flow and draft observable acceptance criteria for the Jira ticket. The team decides the intended behavior.
+- **Implement and debug.** Give Codex the ticket and a dedicated worktree when another ticket is in progress. For a defect, reproduce it with synthetic data, follow the request across the affected packages, and use the same input to verify the fix.
+- **Verify and review.** Have Codex run the checks below and prepare the pull request. For each acceptance criterion, identify a test or demo step and report its observed result. A teammate reviews the diff and verification evidence and decides when to merge.
+
+For example, to check receipt approvals, give Codex this task on a fresh seeded workspace:
+
+> Upload the [faded Econsave receipt](samples/econsave-faded-receipt.pdf) through Capture. Check that the receipt waits for owner review. In Approvals, select one of the proposed amounts, then find that choice in the audit trail. Report what happened at each step.
+
 ## Git and Jira
 
 Track work in Jira project `OH` on [Jira board 35](https://forge-testing-jt.atlassian.net/jira/software/projects/OH/boards/35). Branch from `main` using `<type>/OH-<number>`. Use a lowercase branch type, uppercase `OH`, and the number from your assigned ticket. The table shows the supported branch types.
