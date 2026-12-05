@@ -395,7 +395,7 @@ class AuditorAgent:
             dirty: dict[int, None] = dict.fromkeys(hint_txn_ids)
             dirty.update(dict.fromkeys(await self._match_lines(session, specs, clock, publish, summary)))
             for txn_id in dirty:
-                txn = await session.get(Transaction, txn_id)
+                txn = await session.get(Transaction, txn_id, with_for_update=True, populate_existing=True)
                 if txn is None or txn.workspace_id != self.workspace_id:
                     continue
                 summary.record_codes.add(txn.record_code)
@@ -464,7 +464,8 @@ class AuditorAgent:
             if m is None:
                 leftovers.append(line)
                 continue
-            await self._link(session, [line], m, clock, publish, summary)
+            if not await self._link(session, [line], m, clock, publish, summary):
+                continue
             remaining = [t for t in remaining if t.id != m.txn_id]
             touched.append(m.txn_id)
 
@@ -490,7 +491,8 @@ class AuditorAgent:
                 picked = [by_id[i] for i in m.line_ids if i in by_id and i not in taken]
                 if len(picked) != len(m.line_ids) or m.txn_id not in {t.id for t in remaining}:
                     continue
-                await self._link(session, picked, m, clock, publish, summary)
+                if not await self._link(session, picked, m, clock, publish, summary):
+                    continue
                 taken.update(m.line_ids)
                 remaining = [t for t in remaining if t.id != m.txn_id]
                 touched.append(m.txn_id)
@@ -510,14 +512,19 @@ class AuditorAgent:
         clock: _Clock,
         publish: bool,
         summary: AuditSummary,
-    ) -> None:
+    ) -> bool:
         txn = await session.get(Transaction, match.txn_id)
         assert txn is not None
-        retired: list[Transaction] = []
+        previous_ids = {line.matched_transaction_id for line in lines if line.matched_transaction_id is not None}
+        retired = []
+        for previous_id in sorted(previous_ids):
+            previous = await session.get(Transaction, previous_id, with_for_update=True, populate_existing=True)
+            if previous is None or not reconcile.is_bank_derived(previous) or previous.approval_status == "merged":
+                return False
+            if await reconcile.owner_proof_links(session, previous.id):
+                return False
+            retired.append(previous)
         for line in lines:
-            previous = await session.get(Transaction, line.matched_transaction_id) if line.matched_transaction_id else None
-            if previous is not None and reconcile.is_bank_derived(previous):
-                retired.append(previous)
             line.matched_transaction_id = txn.id
             line.match_method = match.method
             line.match_confidence = match.confidence
@@ -566,6 +573,7 @@ class AuditorAgent:
         for old in retired:
             await self._retire(session, old, txn, clock, publish)
             summary.merged += 1
+        return True
 
     async def _retire(
         self, session: AsyncSession, old: Transaction, into: Transaction, clock: _Clock, publish: bool
@@ -774,24 +782,30 @@ class AuditorAgent:
     ) -> bool:
         doc = await reconcile.get_document(session, txn.document_id)
         lines = await reconcile.lines_for(session, txn.id)
-        bank_total = sum(ln.amount_sen for ln in lines) if lines else None
-        has_invoice = doc is not None and doc.kind not in ("bank_slip", "text_note", "voice_note")
+        owner_links = await reconcile.owner_proof_links(session, txn.id)
+        invoice_art, invoice_doc = await reconcile.invoice_proof(session, txn, doc, owner_links.get("invoice"))
+        slip = bool(doc and doc.kind == "bank_slip")
+        bank_total = sum(ln.amount_sen for ln in lines) if lines else (txn.amount_sen if slip and invoice_art else None)
 
         quote_txn: Transaction | None = None
-        if has_invoice:
+        owner_quote = owner_links.get("quotation")
+        if owner_quote:
+            quote_art = reconcile.artifact_from_link(owner_quote)
+        elif invoice_art:
             link = await reconcile.quotation_link(session, txn.id)
             if link is not None:
                 quote_txn = await reconcile.quotation_txn_for_link(session, link)
                 if quote_txn is not None and quote_txn.approval_status in reconcile.HIDDEN_STATUSES:
                     quote_txn = None
             if quote_txn is None:
-                quote_txn = await reconcile.find_quotation(session, txn, doc, self.workspace_id)
+                quote_txn = await reconcile.find_quotation(session, txn, invoice_doc, self.workspace_id)
+            quote_doc = await reconcile.get_document(session, quote_txn.document_id) if quote_txn else None
+            quote_art = reconcile.artifact_from_txn("quotation", quote_txn, quote_doc) if quote_txn else None
+        else:
+            quote_art = None
         if quote_txn is not None:
             summary.record_codes.add(quote_txn.record_code)
-        quote_doc = await reconcile.get_document(session, quote_txn.document_id) if quote_txn else None
-        quote_art = reconcile.artifact_from_txn("quotation", quote_txn, quote_doc) if quote_txn else None
-        invoice_art = reconcile.artifact_from_txn("invoice", txn, doc) if has_invoice else None
-        accepted = has_invoice and await reconcile.was_accepted(session, txn.id, txn.amount_sen)
+        accepted = invoice_art is not None and await reconcile.was_accepted(session, txn.id, invoice_art.total_sen)
 
         tol = int(param_of(specs, "three_way_mismatch", "max_diff_sen", 100))
         creep = float(param_of(specs, "price_creep", "pct", 10.0))
@@ -800,13 +814,14 @@ class AuditorAgent:
             if invoice_art
             else None
         )
+        proof_doc = invoice_doc if invoice_art else doc
         status = proof.derive_proof_status(
-            has_file=bool(doc and doc.file_path),
-            doc_kind=doc.kind if doc else None,
+            has_file="invoice" in owner_links or bool(proof_doc and proof_doc.file_path),
+            doc_kind=proof_doc.kind if proof_doc else None,
             is_bank_derived=False,
             direction=txn.direction,
-            has_bank=bool(lines),
-            has_quote=quote_txn is not None,
+            has_bank=bank_total is not None,
+            has_quote=quote_art is not None,
             mismatch=bool(variance and variance.mismatch),
         )
         signature = {
@@ -814,7 +829,7 @@ class AuditorAgent:
             "quotation": quote_txn.id if quote_txn else None,
             "bank_lines": [ln.id for ln in lines],
             "bank_total": bank_total,
-            "invoice_total": txn.amount_sen,
+            "invoice_total": invoice_art.total_sen if invoice_art else txn.amount_sen,
             "quote_total": quote_art.total_sen if quote_art else None,
             "unit_prices": [invoice_art.unit_price_sen if invoice_art else None, quote_art.unit_price_sen if quote_art else None],
             "accepted": bool(accepted),
@@ -830,8 +845,7 @@ class AuditorAgent:
             if await reconcile.last_signature(session, txn.id) == signature and txn.proof_status == status:
                 return False
 
-        slip = bool(doc and doc.kind == "bank_slip")
-        link_art = invoice_art if has_invoice else (reconcile.artifact_from_txn("bank_slip", txn, doc) if slip and doc else None)
+        link_art = reconcile.artifact_from_txn("bank_slip", txn, doc) if slip else invoice_art
         await reconcile.rebuild_links(
             session,
             txn,

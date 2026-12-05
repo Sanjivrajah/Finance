@@ -88,7 +88,7 @@ async def patch_transaction(
     return {"detail": await ledger_view.detail(session, txn), "changes": changes}
 
 
-async def _store_adjustment_file(session: AsyncSession, upload: UploadFile) -> Document:
+async def _proof_file(upload: UploadFile, *, kind: str) -> Document:
     declared = (upload.content_type or "").split(";")[0].strip().lower()
     media_type = declared
     if media_type not in ledger.ALLOWED_FILE_TYPES:
@@ -109,21 +109,42 @@ async def _store_adjustment_file(session: AsyncSession, upload: UploadFile) -> D
     if not ledger.sniff_matches(media_type, data):
         raise HTTPException(status_code=415, detail="That file doesn't look like a real JPEG, PNG, WebP or PDF.")
 
-    filename = ledger.safe_filename(upload.filename, fallback=f"adjustment{ledger.ALLOWED_FILE_TYPES[media_type]}")
+    filename = ledger.safe_filename(upload.filename, fallback=f"{kind}{ledger.ALLOWED_FILE_TYPES[media_type]}")
     digest = ledger.sha256_hex(data)
     rel_path = ledger.store_file(data, filename, digest)
-    doc = Document(
+    return Document(
         workspace_id=current_workspace(),
-        kind="credit_note",
+        kind=kind,
         channel="web",
         filename=filename,
         media_type=media_type,
         file_path=rel_path,
         sha256=digest,
     )
-    session.add(doc)
-    await session.flush()
-    return doc
+
+
+@router.put("/transactions/{txn_id}/proof/{role}")
+async def save_transaction_proof(
+    txn_id: int,
+    role: Literal["quotation", "invoice"],
+    total_sen: int = Form(gt=0, le=9_007_199_254_740_991),
+    reference_no: str | None = Form(default=None, max_length=80),
+    date: date_type | None = Form(default=None),
+    file: UploadFile | None = File(default=None),
+    session: AsyncSession = Depends(get_session),
+) -> Any:
+    await _txn(session, txn_id)
+    attachment = await _proof_file(file, kind=role) if file is not None else None
+    try:
+        txn = await proof_actions.save_evidence(
+            session, txn_id, role=role, reference_no=reference_no, doc_date=date, total_sen=total_sen, attachment=attachment
+        )
+        await commit_and_publish(session)
+    except proof_actions.ProofActionError as exc:
+        discard_pending(session)
+        await session.rollback()
+        return _error(exc)
+    return {"detail": await ledger_view.detail(session, txn)}
 
 
 @router.post("/transactions/{txn_id}/adjustments")
@@ -141,7 +162,9 @@ async def create_transaction_adjustment(
     parent = await _txn(session, txn_id)
     doc: Document | None = None
     if file is not None and (file.filename or file.content_type):
-        doc = await _store_adjustment_file(session, file)
+        doc = await _proof_file(file, kind="credit_note")
+        session.add(doc)
+        await session.flush()
     try:
         adj = await ledger_edit.post_transaction_adjustment(
             session,

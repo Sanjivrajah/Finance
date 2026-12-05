@@ -2,3 +2,5 @@
 # test_treasury.py: `include_fixes="..."` query params trip the generic-api-key rule.
 649dd8ab83ca1883ae1722ab910b208d04030410:backend/tests/test_treasury.py:generic-api-key:272
 649dd8ab83ca1883ae1722ab910b208d04030410:backend/tests/test_treasury.py:generic-api-key:278
+9bf29301e14d26ab8b8db20514539d3b33b17f07:backend/tests/test_treasury.py:generic-api-key:277
+9bf29301e14d26ab8b8db20514539d3b33b17f07:backend/tests/test_treasury.py:generic-api-key:283

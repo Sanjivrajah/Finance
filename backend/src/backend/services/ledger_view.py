@@ -23,6 +23,7 @@ from backend.services.policy_store import load_rule_specs, param_of
 from backend.services.proof import (
     PROOF_FOUND,
     PROOF_LABELS,
+    PROOF_REVIEW_RULES,
     PROOF_TONES,
     Artifact,
     Variance,
@@ -281,10 +282,11 @@ class ProofState:
     txn: Transaction
     doc: Document | None
     lines: list[BankLine]
-    quote_txn: Transaction | None
     quote_doc: Document | None
     quote: Artifact | None
+    invoice_doc: Document | None
     invoice: Artifact | None
+    owner_links: dict[str, ProofLink]
     bank: Artifact | None
     bank_total: int | None
     variance: Variance | None
@@ -293,19 +295,39 @@ class ProofState:
     specs: list[RuleSpec]
     is_slip: bool
 
+    def status(self, *, accepted: bool = False) -> str:
+        if self.invoice is None:
+            return self.txn.proof_status
+        return derive_proof_status(
+            has_file="invoice" in self.owner_links or bool(self.invoice_doc and self.invoice_doc.file_path),
+            doc_kind=self.invoice_doc.kind if self.invoice_doc else None,
+            is_bank_derived=False,
+            direction=self.txn.direction,
+            has_bank=self.bank_total is not None,
+            has_quote=self.quote is not None,
+            mismatch=bool(self.variance and self.variance.mismatch and not accepted),
+        )
+
 
 async def load_proof(session: AsyncSession, txn: Transaction, specs: list[RuleSpec] | None = None) -> ProofState:
     specs = specs if specs is not None else await load_rule_specs(session, txn.workspace_id)
     doc = await reconcile.get_document(session, txn.document_id)
     lines = await reconcile.lines_for(session, txn.id)
-    qlink = await reconcile.quotation_link(session, txn.id)
-    quote_txn = await reconcile.quotation_txn_for_link(session, qlink) if qlink else None
-    quote_doc = await reconcile.get_document(session, quote_txn.document_id) if quote_txn else None
-    quote = reconcile.artifact_from_txn("quotation", quote_txn, quote_doc) if quote_txn else None
-    has_invoice = doc is not None and doc.kind not in ("bank_slip", "text_note", "voice_note")
-    invoice = reconcile.artifact_from_txn("invoice", txn, doc) if has_invoice else None
-    bank_total = sum(ln.amount_sen for ln in lines) if lines else None
-    accepted = has_invoice and await reconcile.was_accepted(session, txn.id, txn.amount_sen)
+    owner_links = await reconcile.owner_proof_links(session, txn.id)
+    owner_quote = owner_links.get("quotation")
+    quote_txn = None
+    if owner_quote:
+        quote_doc = await reconcile.get_document(session, owner_quote.document_id)
+        quote = reconcile.artifact_from_link(owner_quote)
+    else:
+        qlink = await reconcile.quotation_link(session, txn.id)
+        quote_txn = await reconcile.quotation_txn_for_link(session, qlink) if qlink else None
+        quote_doc = await reconcile.get_document(session, quote_txn.document_id) if quote_txn else None
+        quote = reconcile.artifact_from_txn("quotation", quote_txn, quote_doc) if quote_txn else None
+    invoice, invoice_doc = await reconcile.invoice_proof(session, txn, doc, owner_links.get("invoice"))
+    is_slip = bool(doc and doc.kind == "bank_slip")
+    bank_total = sum(ln.amount_sen for ln in lines) if lines else (txn.amount_sen if is_slip and invoice else None)
+    accepted = invoice is not None and await reconcile.was_accepted(session, txn.id, invoice.total_sen)
     variance = (
         compute_variance(
             quote,
@@ -326,9 +348,11 @@ async def load_proof(session: AsyncSession, txn: Transaction, specs: list[RuleSp
             + f". It is now treated as matching the quotation ({rm_short(abs(variance.quote_vs_invoice_sen))} more)."
         )
     elif variance is not None:
-        note = await reconcile.last_note(session, txn.id) or explain_variance(
+        note = (None if owner_links else await reconcile.last_note(session, txn.id)) or explain_variance(
             variance, counterparty=txn.counterparty_name, quote=quote, invoice=invoice, bank_total_sen=bank_total
         )
+    elif quote is not None:
+        note = "The quotation is on file. Add an invoice to compare the totals."
     elif reconcile.is_bank_derived(txn) and txn.direction == "out":
         note = (
             "This payment left your bank but no quotation, invoice or receipt matches it yet. "
@@ -342,17 +366,18 @@ async def load_proof(session: AsyncSession, txn: Transaction, specs: list[RuleSp
         txn=txn,
         doc=doc,
         lines=lines,
-        quote_txn=quote_txn,
         quote_doc=quote_doc,
         quote=quote,
+        invoice_doc=invoice_doc,
         invoice=invoice,
+        owner_links=owner_links,
         bank=reconcile.bank_artifact(lines),
         bank_total=bank_total,
         variance=variance,
         accepted=bool(accepted),
         note=note,
         specs=specs,
-        is_slip=bool(doc and doc.kind == "bank_slip"),
+        is_slip=is_slip,
     )
 
 
@@ -426,7 +451,8 @@ def _card_bank(state: ProofState) -> dict[str, Any]:
         rows.append({"label": "Payments", "value": str(len(state.lines))})
     total = state.bank_total if first is not None else state.txn.amount_sen
     # Outlined only when the bank disagrees with the invoice (the quotation↔invoice gap outlines the invoice card).
-    flagged = bool(state.variance and not state.accepted and abs(state.variance.bank_vs_invoice_sen) > 100)
+    tolerance = int(param_of(state.specs, "three_way_mismatch", "max_diff_sen", 100))
+    flagged = bool(state.variance and not state.accepted and abs(state.variance.bank_vs_invoice_sen) > tolerance)
     method = first.description.split(" ")[0].title() if first else "Bank"
     return {
         "role": "bank_slip",
@@ -451,7 +477,8 @@ def _connectors(state: ProofState) -> dict[str, str | None]:
         quote_invoice = "mismatch" if (v.mismatch and (abs(v.quote_vs_invoice_sen) > 0 or v.unit_price_variance_pct > 0)) else "ok"
     if state.bank_total is not None:
         base = state.invoice.total_sen if state.invoice else state.txn.amount_sen
-        invoice_bank = "ok" if base is not None and abs(state.bank_total - base) <= 100 else "mismatch"
+        tolerance = int(param_of(state.specs, "three_way_mismatch", "max_diff_sen", 100))
+        invoice_bank = "ok" if base is not None and abs(state.bank_total - base) <= tolerance else "mismatch"
     return {"quote_invoice": quote_invoice, "invoice_bank": invoice_bank}
 
 
@@ -488,9 +515,9 @@ async def detail(session: AsyncSession, txn: Transaction) -> dict[str, Any]:
     else:
         pill = {"label": PROOF_LABELS.get(t.proof_status, t.proof_status), "tone": PROOF_TONES.get(t.proof_status, "neutral")}
 
-    inv_card = _card_doc("invoice", state.invoice, state.doc if not state.is_slip else None, bool(v and v.mismatch and any(r.invoice.flag for r in v.rows)))
+    inv_card = _card_doc("invoice", state.invoice, state.invoice_doc, bool(v and v.mismatch and any(r.invoice.flag for r in v.rows)))
     quote_card = _card_doc("quotation", state.quote, state.quote_doc, False)
-    file_doc = state.doc if state.doc and state.doc.file_path else (state.quote_doc if state.quote_doc and state.quote_doc.file_path else None)
+    file_doc = next((doc for doc in (state.invoice_doc, state.doc, state.quote_doc) if doc and doc.file_path), None)
 
     adj_rows = list(
         (
@@ -560,7 +587,7 @@ async def detail(session: AsyncSession, txn: Transaction) -> dict[str, Any]:
         "variance": v.to_dict() if v else None,
         "note": state.note,
         # Slice 6b: the company knowledge the note cites (source pill in the Proof check drawer)
-        "knowledge_used": (await reconcile.last_knowledge(session, t.id)) if v is not None and not state.accepted else [],
+        "knowledge_used": (await reconcile.last_knowledge(session, t.id)) if v is not None and not state.accepted and not state.owner_links else [],
         "accepted": state.accepted,
         "approval": (
             {
@@ -578,7 +605,12 @@ async def detail(session: AsyncSession, txn: Transaction) -> dict[str, Any]:
                 "amount_sen": amount,
                 "pending_approval_id": credit_pending.id if credit_pending else None,
             },
-            "accept_price": {"available": bool(v and v.mismatch and not state.accepted)},
+            "accept_price": {
+                "available": bool(v and v.mismatch and not state.accepted),
+                "approves_held_entry": open_primary is not None and (
+                    not state.owner_links or (open_primary.payload_json or {}).get("rule_key") in PROOF_REVIEW_RULES
+                ),
+            },
             "open_file": _doc_ref(file_doc),
         },
         "missing_receipt": t.proof_status == "missing_receipt",
@@ -630,14 +662,14 @@ async def export_ledger(
                 safe_cell(row["reference_no"]),
                 safe_cell(state.lines[0].reference if state.lines else ""),
                 row["source"],
-                state.quote.ref if state.quote else "",
-                state.invoice.ref if state.invoice else "",
+                safe_cell(state.quote.ref if state.quote else None),
+                safe_cell(state.invoice.ref if state.invoice else None),
                 money_str(diff) if diff else "",
                 row.get("adjusts_record_code") or "",
                 safe_cell(state.note if v and v.deviates else ""),
             ]
         )
-        for doc in (state.doc, state.quote_doc):
+        for doc in (state.invoice_doc, state.quote_doc, state.doc):
             if doc is not None and doc.file_path:
                 proofs.append((row["record_code"], doc))
     csv_bytes = ("\ufeff" + out.getvalue()).encode("utf-8")

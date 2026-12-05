@@ -28,6 +28,7 @@ PROOF_TONES = {
     "receipt_only": "neutral",
 }
 PROOF_FOUND = ("quote_bill_bank", "bill_bank", "bank_only")
+PROOF_REVIEW_RULES = ("three_way_mismatch", "price_creep")
 
 
 def rm(sen: int | float) -> str:

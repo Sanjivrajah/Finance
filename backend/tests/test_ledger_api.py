@@ -8,6 +8,9 @@ import zipfile
 
 import httpx
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.testing import ledger_pdf
 
 pytestmark = pytest.mark.db
 
@@ -341,6 +344,81 @@ async def test_export_csv_and_zip(client: httpx.AsyncClient) -> None:
         assert zf.read([n for n in names if "SA-0414-invoice" in n][0]).startswith(b"%PDF")
     assert (await client.get("/api/export/ledger", params={"month": "oops"})).status_code == 422
     assert (await client.get("/api/export/ledger", params={"format": "xlsx"})).status_code == 422
+
+
+async def test_owner_can_add_and_edit_proof_on_a_bank_entry(client: httpx.AsyncClient) -> None:
+    bank = await _detail(client, "SA-0428")
+    proof = f"/api/transactions/{bank['id']}/proof"
+    quote = await client.put(f"{proof}/quotation", data={
+        "reference_no": "Q-248", "date": "2026-11-20", "total_sen": 125_000,
+    })
+    assert quote.status_code == 200, quote.text
+    assert quote.json()["detail"]["cards"]["quotation"]["ref"] == "Q-248"
+    assert quote.json()["detail"]["cards"]["quotation"]["at"] is None
+    assert quote.json()["detail"]["proof_status"] == "missing_receipt"
+
+    pdf = ledger_pdf("ayam_inv552")
+    invoice = await client.put(f"{proof}/invoice", data={
+        "reference_no": "INV-248", "date": "2026-11-25", "total_sen": 142_000,
+    }, files={"file": pdf})
+    assert invoice.status_code == 200, invoice.text
+    detail = invoice.json()["detail"]
+    assert detail["proof_status"] == "mismatch"
+    assert detail["cards"]["bank"] == bank["cards"]["bank"] | {"flagged": True}
+    assert detail["connectors"] == {"quote_invoice": "mismatch", "invoice_bank": "mismatch"}
+    doc = detail["cards"]["invoice"]["document"]
+    assert (await client.get(doc["url"])).content == pdf[1]
+
+    credit = await client.post(f"/api/transactions/{bank['id']}/request-credit-note")
+    assert credit.status_code == 200, credit.text
+    fields = {"reference_no": "INV-248-A", "date": "2026-11-26", "total_sen": 125_000}
+    for _ in range(2):
+        saved = await client.put(f"{proof}/invoice", data=fields)
+        assert saved.status_code == 200, saved.text
+
+    refreshed = await _detail(client, "SA-0428")
+    assert refreshed["proof_status"] == "quote_bill_bank"
+    assert refreshed["amount_sen"] == 125_000 and refreshed["financial_locked"]
+    assert refreshed["approval_status"] == bank["approval_status"]
+    card = refreshed["cards"]["invoice"]
+    assert (card["ref"], card["date"], card["total_sen"], card["document"]) == ("INV-248-A", "2026-11-26", 125_000, doc)
+    assert refreshed["actions"]["credit_note"]["pending_approval_id"] is None
+    steps = (await client.get("/api/audit/SA-0428")).json()["steps"]
+    edits = [step for step in steps if step["step_title"] == "Edited invoice proof"]
+    assert len(edits) == 1
+    assert edits[0]["details"]["before"]["total_sen"] == 142_000
+    assert edits[0]["details"]["after"]["total_sen"] == 125_000
+    assert edits[0]["details"]["withdrawn_credit_note_drafts"] == [credit.json()["approval"]["id"]]
+
+    exported = await client.get("/api/export/ledger", params={"month": "2026-11", "format": "zip"})
+    with zipfile.ZipFile(io.BytesIO(exported.content)) as archive:
+        assert archive.read(f"proofs/SA-0428-invoice-{pdf[0]}") == pdf[1]
+        csv_text = archive.read("ledger-2026-11.csv").decode("utf-8-sig")
+        row = next(row for row in csv.DictReader(io.StringIO(csv_text)) if row["Record"] == "SA-0428")
+        assert (row["Quotation ref"], row["Invoice ref"], row["Amount (sen)"]) == ("Q-248", "INV-248-A", "125000")
+
+
+async def test_editing_captured_proof_preserves_its_file_and_transaction(client: httpx.AsyncClient, session: AsyncSession) -> None:
+    from finance_agents.auditor import AuditorAgent
+
+    existing = await _detail(client, "SA-0416")
+    path = f"/api/transactions/{existing['id']}/proof/quotation"
+    before = existing["cards"]["quotation"]
+    invalid = await client.put(path, data={"total_sen": 0})
+    assert invalid.status_code == 422
+    rejected_file = await client.put(path, data={"total_sen": 125_080}, files={"file": ("quote.pdf", b"text", "application/pdf")})
+    assert rejected_file.status_code == 415
+    assert (await _detail(client, "SA-0416"))["cards"]["quotation"] == before
+
+    edit = await client.put(path, data={"reference_no": "Q-CORRECTED", "date": before["date"], "total_sen": before["total_sen"]})
+    assert edit.status_code == 200, edit.text
+    await AuditorAgent.from_settings().audit(session, hint_txn_ids=[existing["id"]], publish=False)
+    saved = await _detail(client, "SA-0416")
+    assert saved["cards"]["quotation"]["ref"] == "Q-CORRECTED"
+    assert saved["cards"]["quotation"]["lines"] == before["lines"]
+    assert saved["cards"]["quotation"]["document"] == before["document"]
+    assert saved["cards"]["invoice"] == existing["cards"]["invoice"]
+    assert saved["amount_sen"] == existing["amount_sen"]
 
 
 def test_csv_cells_cannot_inject_formulas() -> None:

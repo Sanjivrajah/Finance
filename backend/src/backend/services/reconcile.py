@@ -11,7 +11,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.tenancy import current_workspace
@@ -30,6 +30,7 @@ KL = ZoneInfo("Asia/Kuala_Lumpur")
 HIDDEN_STATUSES = ("rejected", "merged")
 QUOTE_LOOKBACK_DAYS = 120
 COMPARE_STEP_TITLE = "Compared quotation, invoice and bank"
+OWNER_PROOF = "owner"
 
 
 def is_bank_derived(txn: Transaction) -> bool:
@@ -101,13 +102,16 @@ async def match_candidates(session: AsyncSession, workspace_id: int | None = Non
 async def open_lines(session: AsyncSession, workspace_id: int | None = None) -> list[BankLine]:
     """Bank lines that are unmatched, or only held by an Auditor-created (receipt-less) record."""
     workspace_id = current_workspace() if workspace_id is None else workspace_id
+    owner_proof = select(ProofLink.id).where(
+        ProofLink.transaction_id == Transaction.id, ProofLink.match_method == OWNER_PROOF
+    ).exists()
     stmt = (
         select(BankLine)
         .outerjoin(Transaction, BankLine.matched_transaction_id == Transaction.id)
         .where(
             BankLine.workspace_id == workspace_id,
             (BankLine.matched_transaction_id.is_(None))
-            | ((Transaction.channel == "bank") & (Transaction.document_id.is_(None))),
+            | ((Transaction.channel == "bank") & Transaction.document_id.is_(None) & ~owner_proof),
         )
         .order_by(BankLine.date, BankLine.id)
     )
@@ -125,6 +129,11 @@ async def lines_for(session: AsyncSession, txn_id: int) -> list[BankLine]:
 
 async def get_document(session: AsyncSession, document_id: int | None) -> Document | None:
     return await session.get(Document, document_id) if document_id else None
+
+
+async def owner_proof_links(session: AsyncSession, txn_id: int) -> dict[str, ProofLink]:
+    stmt = select(ProofLink).where(ProofLink.transaction_id == txn_id, ProofLink.match_method == OWNER_PROOF)
+    return {link.role: link for link in (await session.scalars(stmt))}
 
 
 # --------------------------------------------------------------------------- artifacts
@@ -163,6 +172,32 @@ def artifact_from_txn(role: str, txn: Transaction, doc: Document | None) -> Arti
     elif items:
         art.label = f"{len(items)} items"
     return art
+
+
+def artifact_from_link(link: ProofLink) -> Artifact:
+    return Artifact(
+        role=link.role,
+        ref=link.ref_no,
+        date=link.doc_date,
+        label=link.item_label,
+        unit=link.unit,
+        quantity=link.quantity,
+        unit_price_sen=link.unit_price_sen,
+        total_sen=link.total_sen,
+        document_id=link.document_id,
+        transaction_id=link.transaction_id,
+    )
+
+
+async def invoice_proof(
+    session: AsyncSession, txn: Transaction, doc: Document | None, owner_link: ProofLink | None
+) -> tuple[Artifact | None, Document | None]:
+    if owner_link:
+        invoice_doc = await get_document(session, owner_link.document_id)
+        return artifact_from_link(owner_link), invoice_doc
+    if doc and doc.kind not in ("bank_slip", "text_note", "voice_note"):
+        return artifact_from_txn("invoice", txn, doc), doc
+    return None, None
 
 
 def bank_artifact(lines: list[BankLine]) -> Artifact | None:
@@ -289,11 +324,15 @@ async def rebuild_links(
     accepted: bool,
     invoice_is_bank_slip: bool,
 ) -> None:
-    """Replace ``proof_links`` for a transaction with the current quotation / invoice / bank artifacts."""
-    await session.execute(delete(ProofLink).where(ProofLink.transaction_id == txn.id))
+    """Rebuild automatic links while preserving proof entered by the owner."""
+    owner_links = await owner_proof_links(session, txn.id)
+    await session.execute(delete(ProofLink).where(
+        ProofLink.transaction_id == txn.id,
+        or_(ProofLink.match_method.is_(None), ProofLink.match_method != OWNER_PROOF),
+    ))
     await session.flush()
     rows: list[ProofLink] = []
-    if quote is not None:
+    if quote is not None and "quotation" not in owner_links:
         rows.append(
             ProofLink(
                 transaction_id=txn.id,
@@ -309,7 +348,7 @@ async def rebuild_links(
                 status="matched",
             )
         )
-    if invoice is not None and invoice.document_id is not None:
+    if invoice is not None and invoice.document_id is not None and (invoice_is_bank_slip or "invoice" not in owner_links):
         rows.append(
             ProofLink(
                 transaction_id=txn.id,
