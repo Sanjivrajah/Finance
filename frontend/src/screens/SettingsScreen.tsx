@@ -640,7 +640,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
             <section className="st-card">
               <div className="st-card-head">
                 <div>
-                  <h2 className="st-card-title">Voice CFO &amp; Latency</h2>
+                  <h2 className="st-card-title">Ask Jer voice and latency</h2>
                   <p className="st-card-sub">
                     Choose between Realtime (single speech-to-speech model) and GPT-Live (full-duplex voice + dedicated reasoning backend with optional Priority fast tier).
                   </p>

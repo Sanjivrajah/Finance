@@ -97,7 +97,21 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
   const [seconds, setSeconds] = useState(0)
   const [voiceBlob, setVoiceBlob] = useState<{ blob: Blob; name: string; url: string } | null>(null)
   const [micError, setMicError] = useState<string | null>(null)
-  const recorder = useRef<MediaRecorder | null>(null)
+  const recordingSession = useRef<{ recorder?: MediaRecorder } | null>(null)
+
+  useEffect(() => {
+    if (mode !== 'voice') return
+    return () => {
+      const rec = recordingSession.current?.recorder
+      recordingSession.current = null
+      if (rec) {
+        rec.onstop = null
+        if (rec.state !== 'inactive') rec.stop()
+        rec.stream.getTracks().forEach((track) => track.stop())
+      }
+      setRecording(false)
+    }
+  }, [mode])
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && !recording && onClose()
@@ -152,33 +166,46 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
   }
 
   async function startRecording() {
+    if (recordingSession.current) return
+    const session: { recorder?: MediaRecorder } = {}
+    recordingSession.current = session
     setMicError(null)
+    let stream: MediaStream | undefined
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      if (recordingSession.current !== session) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
       const mime = ['audio/webm', 'audio/ogg', 'audio/mp4'].find((m) => MediaRecorder.isTypeSupported(m)) ?? ''
       const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined)
       const chunks: Blob[] = []
       rec.ondataavailable = (ev) => ev.data.size && chunks.push(ev.data)
       rec.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop())
+        rec.stream.getTracks().forEach((track) => track.stop())
+        recordingSession.current = null
+        setRecording(false)
         const type = (rec.mimeType || 'audio/webm').split(';')[0]
         const blob = new Blob(chunks, { type })
         const ext = type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : 'webm'
         setVoiceBlob({ blob, name: `voice-note.${ext}`, url: URL.createObjectURL(blob) })
       }
-      recorder.current = rec
+      session.recorder = rec
       rec.start()
       setSeconds(0)
       setVoiceBlob(null)
       setRecording(true)
     } catch {
+      stream?.getTracks().forEach((track) => track.stop())
+      if (recordingSession.current !== session) return
+      recordingSession.current = null
       setMicError('Microphone not available. You can upload an audio file instead.')
     }
   }
 
   function stopRecording() {
-    recorder.current?.stop()
-    setRecording(false)
+    const rec = recordingSession.current?.recorder
+    if (rec?.state === 'recording') rec.stop()
   }
 
   function onTextKey(e: KeyboardEvent<HTMLTextAreaElement>) {

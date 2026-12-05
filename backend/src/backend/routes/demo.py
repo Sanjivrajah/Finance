@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core.clock import Clock, get_clock
 from backend.db import get_session
 from backend.routes.agent_deps import get_orchestrator, treasury_check
-from backend.seed import reset_demo
+from backend.seed import DemoResetBusy, reset_demo
 from backend.services import demo_inject
 
 router = APIRouter(prefix="/demo", tags=["demo"])
@@ -20,7 +20,10 @@ router = APIRouter(prefix="/demo", tags=["demo"])
 
 @router.post("/reset")
 async def demo_reset(session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
-    return await reset_demo(session)
+    try:
+        return await reset_demo(session)
+    except DemoResetBusy as exc:
+        raise HTTPException(status_code=503, detail=str(exc), headers={"Retry-After": "1"}) from exc
 
 
 @router.get("/scenarios")

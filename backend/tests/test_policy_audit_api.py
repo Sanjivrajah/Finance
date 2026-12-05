@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import json
@@ -202,3 +203,18 @@ async def test_seed_is_idempotent(client: httpx.AsyncClient) -> None:
     assert second["items"] == 11 and second["memories"] == 1  # Slice 6a: SA-0396 + the Econsave lesson it started
     codes = [r["record_code"] for r in (await client.get("/api/audit", params={"days": 0})).json()["records"]]
     assert "SA-0430" not in codes
+
+
+async def test_demo_reset_allows_inflight_treasury_read(client: httpx.AsyncClient, session) -> None:
+    # Treasury reads follow-ups before commitments in the same transaction.
+    await session.execute(text("SELECT id FROM follow_ups LIMIT 1"))
+    reset = asyncio.create_task(client.post("/api/demo/reset"))
+    try:
+        await asyncio.sleep(0.2)
+        await session.execute(text("SET LOCAL lock_timeout = '500ms'"))
+        await session.execute(text("SELECT id FROM commitments LIMIT 1"))
+    finally:
+        await session.rollback()
+        response = await reset
+    assert response.status_code == 200
+    assert response.json()["items"] == 11

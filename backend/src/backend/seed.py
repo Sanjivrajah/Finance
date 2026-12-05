@@ -36,6 +36,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend import seed_followups, seed_knowledge, seed_ledger, seed_treasury
@@ -406,12 +407,36 @@ async def _seed_item(session: AsyncSession, item: SeedItem, now: datetime) -> No
         )
 
 
+class DemoResetBusy(Exception):
+    """Another database transaction is still using the demo tables."""
+
+
+async def _truncate_demo_tables(session: AsyncSession) -> None:
+    tables = ", ".join(SEED_TABLES)
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + 10
+    while True:
+        try:
+            # A worker can read several tables in a different order. Release all
+            # partial locks via the savepoint so that worker can finish.
+            async with session.begin_nested():
+                await session.execute(text(f"LOCK TABLE {tables} IN ACCESS EXCLUSIVE MODE NOWAIT"))
+            break
+        except DBAPIError as exc:
+            if getattr(exc.orig, "sqlstate", None) != "55P03":  # lock_not_available
+                raise
+            if loop.time() >= deadline:
+                raise DemoResetBusy("The workspace is busy. Try resetting again.") from exc
+            await asyncio.sleep(0.05)
+    await session.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+
+
 async def reset_demo(session: AsyncSession) -> dict[str, int]:
     """Wipe and re-seed the demo workspace. Safe to run repeatedly."""
     await session.execute(text("LOCK TABLE finance_auth.accounts IN ACCESS EXCLUSIVE MODE"))
     if await session.scalar(text("SELECT EXISTS (SELECT FROM finance_auth.accounts)")):
         raise RuntimeError("Demo reset requires a database without registered accounts.")
-    await session.execute(text(f"TRUNCATE {', '.join(SEED_TABLES)} RESTART IDENTITY CASCADE"))
+    await _truncate_demo_tables(session)
     cfg = PolicyConfig()
     session.add(
         WorkspaceSettings(

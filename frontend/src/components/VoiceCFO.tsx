@@ -247,7 +247,7 @@ function agentLabelForCard(card: VoiceCard): string {
     case 'approval':
       return 'Auditor'
     case 'invoice':
-      return 'Kira'
+      return 'Ask Jer'
     default:
       return 'let jer'
   }
