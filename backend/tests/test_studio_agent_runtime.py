@@ -86,6 +86,10 @@ async def test_title_edit_preserves_actions_but_amount_clause_changes_its_decisi
     assert result["outcome"] == "completed"
     assert any(s["op"] == "inspect_invoice" and s["transaction_id"] == invoice.id for s in result["steps"])
     assert not any(s["op"] == "draft_reminder" and s["transaction_id"] == invoice.id for s in result["steps"])
+    skipped = next(row for row in result["findings"] if row["transaction_id"] == invoice.id)
+    assert skipped["reason"] == (
+        "Skipped the reminder. The verified balance is RM 3,100.00. This skill drafts only above RM 10,000.00."
+    )
     skill["skill_file"] = skill["skill_file"].replace("10000.00", "100.00")
     result = await run_skill(session, 1, skill, now=frozen.now(), dry_run=True)
     assert any(s["op"] == "draft_reminder" and s["transaction_id"] == invoice.id for s in result["steps"])
@@ -118,11 +122,12 @@ async def test_model_loop_includes_observations_in_next_decision(session, frozen
     async def respond(agent, payload, **kwargs):
         received.append(json.loads(payload))
         data = received[-1]
+        assert "business purpose" in agent.instructions
         if not data["observations"]:
             decision = Decision(tool="list_overdue_invoices")
         elif len(data["observations"]) == 1:
             invoice = data["observations"][0]["result"][0]["transaction_id"]
-            decision = Decision(tool="inspect_invoice", invoice_id=invoice)
+            decision = Decision(tool="inspect_invoice", invoice_id=invoice, reason="Check the balance before reporting.")
         else:
             reviewed = data["observations"][-1]["result"]["transaction_id"]
             decision = Decision(tool="finish", reason="Reviewed one customer invoice.", report_invoice_ids=[reviewed])
@@ -136,4 +141,5 @@ async def test_model_loop_includes_observations_in_next_decision(session, frozen
     assert received[2]["observations"][1]["result"]["record_code"]
     assert [s["op"] for s in result["steps"]] == ["list_overdue_invoices", "inspect_invoice"]
     assert result["planner"] == "openai" and result["summary"] == "Reviewed one customer invoice."
+    assert result["steps"][1]["decision_reason"] == "Check the balance before reporting."
     assert len(result["findings"]) == 1

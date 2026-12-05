@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, StrictInt
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.config import get_settings
+from backend.services.chaser import rm
 from backend.services.studio_operations import InvoiceSkillTools, SkillToolError
 from backend.services.studio_skill import make_overdue_skill
 from finance_agents.models import model_settings
@@ -54,6 +55,7 @@ class OfflinePlanner:
     draft: bool = False
     minimum_sen: int | None = None
     problem: str | None = None
+    skipped_drafts: dict[int, str] = field(default_factory=dict)
 
     @classmethod
     def read(cls, context: Context) -> "OfflinePlanner":
@@ -115,7 +117,13 @@ class OfflinePlanner:
             if not self.draft or inspection["status"] != "overdue":
                 continue
             amount = inspection["balance_sen"]
-            if self.minimum_sen is not None and (amount is None or amount <= self.minimum_sen):
+            if amount is None:
+                continue
+            if self.minimum_sen is not None and amount <= self.minimum_sen:
+                self.skipped_drafts[invoice_id] = (
+                    f"Skipped the reminder. The verified balance is {rm(amount)}. "
+                    f"This skill drafts only above {rm(self.minimum_sen)}."
+                )
                 continue
             if ("draft_reminder", invoice_id) not in by_invoice:
                 return Decision(tool="draft_reminder", invoice_id=invoice_id)
@@ -132,6 +140,7 @@ def _model_planner(settings) -> Planner:
         model_settings=model_settings(settings), output_type=Decision,
         instructions=(
             "Run the owner's SKILL.md. Choose exactly one next tool and wait for the observation. "
+            "For each tool call, give its business purpose in the reason field as one short sentence for the owner. "
             "Base decisions on the saved skill, its permissions, as-of time and current observed state. "
             "list_overdue_invoices searches only the approved days/workspace. inspect_invoice reads the "
             "verified balance, contact availability, hold and current approval for a listed invoice. "
@@ -174,6 +183,8 @@ async def run_skill(session: AsyncSession, workspace_id: int, definition: dict, 
 
     def result(summary: str, *, incomplete: bool = False, selected: list[int] | None = None) -> dict:
         rows = list(findings.values())
+        if isinstance(planner, OfflinePlanner):
+            rows = [{**row, "reason": planner.skipped_drafts.get(row["transaction_id"], row["reason"])} for row in rows]
         if selected is not None:
             include = set(selected) | draft_calls
             rows = [row for row in rows if row["transaction_id"] in include]
