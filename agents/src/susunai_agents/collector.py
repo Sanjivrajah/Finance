@@ -113,7 +113,7 @@ class CollectorAgent:
             await self._refuse(session, exc, filename=None, channel=channel, sender=sender)
             raise
         extraction.took_ms = int((time.perf_counter() - started) * 1000)
-        source = CaptureSource(channel=channel, kind="text_note", sender=sender)
+        source = CaptureSource(channel=channel, kind="text_note", sender=sender, original_text=text)
         return await self._gate_and_record(session, source, extraction)
 
     async def capture_voice(

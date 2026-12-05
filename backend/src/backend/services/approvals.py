@@ -165,6 +165,8 @@ def approval_view(
         "knowledge_used": payload.get("knowledge_used") or [],
         "duplicate_of": payload.get("duplicate_of"),
         "document_warning": payload.get("document_warning"),
+        "currency": (doc.extracted_json or {}).get("currency") if doc else None,
+        "original_text": (doc.extracted_json or {}).get("original_text") if doc else None,
         "transcript": payload.get("transcript"),
         "document": (
             {
