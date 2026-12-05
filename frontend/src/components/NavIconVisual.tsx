@@ -1,4 +1,5 @@
 import { motion, useReducedMotion } from 'motion/react'
+import { Icon } from './Icon.tsx'
 import { RiveSlot } from './RiveSlot.tsx'
 
 export type NavIconKind =
@@ -6,6 +7,7 @@ export type NavIconKind =
   | 'approvals'
   | 'follow-ups'
   | 'inbox'
+  | 'scheduled-tasks'
   | 'invoice-design'
   | 'ledger'
   | 'treasury'
@@ -26,6 +28,7 @@ const ICON_INDEX: Record<NavIconKind, number> = {
   bell: 8,
   settings: 9,
   'invoice-design': 10,
+  'scheduled-tasks': 11,
 }
 
 interface Props {
@@ -43,6 +46,8 @@ interface Props {
 export function NavIconVisual({ kind, active = false, pulse, size = 16 }: Props) {
   const reduced = useReducedMotion()
   const animKey = reduced ? 'static' : `${kind}-${pulse}`
+
+  if (kind === 'scheduled-tasks') return <Icon name="calendar" size={size}/>
 
   const renderGlyph = () => {
     switch (kind) {

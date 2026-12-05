@@ -30,6 +30,7 @@ import { InboxScreen } from './screens/InboxScreen.tsx'
 import { KnowledgeScreen } from './screens/KnowledgeScreen.tsx'
 import { LedgerScreen } from './screens/LedgerScreen.tsx'
 import { MissionControl, type MissionTab } from './screens/MissionControl.tsx'
+import { ScheduledTasksStudio, type StudioLocation } from './screens/ScheduledTasksStudio.tsx'
 import { SettingsScreen, type SettingsTab } from './screens/SettingsScreen.tsx'
 import { TreasuryProjection } from './screens/TreasuryProjection.tsx'
 import { TreasuryScreen } from './screens/TreasuryScreen.tsx'
@@ -52,7 +53,7 @@ import './screens/settings.css'
 import './components/voice.css'
 import './components/agentic.css'
 
-type NavKey = 'mission-control' | 'approvals' | 'follow-ups' | 'inbox' | 'invoice-design' | 'ledger' | 'treasury' | 'knowledge' | 'audit-policy' | 'settings'
+type NavKey = 'scheduled-tasks' | 'mission-control' | 'approvals' | 'follow-ups' | 'inbox' | 'invoice-design' | 'ledger' | 'treasury' | 'knowledge' | 'audit-policy' | 'settings'
 
 interface NavItem {
   key: NavKey
@@ -113,6 +114,7 @@ const NAV_ITEMS: NavItem[] = [
     slice: 'Slice 6',
     summary: 'What Finance has learned from your decisions — confirm, edit or forget it.',
   },
+  { key: 'scheduled-tasks', label: 'Scheduled Tasks Studio', icon: 'calendar', slice: 'OH-22', summary: 'Schedule finance operations and inspect their runs.' },
   { key: 'audit-policy', label: 'Audit & History', icon: 'navAudit', slice: 'Slice 1', summary: '' },
 ]
 
@@ -192,6 +194,7 @@ const LIVE_EVENTS = [
 // Deep links: #mission-control, #activity, #approvals/12, #follow-ups/3, #ledger/14, #knowledge/5, #audit/SA-0412, #policy
 function initialRoute(): {
   nav: NavKey
+  studio: StudioLocation
   tab: AuditPolicyTab
   mission: MissionTab
   projection: boolean
@@ -204,10 +207,11 @@ function initialRoute(): {
   tool: 'capture' | 'voice-cfo' | null
 } {
   const url = new URL(window.location.href)
-  const [head, segment] = (url.hash.replace(/^#\/?/, '') || url.pathname.slice(1)).split('/')
+  const [head, segment, runSegment] = (url.hash.replace(/^#\/?/, '') || url.pathname.slice(1)).split('/')
   const arg = segment ?? url.searchParams.get('record') ?? undefined
   const rawTool = url.searchParams.get('tool')?.replace(/^\//, '') ?? head
   const base = {
+    studio: { taskId: null, runId: null },
     tab: 'audit' as AuditPolicyTab,
     mission: 'overview' as MissionTab,
     projection: false,
@@ -235,6 +239,7 @@ function initialRoute(): {
   return {
     ...base,
     nav,
+    studio: nav === 'scheduled-tasks' && ok ? { taskId: id, runId: runSegment && /^\d+$/.test(runSegment) ? Number(runSegment) : null } : base.studio,
     projection: nav === 'treasury' && arg === 'projection',
     approval: nav === 'approvals' && ok ? id : null,
     txn: nav === 'ledger' && ok ? id : null,
@@ -269,10 +274,11 @@ const EVENT_PULSE: Record<string, { agent: SpecialistKey; label: string; detail:
 }
 
 // Mission Control and Treasury sit on the porcelain canvas with crisp paper cards; list screens are flush white.
-const CANVAS_SCREENS = new Set<NavKey>(['mission-control', 'treasury'])
+const CANVAS_SCREENS = new Set<NavKey>(['mission-control', 'treasury', 'scheduled-tasks'])
 
 export default function App() {
   const [activeNav, setActiveNav] = useState<NavKey>(ROUTE.nav)
+  const [studio, setStudio] = useState<StudioLocation>(ROUTE.studio)
   const [auditTab, setAuditTab] = useState<AuditPolicyTab>(ROUTE.tab)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(ROUTE.settingsTab)
   const [health, setHealth] = useState<Awaited<ReturnType<typeof fetchCaptureStatus>> | null>(null)
@@ -408,6 +414,7 @@ export default function App() {
     const initialVoice = ROUTE.tool === 'voice-cfo' ? window.setTimeout(() => voiceRef.current?.open(), 0) : undefined
     function restoreLocation() {
       const route = initialRoute()
+      setStudio(route.studio)
       setActiveNav(route.nav)
       setAuditTab(route.tab)
       setSettingsTab(route.settingsTab)
@@ -465,6 +472,13 @@ export default function App() {
     setFocusRecord({ target: recordCode, nonce: Date.now() })
     setAuditTab('audit')
     setActiveNav('audit-policy')
+  }, [])
+
+  const openStudio = useCallback((taskId: number | null, runId: number | null = null) => {
+    const path = '/#scheduled-tasks' + (taskId ? '/' + taskId : '') + (runId ? '/' + runId : '')
+    if (window.location.pathname + window.location.hash !== path) window.history.pushState(null, '', path)
+    setStudio({ taskId, runId })
+    setActiveNav('scheduled-tasks')
   }, [])
 
   const openApproval = useCallback((approvalId: number) => {
@@ -552,7 +566,7 @@ export default function App() {
         label: item.label,
         hint: item.summary || `Open ${item.label}`,
         icon: item.icon,
-        run: () => setActiveNav(item.key),
+        run: () => item.key === 'scheduled-tasks' ? openStudio(null) : setActiveNav(item.key),
       })),
       {
         id: 'nav-settings',
@@ -571,7 +585,7 @@ export default function App() {
         run: goPolicy,
       },
     ],
-    [openActivity, goPolicy, goSettings],
+    [openActivity, goPolicy, goSettings, openStudio],
   )
 
   // The 8s Undo window: one dark toast for whatever was just approved.
@@ -692,7 +706,8 @@ export default function App() {
                 whileTap={{ scale: 0.975 }}
                 onClick={() => {
                   bumpNavPulse(item.key)
-                  setActiveNav(item.key)
+                  if (item.key === 'scheduled-tasks') openStudio(null)
+                  else setActiveNav(item.key)
                   if (isNarrow()) setCollapsed(true)
                 }}
               >
@@ -770,8 +785,11 @@ export default function App() {
         <div className="finance-preview">
           <button type="button" className="link-btn" onClick={() => setShowCapture(true)}><Icon name="plus" />Capture</button>
         </div>
-        {apiError && <div className="banner banner-danger">{apiError}</div>}
+        {apiError && (activeNav !== 'scheduled-tasks' || apiError !== health?.setup_error) && <div className="banner banner-danger">{apiError}</div>}
 
+        {activeNav === 'scheduled-tasks' && (
+          <ScheduledTasksStudio refreshKey={refreshKey} location={studio} navigate={openStudio} onApproval={openApproval}/>
+        )}
         {activeNav === 'approvals' && (
           <ApprovalsScreen
             refreshKey={refreshKey}
@@ -838,6 +856,7 @@ export default function App() {
               setActiveNav('treasury')
             }}
             onSeeLedger={() => setActiveNav('ledger')}
+            onOpenStudio={openStudio}
           />
         )}
 

@@ -1,0 +1,100 @@
+import { ApiError, jsonInit, request } from './client.ts'
+
+export type StudioStep =
+  | { op: 'list_overdue_invoices'; days: number }
+  | { op: 'draft_reminders'; when: 'has_findings' }
+
+export interface TaskDefinition {
+  name: string
+  cron: string
+  timezone: string
+  catch_up: 'latest' | 'each'
+  steps: StudioStep[]
+}
+
+export interface StudioFinding {
+  transaction_id: number
+  record_code: string
+  invoice_ref: string | null
+  customer: string
+  days_overdue: number
+  balance_sen: number | null
+  status: 'overdue' | 'preview' | 'draft' | 'pending' | 'approved' | 'held' | 'review'
+  reason: string
+  approval_id: number | null
+}
+
+export interface StudioResult {
+  error?: string
+  reason?: string
+  steps: { op: StudioStep['op']; status: string; reason: string }[]
+  findings: StudioFinding[]
+  approval_ids: number[]
+}
+export interface TaskPreview {
+  definition: TaskDefinition
+  occurrences: string[]
+  result: StudioResult
+  preview_token: string
+}
+export interface StudioRun {
+  id: number
+  version: number
+  trigger: string
+  scheduled_at: string
+  outcome: string
+  result: StudioResult | null
+  error?: string | null
+  reason?: string | null
+  timezone: string
+}
+export interface StudioTask {
+  id: number
+  name: string
+  status: string
+  version: number
+  active_definition: TaskDefinition | null
+  active_version: number | null
+  next_run_at: string | null
+  definition: TaskDefinition
+}
+export type AttentionFinding = StudioFinding & { task_id: number; task_name: string; run_id: number }
+
+export function studioError(error: unknown) {
+  if (error instanceof ApiError && error.status < 500) return error.message
+  return 'Could not reach Scheduled Tasks Studio. Check that the local Finance API is running and try again.'
+}
+
+const base = '/api/studio'
+export const fetchTasks = () => request<{ tasks: StudioTask[] }>(base + '/tasks')
+export const interpretTask = (instruction: string) =>
+  request<{ definition?: TaskDefinition; clarification?: string }>(base + '/interpret', jsonInit('POST', { instruction }))
+export const previewTask = (definition: TaskDefinition, task_id?: number) =>
+  request<TaskPreview>(base + '/preview', jsonInit('POST', { definition, task_id }))
+export const saveVersion = (preview: TaskPreview, task_id?: number) =>
+  request<StudioTask>(base + '/tasks', jsonInit('POST', { definition: preview.definition, preview_token: preview.preview_token, task_id }))
+export const activateVersion = (id: number, version: number, preview_token: string) =>
+  request<StudioTask>(base + '/tasks/' + id + '/activate', jsonInit('POST', { version, preview_token }))
+export const changeTaskStatus = (id: number, action: 'pause' | 'resume' | 'disable') =>
+  request<StudioTask>(base + '/tasks/' + id + '/' + action, { method: 'POST' })
+export const taskCounts = (id: number) =>
+  request<{ pending_drafts: number; approved_sends: number }>(base + '/tasks/' + id + '/counts')
+export const runTask = (id: number, key: string) =>
+  request<StudioRun>(base + '/tasks/' + id + '/run', { method: 'POST', headers: { 'Idempotency-Key': key } })
+export const fetchRuns = (id: number) => request<{ runs: StudioRun[]; invoice_holds: Record<string, string> }>(base + '/tasks/' + id + '/runs')
+export const fetchStudioAttention = () => request<{ findings: AttentionFinding[] }>(base + '/attention')
+export const setInvoiceHold = (transactionId: number, reason: string | null) =>
+  request<StudioFinding>(base + '/invoices/' + transactionId + '/hold', jsonInit('POST', { reason }))
+
+export const operationNames: Record<StudioStep['op'], string> = {
+  list_overdue_invoices: 'Find overdue customer invoices',
+  draft_reminders: 'Draft a reminder for each invoice',
+}
+
+export function localDate(iso: string | null, timeZone?: string) {
+  if (!iso) return '—'
+  return new Intl.DateTimeFormat('en-MY', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+    hour: 'numeric', minute: '2-digit', timeZone: timeZone || 'Asia/Kuala_Lumpur',
+  }).format(new Date(iso))
+}
