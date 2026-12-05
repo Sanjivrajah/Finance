@@ -285,8 +285,8 @@ const EVENT_PULSE: Record<string, { agent: SpecialistKey; label: string; detail:
   'treasury.heads_up': { agent: 'treasury', label: 'Treasury', detail: 'Flagged runway dip' },
   'treasury.all_clear': { agent: 'treasury', label: 'Treasury', detail: 'Buffer healthy' },
   'treasury.explained': { agent: 'treasury', label: 'Treasury', detail: 'Updated cash narrative' },
-  'voice.decision': { agent: 'voice', label: 'Voice CFO', detail: 'Confirmed voice action' },
-  'voice.session': { agent: 'voice', label: 'Voice CFO', detail: 'Session active' },
+  'voice.decision': { agent: 'voice', label: 'Ask Jer', detail: 'Confirmed voice action' },
+  'voice.session': { agent: 'voice', label: 'Ask Jer', detail: 'Session active' },
 }
 
 // Mission Control and Treasury sit on the porcelain canvas with crisp paper cards; list screens are flush white.

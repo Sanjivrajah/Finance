@@ -15,7 +15,7 @@ const AGENTS: { key: SpecialistKey; name: string; cx: number }[] = [
   { key: 'auditor', name: 'Auditor', cx: 52 },
   { key: 'chaser', name: 'Chaser', cx: 86 },
   { key: 'treasury', name: 'Treasury', cx: 120 },
-  { key: 'voice', name: 'Voice CFO', cx: 154 },
+  { key: 'voice', name: 'Ask Jer', cx: 154 },
 ]
 
 /**

@@ -63,7 +63,7 @@ export function AgentWorkforceDock({ live, provider, pulse, voiceLive, collapsed
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.18, ease: EASE_EXPO }}
               >
-                <strong>Voice CFO</strong> · Live session active
+                <strong>Ask Jer</strong> · Live session active
               </motion.div>
             ) : pulse ? (
               <motion.div
