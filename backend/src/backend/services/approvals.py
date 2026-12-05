@@ -320,6 +320,9 @@ async def decide(
             if fu.send_after is not None or await chaser_svc.approval_in_state(session, fu, "sending") is not None:
                 raise DecisionError("A message is already scheduled or sending.", 409)
 
+    if not is_message or approval.follow_up_id is None:
+        # Two owner sessions can decide the same queue item from web and ChatGPT.
+        await session.refresh(approval, with_for_update=True)
     if approval.status not in ("pending", "blocked"):
         raise DecisionError(f"Already {approval.status.replace('_', ' ')} — nothing to decide", 409)
 
