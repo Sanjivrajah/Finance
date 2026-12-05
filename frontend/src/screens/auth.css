@@ -1,0 +1,149 @@
+.auth-page {
+  height: 100%;
+  overflow-y: auto;
+  background: var(--color-bg);
+}
+
+.auth-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 1720px;
+  min-height: 100%;
+  margin-inline: auto;
+  padding: clamp(16px, 2vw, 32px);
+  gap: clamp(20px, 3vw, 52px);
+}
+
+.auth-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(16px, 2vw, 30px) clamp(16px, 4vw, 72px);
+}
+
+.auth-header a,
+.auth-header img {
+  display: block;
+  width: fit-content;
+}
+
+.auth-header img {
+  width: 135px;
+  height: auto;
+}
+
+.auth-content {
+  width: 100%;
+  max-width: 390px;
+  margin: auto;
+  padding-block: clamp(24px, 3vh, 44px);
+}
+
+.auth-content h1 {
+  margin: 0;
+  font: 700 clamp(36px, 3.4vw, 54px)/1.08 'Manrope', var(--font-body);
+  letter-spacing: -.055em;
+  text-wrap: balance;
+}
+
+.auth-landing h1 {
+  font-size: clamp(44px, 4.6vw, 72px);
+}
+
+.auth-description {
+  margin-top: 16px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+
+.auth-actions, .auth-form, .auth-result {
+  display: grid;
+  gap: 18px;
+  margin-top: 28px;
+}
+
+.auth-actions { gap: 10px; }
+
+.auth-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--color-brand-royal);
+  color: var(--color-on-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-button:hover { background: var(--color-accent-dark); }
+.auth-button:disabled { opacity: .7; cursor: wait; }
+.auth-secondary { background: var(--color-bg); border-color: var(--color-line); color: var(--color-ink); }
+.auth-secondary:hover { background: var(--color-soft); }
+
+.auth-back, .auth-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.auth-back { margin-bottom: 20px; padding-block: 4px; text-decoration: none; }
+.auth-back:hover { text-decoration: underline; }
+.auth-back svg { transform: rotate(180deg); }
+.auth-preview { margin-top: 16px; }
+.auth-preview svg { flex-shrink: 0; }
+.auth-preview + .auth-form { margin-top: 20px; }
+
+.auth-field { display: grid; gap: 7px; }
+.auth-field label { font-weight: 600; }
+.auth-field small { font-size: 13px; color: var(--color-muted); }
+.auth-field input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 13px;
+  border: 1px solid color-mix(in srgb, var(--color-muted) 46%, var(--color-bg));
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-size: 16px;
+}
+.auth-field input:focus-visible { border-color: var(--color-accent); }
+.auth-password { position: relative; }
+.auth-password input { padding-right: 66px; }
+.auth-password button {
+  position: absolute;
+  inset: 4px 4px 4px auto;
+  padding-inline: 9px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-accent-dark);
+  font-size: 13px;
+  font-weight: 600;
+}
+.auth-password button:hover { background: var(--color-soft); }
+.auth-error { color: var(--color-danger-text); }
+.auth-switch { margin-top: 22px; color: var(--color-muted); }
+.auth-switch a { color: var(--color-accent-dark); text-underline-offset: 3px; font-weight: 600; }
+.auth-result p { padding: 14px 16px; background: var(--color-soft); border-radius: var(--radius-sm); }
+.auth-art { position: relative; overflow: hidden; border-radius: var(--radius-lg); background: var(--color-accent-dark); }
+.auth-art img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+
+@media (max-width: 760px) {
+  .auth-layout { display: flex; flex-direction: column; gap: 0; padding: 0; }
+  .auth-column { flex: 1; padding: 24px clamp(22px, 8vw, 54px); }
+  .auth-header img { width: 120px; }
+  .auth-content { padding-block: 40px; }
+  .auth-art { display: none; }
+  .auth-landing .auth-art {
+    display: block;
+    height: clamp(200px, 34vh, 360px);
+    margin: 0 16px 16px;
+  }
+  .auth-landing .auth-art img { object-position: 50% 61%; }
+}
