@@ -33,7 +33,7 @@ const SOURCE_LABEL: Record<KnowledgeDoc['source'], string> = {
 }
 
 type Selection = { kind: 'profile' } | { kind: 'doc'; id: number } | null
-type Mode = 'view' | 'edit' | 'new' | 'upload'
+type Mode = 'view' | 'edit' | 'new' | 'upload' | 'newProfile'
 
 function lastSection(heading: string | null): string | null {
   return heading ? heading.split(' › ').slice(-1)[0] : null
@@ -128,7 +128,7 @@ export function CompanyKnowledgeView({
         </div>
         {error && <div className="banner banner-danger">{error}</div>}
         <ul className="record-list">
-          {status === 'active' && profile?.profile && (
+          {status === 'active' && profile && (
             <li className="kn-group">
               <div className="kn-group-head">
                 <strong>Your business</strong>
@@ -138,10 +138,10 @@ export function CompanyKnowledgeView({
                 className={`record-item kn-item ${current?.kind === 'profile' && mode !== 'new' && mode !== 'upload' ? 'active' : ''}`}
                 onClick={() => {
                   setSelected({ kind: 'profile' })
-                  setMode('view')
+                  setMode(profile.profile ? 'view' : 'newProfile')
                 }}
               >
-                <span className="kn-item-statement">Company profile</span>
+                <span className="kn-item-statement">{profile.profile ? 'Company profile' : 'Add company profile'}</span>
                 <span className="kn-item-sub kn-doc-sub">{profile.summary}</span>
               </button>
             </li>
@@ -187,7 +187,17 @@ export function CompanyKnowledgeView({
       </aside>
 
       <section className="audit-detail">
-        {mode === 'new' ? (
+        {mode === 'newProfile' ? (
+          <DocForm
+            key="profile"
+            isProfile
+            onCancel={() => {
+              setSelected(null)
+              setMode('view')
+            }}
+            onSaved={(d) => saved(d, 'Company profile saved and indexed.')}
+          />
+        ) : mode === 'new' ? (
           <DocForm onCancel={() => setMode('view')} onSaved={(d) => saved(d, 'Saved and indexed. Agents can quote it now.')} />
         ) : mode === 'upload' ? (
           <UploadForm onCancel={() => setMode('view')} onSaved={(d) => saved(d, 'Uploaded and indexed. Agents can quote it now.')} />
@@ -353,8 +363,17 @@ function DocDetail({
   )
 }
 
-function DocForm({ doc, onCancel, onSaved }: { doc?: KnowledgeDoc; onCancel: () => void; onSaved: (d: KnowledgeDoc) => void }) {
-  const isProfile = doc?.kind === 'company_profile'
+function DocForm({
+  doc,
+  isProfile = doc?.kind === 'company_profile',
+  onCancel,
+  onSaved,
+}: {
+  doc?: KnowledgeDoc
+  isProfile?: boolean
+  onCancel: () => void
+  onSaved: (d: KnowledgeDoc) => void
+}) {
   const [title, setTitle] = useState(doc?.title ?? '')
   const [kind, setKind] = useState<KnowledgeDocKind>(doc && !isProfile ? (doc.kind as KnowledgeDocKind) : 'supplier_terms')
   const [party, setParty] = useState(doc?.counterparty_name ?? '')
@@ -387,7 +406,7 @@ function DocForm({ doc, onCancel, onSaved }: { doc?: KnowledgeDoc; onCancel: () 
 
   return (
     <form className="record-detail kn-teach kn-doc-form" onSubmit={(e) => void save(e)}>
-      <h2 className="detail-title">{isProfile ? 'Edit the company profile' : doc ? 'Edit document' : 'Add company knowledge'}</h2>
+      <h2 className="detail-title">{isProfile ? (doc ? 'Edit the company profile' : 'Add company profile') : doc ? 'Edit document' : 'Add company knowledge'}</h2>
       <p className="muted">
         {isProfile
           ? 'Outlets, what you sell, who does what, your bank and why you keep a buffer. Agents get a short summary with every task.'
