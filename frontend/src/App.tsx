@@ -819,9 +819,6 @@ export default function App() {
       </aside>
 
       <main className={`main-pane ${CANVAS_SCREENS.has(activeNav) ? 'main-canvas' : 'main-flush'}`}>
-        <div className="finance-preview">
-          <button type="button" className="link-btn" onClick={() => setShowCapture(true)}><Icon name="plus" />Capture</button>
-        </div>
         {apiError && <div className="banner banner-danger">{apiError}</div>}
 
         {activeNav === 'approvals' && (
