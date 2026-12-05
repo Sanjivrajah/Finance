@@ -265,7 +265,7 @@ function initialRoute(): {
 }
 
 const ROUTE = initialRoute()
-const isNarrow = () => window.matchMedia('(max-width: 780px)').matches
+const narrowViewport = window.matchMedia('(max-width: 780px)')
 
 const EVENT_PULSE: Record<string, { agent: SpecialistKey; label: string; detail: string }> = {
   'capture.processed': { agent: 'collector', label: 'Collector', detail: 'Extracted new document' },
@@ -324,7 +324,14 @@ export default function App() {
   const [toastOutcome, setToastOutcome] = useState<ToastOutcomeEvent | null>(null)
   const [projection, setProjection] = useState(ROUTE.projection)
   const [eventsConnected, setEventsConnected] = useState(false)
-  const [collapsed, setCollapsed] = useState(isNarrow)
+  const [collapsed, setCollapsed] = useState(narrowViewport.matches)
+  useEffect(() => {
+    const collapseOnNarrow = (event: MediaQueryListEvent) => {
+      if (event.matches) setCollapsed(true)
+    }
+    narrowViewport.addEventListener('change', collapseOnNarrow)
+    return () => narrowViewport.removeEventListener('change', collapseOnNarrow)
+  }, [])
   const [navPulses, setNavPulses] = useState<Partial<Record<NavIconKind, number>>>({})
   const bumpNavPulse = useCallback((kind: NavIconKind) => {
     setNavPulses((prev) => ({ ...prev, [kind]: (prev[kind] ?? 0) + 1 }))
@@ -744,7 +751,7 @@ export default function App() {
                 onClick={() => {
                   bumpNavPulse(item.key)
                   setActiveNav(item.key)
-                  if (isNarrow()) setCollapsed(true)
+                  if (narrowViewport.matches) setCollapsed(true)
                 }}
               >
                 {isActive && (
@@ -801,7 +808,7 @@ export default function App() {
             onClick={() => {
               bumpNavPulse('settings')
               goSettings()
-              if (isNarrow()) setCollapsed(true)
+              if (narrowViewport.matches) setCollapsed(true)
             }}
           >
             <NavIconVisual kind="settings" pulse={navPulses.settings ?? 0} size={15} />
