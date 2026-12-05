@@ -179,6 +179,17 @@ async def test_proposal_searches_backend_and_preserves_selected_processes(client
     assert "customer_payment_habits" in result["matched_tool_ids"]
     assert result["gaps"] and "definition" not in result
 
+    draft = result["draft"]
+    assert description.strip() in draft["skill_file"]
+    assert "## Open requirements" in draft["skill_file"]
+    assert "Create an invoice draft" in draft["skill_file"]
+    preview = await client.post("/api/studio/preview", json={"definition": {
+        **draft, "cron": "0 9 * * 1", "timezone": "Asia/Kuala_Lumpur", "catch_up": "latest",
+        "overdue_days": 0, "allowed_tools": ["list_overdue_invoices"],
+    }})
+    assert preview.status_code == 200
+    assert preview.json()["plan_token"] is None and preview.json()["draft_token"]
+
     selection = await client.post("/api/studio/interpret", json={
         "instruction": "", "selected_tools": ["project_cash_runway"],
     })

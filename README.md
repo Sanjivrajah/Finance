@@ -4,6 +4,26 @@ let jer is an AI finance workspace for Malaysian SMEs, built for the Sea Open AI
 
 The stack is React, TypeScript, and Vite on the web, FastAPI and Python for the API and agents, and PostgreSQL with SQLAlchemy and Alembic for persistence.
 
+## Inside the working app
+
+These examples use the synthetic Kopi & Co workspace. To follow along, start the seeded app with the [quick start](#quick-start).
+
+### Why was a paid invoice held?
+
+In **Records**, select **Nov 2026** and open **Sri Murni Packaging · INV-3307**. The quotation lists 5,000 paper cups at RM 0.18 each. The invoice charges RM 0.22 each, and the DuitNow payment matches the RM 1,100 invoice. The three-way proof check shows exactly where the extra RM 200 came from. You can inspect the [sample quotation](samples/sri-murni-quotation-PO-121.pdf) and [invoice](samples/sri-murni-INV-3307.pdf) yourself.
+
+![Records compares the RM 900 quotation, RM 1,100 invoice and RM 1,100 bank payment for Sri Murni Packaging.](docs/screenshots/sri-murni-proof.png)
+
+In **Approvals**, open **Sri Murni Packaging · price above quote** under **Blocked**. The review shows the original invoice, the rule that held it, and a link to the audit trail for record `SA-0430`. An owner can reject the item or enter a reason to override the hold.
+
+![Approvals shows the blocked Sri Murni item beside its extracted fields, policy rule and owner decision controls.](docs/screenshots/sri-murni-approval.png)
+
+### Will there be enough cash after payroll?
+
+Open **Cashflow → Projection** and select **30 days**. Compare **Lowest point** with **Safety buffer**, then use the chart to see which payment causes the dip. In the run shown here, payroll on 4 January brings projected cash to RM 37,634.20, still above the RM 30,000 buffer. The forecast changes with the date and the workspace transactions.
+
+![The 30-day cash projection marks rent and payroll on the chart and shows the forecast low against the safety buffer.](docs/screenshots/cashflow-projection.png)
+
 ## What runs today
 
 The transaction ledger uses FastAPI and Postgres. Local demo capture uses the deterministic fake provider. Live extraction uses an OpenAI project key and a vision-capable model.
@@ -51,7 +71,7 @@ Start the migrated local API with deterministic providers and the Vite app as de
 (cd backend && uv run python -m backend.seed_studio)
 ```
 
-1. Open **Scheduled Tasks Studio → New task**. Enter “Every Monday at 9 AM Kuala Lumpur time, list invoices overdue by more than 30 days and draft reminders.” Choose **Generate proposal**, review its matches, then choose **Use proposed skill** to load the cron and `SKILL.md`. You can also edit the Markdown directly. Set the invoice scope and choose whether the agent may prepare reminder drafts.
+1. Open **Scheduled Tasks Studio → New task**. Enter “Every Monday at 9 AM Kuala Lumpur time, list invoices overdue by more than 30 days and draft reminders.” Choose **Generate proposal**. Jer fills the editor with the goal, evidence and scope, instructions, and expected result. A runnable proposal also fills the schedule. Incomplete drafts list open requirements. If you have edited the form, choose **Replace editor with proposal** to apply the new draft. You can also edit the Markdown directly. Set the invoice scope and choose whether the agent may prepare reminder drafts.
 2. Preview the matched processes and next local runs. Choose **Dry run** to exercise the previewed skill and check the result for **DEMO-AR-001**. The preview reads the live ledger. Choose **Activate schedule**, then **Run now** to try the first run immediately.
 3. Open the run result and follow its approval link. Running again reuses an outstanding reminder. Use **Pause** to stop future scheduled runs while keeping drafts available for review.
 
