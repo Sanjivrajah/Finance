@@ -33,26 +33,3 @@ Verify the deployed MCP connection with a client. Replace the example hostname w
 ```bash
 uv run --locked --project plugins/finance/server python plugins/finance/server/smoke_test.py --url https://your-service.up.railway.app/mcp
 ```
-
-## Try OAuth sign-in
-
-Deploy the same Dockerfile to a separate Railway service and generate an HTTPS domain for it. In that service, set these variables using the exact URLs from Railway and your identity provider.
-
-| Railway variable | Value |
-| --- | --- |
-| `FINANCE_MCP_AUTH` | `oauth` |
-| `FINANCE_MCP_URL` | The service's public HTTPS URL ending in `/mcp` |
-| `FINANCE_OAUTH_ISSUER` | The exact `issuer` in the identity provider's discovery document |
-| `FINANCE_OAUTH_JWKS_URL` | The HTTPS `jwks_uri` in that discovery document |
-
-Configure the identity provider to support authorization code with PKCE S256 and to issue RS256 JWT access tokens. The access token must have the exact MCP URL in `aud`, a stable `sub`, the OAuth client ID in `client_id` or `azp`, an expiration, and `finance:greeting:read` in its space-separated `scope` claim. Register the MCP URL as the resource identifier so the provider issues the correct audience when the client sends the OAuth `resource` parameter.
-
-In ChatGPT web, open **Plugins → + → Add custom MCP server**, enter the new URL, and select **OAuth**. In the advanced settings, use the client registration method supported by your provider. If the provider requires a registered client, use the exact redirect URI shown by ChatGPT and enter credentials in the connection settings. [OpenAI OAuth setup](https://developers.openai.com/plugins/build/auth)
-
-Install the resulting plugin, select it in a new ChatGPT web conversation, and ask it to say hi to Chuan Zhe. Complete the Finance sign-in when prompted. The greeting returns `Hi Chuan Zhe!`, and the companion profile tool identifies the signed-in demo account. The unauthenticated `/mcp` route responds with an OAuth challenge while the metadata endpoint remains public.
-
-Run the OAuth test with a local test identity provider and the MCP client's authorization-code flow:
-
-```bash
-uv run --locked --project plugins/finance/server python plugins/finance/server/oauth_test.py
-```
