@@ -29,9 +29,9 @@ export interface StudioResult {
   error?: string
   reason?: string
   planner?: 'fake' | 'openai' | 'injected'
-  outcome?: 'completed' | 'incomplete'
+  outcome?: 'completed' | 'incomplete' | 'failed' | 'retrying' | 'activation_blocked'
   summary?: string
-  steps: { op: StudioTool | 'draft_reminders'; status: string; reason: string; transaction_id?: number }[]
+  steps: { op: StudioTool | 'draft_reminders'; status: string; reason: string; decision_reason?: string; transaction_id?: number }[]
   findings: StudioFinding[]
   approval_ids: number[]
 }

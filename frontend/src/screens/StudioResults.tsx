@@ -1,11 +1,15 @@
 import { useState } from 'react'
 import { formatRM } from '../api/client.ts'
 import { operationNames, setInvoiceHold, studioError, type StudioFinding, type StudioResult } from '../api/studio.ts'
-import { Icon } from '../components/Icon.tsx'
+import { Icon, type IconName } from '../components/Icon.tsx'
 
 const findingLabels: Record<StudioFinding['status'], string> = {
   overdue: 'Overdue', preview: 'Proposed draft', draft: 'Draft prepared', pending: 'Waiting for approval',
   approved: 'Approved', held: 'On hold', review: 'Needs review',
+}
+
+const traceIcons: Record<string, IconName> = {
+  completed: 'check', blocked: 'alert', failed: 'alert', rolled_back: 'undo',
 }
 
 interface HoldActions { reasons: Record<string, string>; onChange: (invoiceId: number, reason: string | null) => void }
@@ -55,8 +59,8 @@ function InvoiceFinding({ item, onApproval, holds }: {
   </li>
 }
 
-export function StudioResults({ result, onApproval, holds }: {
-  result: StudioResult; onApproval: (id: number) => void; holds?: HoldActions
+export function StudioResults({ result, outcome = result.outcome, onApproval, holds }: {
+  result: StudioResult; outcome?: string; onApproval: (id: number) => void; holds?: HoldActions
 }) {
   return <>
     {result.planner === 'fake' && <p className="studio-secondary">Local simulator</p>}
@@ -64,15 +68,15 @@ export function StudioResults({ result, onApproval, holds }: {
     {result.summary && <p>{result.summary}</p>}
     {result.steps.length > 0 && <h4 className="studio-trace-title">Tools used</h4>}
     <ol className="studio-step-results">{result.steps.map((step, index) => <li key={index}>
-
-      <Icon name={step.status === 'completed' ? 'check' : 'cornerDownRight'} size={15}/>
-      <div><strong>{operationNames[step.op] ?? step.op} · {step.status}</strong>
+      <Icon name={traceIcons[step.status] ?? 'cornerDownRight'} size={15}/>
+      <div><strong>{operationNames[step.op] ?? step.op} · {step.status.replaceAll('_', ' ')}</strong>
         {step.transaction_id != null && <span className="studio-secondary"> · {result.findings.find(f => f.transaction_id === step.transaction_id)?.invoice_ref || 'Invoice ' + step.transaction_id}</span>}
-        <p>{step.reason}</p>
+        {step.decision_reason && <p><b>Why Jer chose this tool</b> · {step.decision_reason}</p>}
+        <p>{step.decision_reason && <><b>Tool outcome</b> · </>}{step.reason}</p>
       </div>
     </li>)}</ol>
     {result.findings.length > 0
       ? <ul className="studio-findings">{result.findings.map(item => <InvoiceFinding key={item.transaction_id} item={item} onApproval={onApproval} holds={holds}/>)}</ul>
-      : result.steps.some(step => step.op === 'list_overdue_invoices' && step.status === 'completed') ? <p className="studio-secondary">No invoice findings.</p> : null}
+      : (outcome === 'completed' || outcome === undefined) && result.steps.some(step => step.op === 'list_overdue_invoices' && step.status === 'completed') ? <p className="studio-secondary">No invoice findings.</p> : null}
   </>
 }
