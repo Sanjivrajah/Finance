@@ -196,6 +196,7 @@ class CollectorAgent:
             amount_sen=extraction.amount_sen,
             confidence=extraction.confidence,
             is_duplicate=duplicate is not None,
+            requires_owner_input=bool(extraction.alternatives_sen),
         )
         decision = evaluate_policy(facts, rules=specs)
         if extraction.tx_type == "quotation" and duplicate is None:

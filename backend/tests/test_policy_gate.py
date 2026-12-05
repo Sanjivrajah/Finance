@@ -101,3 +101,11 @@ def test_simulation_uses_only_supplied_facts() -> None:
     facts = [PolicyFacts(amount_sen=1200, is_duplicate=True)]
     assert simulate(default_rules(), facts)["held_back"] == 1
     assert simulate(_with(default_rules(), "possible_duplicate", enabled=False), facts)["automatic"] == 1
+
+
+def test_external_message_cannot_match_small_receipt_rule() -> None:
+    rules = _with(default_rules(), "talking_to_outsiders", enabled=False)
+    facts = PolicyFacts(amount_sen=4_890, confidence=0.99, is_external_message=True)
+    decision = evaluate_policy(facts, rules=rules)
+    assert (decision.tier, decision.rule_key) == ("amber", "fallback")
+    assert simulate(rules, [facts])["waits_for_you"] == 1
