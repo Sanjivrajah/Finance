@@ -15,8 +15,8 @@ COPY backend/alembic.ini backend/alembic.ini
 COPY backend/migrations/ backend/migrations/
 RUN uv sync --locked --no-dev --all-packages --no-editable
 
-RUN useradd --uid 10001 --user-group --no-create-home finance
-RUN mkdir -p /app/uploads && chown finance:finance /app/uploads
+RUN useradd --uid 10001 --user-group --no-create-home finance \
+    && install -d -o finance -g finance /app/uploads
 USER finance
 EXPOSE 8000
 CMD ["uvicorn", "backend.app:app", "--host", "0.0.0.0", "--port", "8000"]
