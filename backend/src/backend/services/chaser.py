@@ -277,20 +277,44 @@ def _customer_info(doc: Document | None) -> dict[str, Any]:
     return dict(data or {})
 
 
+def _receivables(workspace_id: int):
+    return select(Transaction).where(
+        Transaction.workspace_id == workspace_id,
+        Transaction.type == "invoice",
+        Transaction.direction == "in",
+        Transaction.approval_status.notin_(("rejected", "merged")),
+    )
+
+
+def _has_matched_bank_line(workspace_id: int):
+    return select(BankLine.id).where(
+        BankLine.workspace_id == workspace_id,
+        BankLine.matched_transaction_id == Transaction.id,
+    ).exists()
+
+
+async def receivable_by_record_code(
+    session: AsyncSession, workspace_id: int, record_code: str,
+) -> tuple[Transaction, bool] | None:
+    """Look up a customer invoice and its bank-match state in one database snapshot."""
+    stmt = _receivables(workspace_id).add_columns(_has_matched_bank_line(workspace_id)).where(
+        Transaction.record_code == record_code
+    )
+    row = (await session.execute(stmt)).one_or_none()
+    if row is None:
+        return None
+    invoice, bank_matched = row
+    return invoice, bool(bank_matched)
+
+
 async def overdue_invoices(session: AsyncSession, now: datetime, workspace_id: int) -> list[Transaction]:
     """Customer invoices (money in) past their due date with no payment recorded yet."""
-    linked = select(BankLine.matched_transaction_id).where(BankLine.matched_transaction_id.is_not(None))
     stmt = (
-        select(Transaction)
+        _receivables(workspace_id)
         .where(
-            Transaction.workspace_id == workspace_id,
-            Transaction.type == "invoice",
-            Transaction.direction == "in",
-            Transaction.due_date.is_not(None),
             Transaction.due_date < kl_date(now),
             Transaction.paid_at.is_(None),
-            Transaction.approval_status.notin_(("rejected", "merged")),
-            Transaction.id.notin_(linked),
+            ~_has_matched_bank_line(workspace_id),
         )
         .order_by(Transaction.due_date, Transaction.id)
     )

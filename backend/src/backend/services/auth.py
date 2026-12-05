@@ -7,7 +7,7 @@ import httpx
 from fastapi import HTTPException, Request
 from pydantic import BaseModel, Field, SecretStr
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from backend.config import get_settings
 from backend.core.policy import PolicyConfig
@@ -26,6 +26,12 @@ class Credentials(BaseModel):
 
 def digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+async def account_workspace(connection: AsyncConnection | AsyncSession, user_id: UUID) -> int | None:
+    return await connection.scalar(
+        text("SELECT workspace_id FROM finance_auth.accounts WHERE user_id = :uid"), {"uid": user_id},
+    )
 
 
 async def session_workspace(token: str | None) -> int | None:
@@ -80,7 +86,7 @@ async def start_session(user_id: UUID, previous: str | None) -> str:
         # Serialize concurrent first sign-ins for this identity.
         await session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(CAST(:uid AS text), 0))"),
                               {"uid": str(user_id)})
-        workspace = await session.scalar(text("SELECT workspace_id FROM finance_auth.accounts WHERE user_id=:uid"), args)
+        workspace = await account_workspace(session, user_id)
         if workspace is None:
             workspace = await session.scalar(text("SELECT nextval('workspace_settings_id_seq')"))
             if workspace == 1:  # Reserved for the existing local/demo workspace.
