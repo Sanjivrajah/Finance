@@ -145,7 +145,7 @@ async def test_each_missed_period_gets_its_own_run(session, frozen, executor):
 
 async def test_failed_operation_rolls_back_its_mutations_and_sse(session, frozen, monkeypatch):
     from backend.models import AuditEvent
-    from backend.services.audit import record_step
+    from backend.services.audit import PENDING_EVENTS_KEY, record_step
 
     frozen.set(MONDAY - timedelta(minutes=1))
     task = await studio.save_version(session, WORKSPACE, DEFINITION)
@@ -162,4 +162,4 @@ async def test_failed_operation_rolls_back_its_mutations_and_sse(session, frozen
         AuditEvent.step_title == "Uncommitted side effect"
     )) == 0
     assert all("Uncommitted side effect" not in event["summary"]
-               for event in session.info["susunai_pending_events"])
+               for event in session.info[PENDING_EVENTS_KEY])
