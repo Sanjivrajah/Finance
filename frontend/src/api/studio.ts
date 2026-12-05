@@ -1,15 +1,16 @@
 import { ApiError, jsonInit, request } from './client.ts'
 
-export type StudioStep =
-  | { op: 'list_overdue_invoices'; days: number }
-  | { op: 'draft_reminders'; when: 'has_findings' }
+export type StudioTool = 'list_overdue_invoices' | 'inspect_invoice' | 'draft_reminder'
+export const readTools: StudioTool[] = ['list_overdue_invoices', 'inspect_invoice']
 
 export interface TaskDefinition {
   name: string
   cron: string
   timezone: string
   catch_up: 'latest' | 'each'
-  steps: StudioStep[]
+  skill_file: string
+  allowed_tools: StudioTool[]
+  overdue_days: number
 }
 
 export interface StudioFinding {
@@ -27,7 +28,10 @@ export interface StudioFinding {
 export interface StudioResult {
   error?: string
   reason?: string
-  steps: { op: StudioStep['op']; status: string; reason: string }[]
+  planner?: 'fake' | 'openai' | 'injected'
+  outcome?: 'completed' | 'incomplete'
+  summary?: string
+  steps: { op: StudioTool | 'draft_reminders'; status: string; reason: string; transaction_id?: number }[]
   findings: StudioFinding[]
   approval_ids: number[]
 }
@@ -35,6 +39,7 @@ export interface TaskPreview {
   definition: TaskDefinition
   occurrences: string[]
   result: StudioResult
+  can_activate: boolean
   preview_token: string
 }
 export interface StudioRun {
@@ -86,7 +91,11 @@ export const fetchStudioAttention = () => request<{ findings: AttentionFinding[]
 export const setInvoiceHold = (transactionId: number, reason: string | null) =>
   request<StudioFinding>(base + '/invoices/' + transactionId + '/hold', jsonInit('POST', { reason }))
 
-export const operationNames: Record<StudioStep['op'], string> = {
+export const versionSkillUrl = (id: number, version: number) => base + '/tasks/' + id + '/versions/' + version + '/skill'
+
+export const operationNames: Record<StudioTool | 'draft_reminders', string> = {
+  inspect_invoice: 'Inspect invoice',
+  draft_reminder: 'Prepare reminder draft',
   list_overdue_invoices: 'Find overdue customer invoices',
   draft_reminders: 'Draft a reminder for each invoice',
 }

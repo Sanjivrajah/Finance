@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  changeTaskStatus, fetchRuns, fetchTasks, localDate, operationNames, runTask, studioError, taskCounts,
+  changeTaskStatus, fetchRuns, fetchTasks, localDate, operationNames, runTask, studioError, taskCounts, versionSkillUrl,
   type StudioRun, type StudioTask,
 } from '../api/studio.ts'
 import { Icon } from '../components/Icon.tsx'
@@ -73,10 +73,22 @@ function TaskDetail({ task, focusRun, refreshKey, navigate, onEdit, onRefresh, o
         <div><dt>Next run</dt><dd>{task.next_run_at ? localDate(task.next_run_at, activeZone) + ' · ' + activeZone : 'Unscheduled'}</dd></div>
         <div><dt>Last result</dt><dd>{latest ? latest.outcome + ' · ' + localDate(latest.scheduled_at, latest.timezone) : runs ? 'No runs yet' : 'Loading…'}</dd></div>
       </dl>
-      <h3>{showingDraft ? 'Latest saved version · v' + task.version : 'Steps'}</h3>
-      <ol className="studio-definition">{task.definition.steps.map(step => <li key={step.op}><strong>{operationNames[step.op]}</strong>
-        <p>{step.op === 'list_overdue_invoices' ? 'More than ' + step.days + ' days overdue.' : 'When overdue invoices are found. Every send requires approval.'}</p></li>)}</ol>
-      {showingDraft && <p className="studio-secondary">Review v{task.version} to replace the active version.</p>}
+      <section className="studio-skill-panel">
+        <div className="studio-section-heading">
+          <h3>SKILL.md · v{task.version}</h3>
+          <a className="link-btn" href={versionSkillUrl(task.id, task.version)} download="SKILL.md"><Icon name="download" size={14}/>Download skill</a>
+        </div>
+        <pre className="studio-skill-source">{task.definition.skill_file}</pre>
+        <dl className="studio-facts">
+          <div><dt>Cron schedule</dt><dd><code>{task.definition.cron}</code> · {task.definition.timezone}</dd></div>
+          <div><dt>Permitted tools</dt><dd>{task.definition.allowed_tools.map(name => operationNames[name]).join(' · ')}</dd></div>
+          <div><dt>Invoice scope</dt><dd>More than {task.definition.overdue_days} days overdue</dd></div>
+        </dl>
+        {showingDraft && task.active_version && <p className="studio-secondary">
+          The schedule still uses <a href={versionSkillUrl(task.id, task.active_version)} download="SKILL.md">v{task.active_version}</a>.
+          Preview and activate v{task.version} to switch versions.
+        </p>}
+      </section>
       <fieldset className="studio-actions" disabled={!!busy}>
         <button type="button" className="sa-btn sa-btn--primary" onClick={onEdit}><Icon name="pencil" size={14}/>{task.status === 'draft' || showingDraft ? 'Review version' : 'Edit task'}</button>
         {task.active_version != null && task.status !== 'disabled' && <button type="button" className="sa-btn" onClick={manual}>Run now</button>}
@@ -109,6 +121,7 @@ function TaskDetail({ task, focusRun, refreshKey, navigate, onEdit, onRefresh, o
         }}><Icon name={focusRun === run.id ? 'chevronDown' : 'chevronRight'} size={16}/><span><strong>{localDate(run.scheduled_at, run.timezone)}</strong>
           <small>{run.timezone} · {run.trigger.replaceAll('_', ' ')} · v{run.version} · <span className="mono-id">Run {run.id}</span></small></span><span className="studio-chip">{run.outcome}</span></button>
         {focusRun === run.id && <div className="studio-run-body">
+          <a href={versionSkillUrl(task.id, run.version)} className="link-btn studio-history-file" download="SKILL.md"><Icon name="download" size={14}/>SKILL.md · v{run.version}</a>
           {(run.error || run.result?.error) && <p role="alert" className="banner banner-danger">{run.error || run.result?.error}</p>}
           {(run.reason || run.result?.reason) && <p>{run.reason || run.result?.reason}</p>}
           {run.result?.steps && <StudioResults result={run.result} onApproval={onApproval} holds={run.id === runs.find(r => r.result?.findings?.length)?.id ? {
@@ -147,7 +160,7 @@ export function ScheduledTasksStudio({ location, navigate, refreshKey, onApprova
   return <div className="screen screen-canvas studio-screen">
     <header className="canvas-topbar"><div className="sa-page-header"><div>
       <h1 className="sa-page-title">Scheduled Tasks Studio</h1>
-      <p className="sa-page-sub">Schedule finance operations and review what each run did.</p>
+      <p className="sa-page-sub">Schedule a skill and review the tools Jer used on each run.</p>
     </div>
     {!editorVisible && <button className={selected ? 'sa-btn' : 'sa-btn sa-btn--primary'} type="button" disabled={!tasks} onClick={() => { navigate(null); setEditing('new'); setNotice('') }}><Icon name="plus" size={15}/>New task</button>}
     </div></header>

@@ -59,12 +59,20 @@ export function StudioResults({ result, onApproval, holds }: {
   result: StudioResult; onApproval: (id: number) => void; holds?: HoldActions
 }) {
   return <>
-    <ul className="studio-step-results">{result.steps.map(step => <li key={step.op}>
+    {result.planner === 'fake' && <p className="studio-secondary">Local simulator</p>}
+    {result.planner === 'openai' && <p className="studio-secondary">Model-selected tools</p>}
+    {result.summary && <p>{result.summary}</p>}
+    {result.steps.length > 0 && <h4 className="studio-trace-title">Tools used</h4>}
+    <ol className="studio-step-results">{result.steps.map((step, index) => <li key={index}>
+
       <Icon name={step.status === 'completed' ? 'check' : 'cornerDownRight'} size={15}/>
-      <div><strong>{operationNames[step.op]} · {step.status}</strong><p>{step.reason}</p></div>
-    </li>)}</ul>
+      <div><strong>{operationNames[step.op] ?? step.op} · {step.status}</strong>
+        {step.transaction_id != null && <span className="studio-secondary"> · {result.findings.find(f => f.transaction_id === step.transaction_id)?.invoice_ref || 'Invoice ' + step.transaction_id}</span>}
+        <p>{step.reason}</p>
+      </div>
+    </li>)}</ol>
     {result.findings.length > 0
       ? <ul className="studio-findings">{result.findings.map(item => <InvoiceFinding key={item.transaction_id} item={item} onApproval={onApproval} holds={holds}/>)}</ul>
-      : <p className="studio-secondary">No matching invoices.</p>}
+      : result.steps.some(step => step.op === 'list_overdue_invoices' && step.status === 'completed') ? <p className="studio-secondary">No invoice findings.</p> : null}
   </>
 }
