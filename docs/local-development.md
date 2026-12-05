@@ -15,7 +15,7 @@ In a terminal, start the API with the demo seed and the two inbound simulators e
 ```bash
 (
   cd backend
-  FINANCE_LOCAL_ADMIN=true FINANCE_INVOICE_WORKER=1 AUTO_SEED_DEMO=true MODEL_PROVIDER=fake EMBEDDING_PROVIDER=fake \
+  FINANCE_AUTH_LOCAL_PREVIEW=true FINANCE_LOCAL_ADMIN=true FINANCE_INVOICE_WORKER=1 AUTO_SEED_DEMO=true MODEL_PROVIDER=fake EMBEDDING_PROVIDER=fake \
     TELEGRAM_PROVIDER=fake TELEGRAM_SIMULATOR_ENABLED=true \
     MAIL_PROVIDER=fake MAIL_INBOUND_PROVIDER=fake MAIL_SIMULATOR_ENABLED=true \
     uv run uvicorn backend.app:app --reload
@@ -29,7 +29,7 @@ In a terminal, start the API with the demo seed and the two inbound simulators e
 In another terminal, run these commands and open the [let jer workspace](http://localhost:5173/#mission-control). The [account landing page](http://localhost:5173/auth) previews email sign-in and sign-up.
 
 ```bash
-(cd frontend && npm ci && npm run dev)
+(cd frontend && npm ci && VITE_AUTH_API=false npm run dev)
 ```
 
 In **Settings → Local services**, select **Check local services**. The API and database should both read **Connected**. You can also query the API directly.

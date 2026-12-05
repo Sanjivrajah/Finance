@@ -26,6 +26,7 @@ from sqlalchemy import (
     String,
     Text,
     Time,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
@@ -69,10 +70,11 @@ class Document(Base):
 
 class Transaction(Base):
     __tablename__ = "transactions"
+    __table_args__ = (UniqueConstraint("workspace_id", "record_code"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspace_settings.id"), index=True)
-    record_code: Mapped[str] = mapped_column(String(20), unique=True)
+    record_code: Mapped[str] = mapped_column(String(20))
     document_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"), nullable=True)
     adjusts_transaction_id: Mapped[int | None] = mapped_column(ForeignKey("transactions.id"), nullable=True, index=True)
     # expense | bill | invoice | income | claim | quotation | adjustment

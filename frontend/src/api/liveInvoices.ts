@@ -1,3 +1,4 @@
+import { goToSignIn, liveAuthEnabled } from './auth.ts'
 import { ApiError, type VoiceToolResult, type VoiceTurnResult } from './client.ts'
 export { formatRM } from './client.ts'
 
@@ -13,6 +14,7 @@ async function liveInvoiceRequest<T>(path: string, init?: RequestInit): Promise<
       throw new ApiError(503, 'Start the local let jer API to use invoices.')
     }
     const data = await response.json()
+    if (response.status === 401 && liveAuthEnabled) goToSignIn()
     if (!response.ok) {
       const detail = data?.detail
       throw new ApiError(response.status, typeof detail === 'string' ? detail : detail?.[0]?.msg ?? 'Could not complete invoice request.')

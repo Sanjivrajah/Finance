@@ -17,13 +17,14 @@ Pipeline for every capture (file, text, or voice note):
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from dataclasses import field, dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.core.events import event_bus
 from backend.core.policy import PolicyDecision, PolicyFacts, evaluate_policy
-from backend.models import DEFAULT_WORKSPACE_ID, Memory, Transaction
+from backend.models import Memory, Transaction
 from backend.services import ledger
 from backend.services import memory as mem_svc
 from backend.services.audit import commit_and_publish, discard_pending, record_step
@@ -49,7 +50,7 @@ def _applied(memory: Memory, field: str, before: str | None, after: str) -> dict
 @dataclass
 class CollectorAgent:
     extractor: Extractor
-    workspace_id: int = DEFAULT_WORKSPACE_ID
+    workspace_id: int = field(default_factory=current_workspace)
     use_memory: bool = True  # Slice 6a; tests switch it off to compare tiers with and without memory
 
     @classmethod

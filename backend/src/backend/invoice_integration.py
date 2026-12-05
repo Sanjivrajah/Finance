@@ -12,9 +12,11 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.core.events import event_bus
-from backend.db import get_session, get_session_factory
-from backend.models import DEFAULT_WORKSPACE_ID, EmailMessage, Invoice, Transaction
+from backend.db import get_session, get_session_factory, run_for_workspaces
+from backend.models import EmailMessage, Invoice, Transaction
+from backend.services.auth import stream_session_active
 from backend.routes import invoice_voice, invoices
 from backend.services.invoices import dispatch_due_invoices
 
@@ -31,7 +33,7 @@ router = APIRouter(dependencies=[Depends(invoices_enabled)])
 async def receivables(session: AsyncSession = Depends(get_session)):
     rows = (await session.execute(select(Invoice, Transaction).join(
         Transaction, Invoice.transaction_id == Transaction.id,
-    ).where(Invoice.workspace_id == DEFAULT_WORKSPACE_ID).order_by(Transaction.id.desc()))).all()
+    ).where(Invoice.workspace_id == current_workspace()).order_by(Transaction.id.desc()))).all()
     return {"entries": [{
         "id": txn.id, "record_code": txn.record_code, "reference_no": txn.reference_no,
         "due_date": txn.due_date, "counterparty_name": txn.counterparty_name, "amount_sen": txn.amount_sen,
@@ -43,7 +45,7 @@ async def receivables(session: AsyncSession = Depends(get_session)):
 async def sent(session: AsyncSession = Depends(get_session)):
     rows = (await session.execute(select(Invoice, EmailMessage).join(
         EmailMessage, Invoice.email_message_id == EmailMessage.id,
-    ).where(Invoice.workspace_id == DEFAULT_WORKSPACE_ID, Invoice.status == "sent")
+    ).where(Invoice.workspace_id == current_workspace(), Invoice.status == "sent")
         .order_by(Invoice.sent_at.desc()))).all()
     return {"messages": [{
         "id": message.id, "to": message.to_addr, "subject": message.subject, "body": message.body_text,
@@ -53,7 +55,7 @@ async def sent(session: AsyncSession = Depends(get_session)):
 
 
 @router.get("/invoices/events")
-async def invoice_events():
+async def invoice_events(request: Request):
     async def events():
         queue = event_bus.subscribe()
         try:
@@ -61,8 +63,12 @@ async def invoice_events():
                 try:
                     event = await asyncio.wait_for(queue.get(), timeout=15)
                 except TimeoutError:
+                    if not await stream_session_active(request):
+                        return
                     yield ": heartbeat\n\n"
                     continue
+                if not await stream_session_active(request):
+                    return
                 if event.type.startswith("invoice.") or event.data.get("invoice_id"):
                     yield "event: invoice.changed\ndata: {}\n\n"
         finally:
@@ -72,10 +78,13 @@ async def invoice_events():
 
 
 async def run_invoice_delivery() -> None:
+    async def tick():
+        async with get_session_factory()() as session:
+            await dispatch_due_invoices(session)
+
     while True:
         try:
-            async with get_session_factory()() as session:
-                await dispatch_due_invoices(session)
+            await run_for_workspaces(tick)
         except (SQLAlchemyError, OSError):
             logging.getLogger(__name__).exception("Invoice delivery tick failed")
         await asyncio.sleep(1)

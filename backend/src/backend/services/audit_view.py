@@ -12,7 +12,8 @@ from typing import Any
 from sqlalchemy import String, cast, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, AuditEvent, Transaction
+from backend.tenancy import current_workspace
+from backend.models import Approval, AuditEvent, Transaction
 
 
 def record_title(txn: Transaction) -> str:
@@ -48,8 +49,9 @@ async def list_records(
     tier: str | None = None,
     q: str | None = None,
     record_code: str | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> list[dict[str, Any]]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = (
         select(Transaction, Approval)
         .outerjoin(Approval, Approval.transaction_id == Transaction.id)
@@ -132,8 +134,9 @@ async def list_records(
 
 async def list_runs(
     session: AsyncSession, *, days: int | None = None, agent: str | None = None,
-    q: str | None = None, code: str | None = None, workspace_id: int = DEFAULT_WORKSPACE_ID,
+    q: str | None = None, code: str | None = None, workspace_id: int | None = None,
 ) -> list[dict[str, Any]]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(AuditEvent).where(
         AuditEvent.workspace_id == workspace_id, AuditEvent.investigation_id.is_not(None),
     )

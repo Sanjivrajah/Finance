@@ -1,3 +1,4 @@
+import { goToSignIn, liveAuthEnabled } from './auth.ts'
 import type { InvoiceRecord as LiveInvoiceRecord } from './liveInvoices.ts'
 
 export function documentFileUrl(id: string) {
@@ -396,6 +397,7 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init)
+  if (res.status === 401 && liveAuthEnabled) goToSignIn()
   if (!res.ok) {
     let message = `${res.status} ${res.statusText}`
     try {

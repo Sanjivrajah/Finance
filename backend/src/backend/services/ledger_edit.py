@@ -8,7 +8,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, BankLine, Document, Transaction
+from backend.tenancy import current_workspace
+from backend.models import Approval, BankLine, Document, Transaction
 from backend.services import ledger
 from backend.services.audit import queue_event, record_step
 
@@ -53,8 +54,9 @@ def _parse_date(val: Any, field: str) -> date | None:
 
 
 async def load_editable_transaction(
-    session: AsyncSession, txn_id: int, workspace_id: int = DEFAULT_WORKSPACE_ID
+    session: AsyncSession, txn_id: int, workspace_id: int | None = None
 ) -> Transaction:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     txn = await session.get(Transaction, txn_id)
     if txn is None or txn.workspace_id != workspace_id or txn.type == "quotation" or txn.approval_status == "merged":
         raise LedgerEditError("Ledger entry not found", status_code=404)
@@ -133,9 +135,10 @@ async def apply_transaction_edit(
     via: str = "ui",
     actor_type: str = "human",
     reason: str | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> tuple[Transaction, dict[str, dict[str, Any]]]:
     """Apply validated edits to a transaction and record an append-only audit diff."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     txn = await load_editable_transaction(session, txn_id, workspace_id)
     locked = await is_financial_locked(session, txn)
     normalized, changes = validate_and_prepare_patch(txn, patch, financial_locked=locked)
@@ -203,9 +206,10 @@ async def post_transaction_adjustment(
     document_id: int | None = None,
     reference_no: str | None = None,
     description: str | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> Transaction:
     """Create a linked adjustment / credit-note entry referencing ``parent_txn_id``."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     parent = await load_editable_transaction(session, parent_txn_id, workspace_id)
     clean_reason = _validate_adjustment_inputs(parent, amount_sen=amount_sen, direction=direction, reason=reason)
     parsed_date = _parse_date(adj_date, "date") or date.today()
@@ -270,9 +274,10 @@ async def request_transaction_edit(
     actor: str,
     via: str,
     reason: str | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> Approval:
     """Queue an Amber Approval for a proposed edit coming from Telegram, Email, or Voice."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     txn = await load_editable_transaction(session, txn_id, workspace_id)
     locked = await is_financial_locked(session, txn)
     normalized, changes = validate_and_prepare_patch(txn, patch, financial_locked=locked)
@@ -341,9 +346,10 @@ async def request_transaction_adjustment(
     document_id: int | None = None,
     reference_no: str | None = None,
     description: str | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> Approval:
     """Queue an Amber Approval for a proposed linked adjustment from Telegram, Email, or Voice."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     parent = await load_editable_transaction(session, parent_txn_id, workspace_id)
     clean_reason = _validate_adjustment_inputs(parent, amount_sen=amount_sen, direction=direction, reason=reason)
     parsed_date = _parse_date(adj_date, "date") or date.today()

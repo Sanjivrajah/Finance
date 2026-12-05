@@ -29,11 +29,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.config import Settings, get_settings
 from finance_agents.models import model_settings
 from backend.core import clock
 from backend.core.events import event_bus
-from backend.models import DEFAULT_WORKSPACE_ID, AuditEvent
+from backend.models import AuditEvent
 from backend.services import chaser as chaser_svc
 from backend.services import treasury as svc
 from backend.services.audit import PENDING_EVENTS_KEY, commit_and_publish, discard_pending, queue_event, record_step
@@ -232,7 +233,7 @@ class GapSendResult:
 @dataclass
 class TreasurySentinel:
     explainer: Explainer
-    workspace_id: int = DEFAULT_WORKSPACE_ID
+    workspace_id: int = field(default_factory=current_workspace)
     chaser: Any | None = None  # finance_agents.chaser.ChaserAgent (created on demand)
 
     @classmethod
@@ -250,7 +251,7 @@ class TreasurySentinel:
         """The explanation for this forecast (cached by its facts). ``wait=False`` never blocks on the model: it
         returns the verified template now, asks the model in the background and publishes ``treasury.explained``
         when the better note is ready, so the Treasury screen loads instantly."""
-        key = _cache_key(fc, self.explainer)
+        key = f"{self.workspace_id}:{_cache_key(fc, self.explainer)}"
         if key in _CACHE:
             _CACHE.move_to_end(key)
             return _CACHE[key]

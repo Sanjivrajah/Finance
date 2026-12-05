@@ -28,9 +28,10 @@ from typing import Any
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.config import get_settings
 from backend.core import clock
-from backend.models import DEFAULT_WORKSPACE_ID, AuditEvent
+from backend.models import AuditEvent
 from backend.services.audit import queue_event, record_step
 
 ACTOR = "Voice CFO"
@@ -194,7 +195,8 @@ def _of(sid: str) -> Any:
     return AuditEvent.details_json["session_id"].astext == sid
 
 
-async def session_start(session: AsyncSession, sid: str, workspace_id: int = DEFAULT_WORKSPACE_ID) -> AuditEvent | None:
+async def session_start(session: AsyncSession, sid: str, workspace_id: int | None = None) -> AuditEvent | None:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     if not valid_session_id(sid):
         return None
     stmt = select(AuditEvent).where(AuditEvent.workspace_id == workspace_id, _kind(SESSION), _of(sid)).limit(1)
@@ -279,8 +281,9 @@ async def start(
     model: str,
     voice: str | None,
     backend: dict[str, str] | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> AuditEvent:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     label = "Simulated voice session (offline)" if provider == "fake" else f"Live call · {model}"
     if backend and backend.get("model"):
         label += f" + {backend['model']}"
@@ -306,8 +309,9 @@ async def end(
     duration_ms: int,
     usage: dict[str, Any] | None,
     cost_usd: float | None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> AuditEvent:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     await require_session(session, sid, open_=False)
     done = await session_ended(session, sid)
     if done is not None:
@@ -336,11 +340,12 @@ async def add_line(
     text_: str,
     source: str = "speech",
     item_id: str | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> tuple[AuditEvent, list[int]]:
     """Append one transcript line. The Voice CFO's lines are checked: any RM amount it didn't get from a tool in
     this session is flagged on the line (and the step is amber), because it must never invent a number; so is a
     claim that something was sent / approved / logged when no change actually ran (``unconfirmed_claim``)."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     if role not in ("user", "assistant"):
         raise VoiceError("role must be 'user' or 'assistant'")
     words = text_.strip()
@@ -387,8 +392,9 @@ async def add_tool_step(
     record_code: str | None = None,
     transaction_id: int | None = None,
     tier: str | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> AuditEvent:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     ev = await record_step(
         session,
         actor_type="agent",
@@ -444,8 +450,9 @@ async def add_confirmation(
     call_id: str | None = None,
     record_code: str | None = None,
     transaction_id: int | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> Confirmation:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     cid = new_confirmation_id()
     expires = clock.now() + timedelta(seconds=max(15, int(get_settings().voice_confirm_ttl_seconds)))
     ev = await record_step(
@@ -513,8 +520,9 @@ async def add_decision(
     via: str,  # voice | click
     utterance: str | None,
     owner: str,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> AuditEvent:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     what = conf.card.get("title") or conf.tool
     if outcome == "confirmed":
         title = f"You said yes: {what}" if via == "voice" else f"You clicked {conf.card.get('confirm_label') or 'Approve'}: {what}"

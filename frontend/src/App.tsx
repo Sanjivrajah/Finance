@@ -1,3 +1,4 @@
+import { liveAuthEnabled, signOut } from './api/auth.ts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { AgentWorkforceDock, type AgentPulse, type SpecialistKey } from './components/AgentWorkforceDock.tsx'
@@ -815,6 +816,10 @@ export default function App() {
             <span className="nav-label">Settings</span>
           </motion.button>
           {health?.local_admin && <DemoInjector refreshKey={refreshKey} onInjected={injected} onToast={showToast} onReset={doReset} />}
+          {liveAuthEnabled && <button type="button" className="nav-item" aria-label="Sign out" title="Sign out"
+            onClick={() => { void signOut().catch(() => setApiError('Could not sign out. Please try again.')) }}>
+            <Icon name="chevronRight" size={15} /><span className="nav-label">Sign out</span>
+          </button>}
           <div className="sidebar-footer">
             <span className="owner-avatar">{workspace?.owner_initials ?? '—'}</span>
             <div className="nav-label">

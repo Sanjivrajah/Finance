@@ -13,7 +13,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, Transaction
+from backend.tenancy import current_workspace
+from backend.models import Approval, Transaction
 from backend.services import ledger_edit
 
 
@@ -22,8 +23,9 @@ async def resolve_transaction_id(
     *,
     txn_id: int | None = None,
     record_code: str | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> int:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     if txn_id is not None:
         return txn_id
     code = (record_code or "").strip().upper()
@@ -50,9 +52,10 @@ async def propose_ledger_edit(
     reason: str | None = None,
     via: str = "telegram",
     actor: str = "Agent",
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> Approval:
     """Queue an Amber Approval to edit an existing ledger record."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     target_id = await resolve_transaction_id(
         session, txn_id=txn_id, record_code=record_code, workspace_id=workspace_id
     )
@@ -81,9 +84,10 @@ async def propose_ledger_adjustment(
     document_id: int | None = None,
     reference_no: str | None = None,
     description: str | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> Approval:
     """Queue an Amber Approval to post a linked adjustment / credit note."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     target_id = await resolve_transaction_id(
         session, txn_id=parent_txn_id, record_code=record_code, workspace_id=workspace_id
     )

@@ -8,18 +8,21 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.core.policy import PolicyConfig, PolicyFacts, RuleSpec, evaluate_policy
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, PolicyRule, WorkspaceSettings
+from backend.models import Approval, PolicyRule, WorkspaceSettings
 
 # Minutes of owner time each automatically handled item saves (used for the simulation blurb).
 MINUTES_SAVED_PER_AUTO_ITEM = 2.1
 
 
-async def get_workspace(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID) -> WorkspaceSettings | None:
+async def get_workspace(session: AsyncSession, workspace_id: int | None = None) -> WorkspaceSettings | None:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     return await session.get(WorkspaceSettings, workspace_id)
 
 
-async def list_rules(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID) -> list[PolicyRule]:
+async def list_rules(session: AsyncSession, workspace_id: int | None = None) -> list[PolicyRule]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(PolicyRule).where(PolicyRule.workspace_id == workspace_id).order_by(PolicyRule.order_index)
     return list((await session.execute(stmt)).scalars())
 
@@ -36,7 +39,8 @@ def to_spec(rule: PolicyRule) -> RuleSpec:
     )
 
 
-async def load_rule_specs(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID) -> list[RuleSpec]:
+async def load_rule_specs(session: AsyncSession, workspace_id: int | None = None) -> list[RuleSpec]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     return [to_spec(r) for r in await list_rules(session, workspace_id)]
 
 
@@ -48,8 +52,9 @@ def param_of(specs: list[RuleSpec], rule_key: str, name: str, default: Any) -> A
 
 
 async def rule_counts_this_month(
-    session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID
+    session: AsyncSession, workspace_id: int | None = None
 ) -> dict[int, int]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     now = datetime.now(timezone.utc)
     start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     stmt = (
@@ -73,7 +78,7 @@ async def workspace_owner(session: AsyncSession) -> str:
 
 async def simulate_history(session: AsyncSession, specs: list[RuleSpec]) -> dict[str, Any]:
     statement = select(Approval.payload_json["facts"], Approval.payload_json["alternatives_sen"], Approval.action_type).where(
-        Approval.workspace_id == DEFAULT_WORKSPACE_ID,
+        Approval.workspace_id == current_workspace(),
         Approval.payload_json.has_key("facts"),
     )
     sample = []
@@ -104,7 +109,8 @@ def simulate(specs: list[RuleSpec], sample: list[PolicyFacts]) -> dict[str, Any]
     }
 
 
-def default_policy_rows(workspace_id: int = DEFAULT_WORKSPACE_ID) -> list[PolicyRule]:
+def default_policy_rows(workspace_id: int | None = None) -> list[PolicyRule]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     from backend.core.policy import default_rules
 
     return [

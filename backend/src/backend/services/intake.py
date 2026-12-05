@@ -12,8 +12,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.core.policy import PolicyDecision, PolicyFacts, RuleSpec, rm_short
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, Document, Transaction
+from backend.models import Approval, Document, Transaction
 from backend.services import ledger
 from backend.services.audit import queue_event, record_step
 from backend.services.ledger import DuplicateMatch
@@ -247,10 +248,11 @@ async def record_capture(
     specs: list[RuleSpec],
     record_code: str | None = None,
     at: datetime | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
     publish: bool = True,
     memories_used: list[Any] | None = None,
 ) -> CaptureOutcome:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     t0 = at or datetime.now(timezone.utc)
     live = at is None
 

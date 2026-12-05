@@ -19,12 +19,13 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from backend.tenancy import current_workspace
 from backend.channels.mail import FOLLOW_UP_HEADER, InboundEmail, MailAttachment, extract_email_addr
 from backend.config import get_settings
 from backend.core import clock
 from backend.core.events import event_bus
 from backend.db import get_session_factory
-from backend.models import DEFAULT_WORKSPACE_ID, EmailMessage, FollowUp, Transaction
+from backend.models import EmailMessage, FollowUp, Transaction
 from backend.services import chaser as chaser_svc
 from backend.services import ledger
 from backend.services.audit import commit_and_publish, discard_pending
@@ -271,10 +272,11 @@ def skip_reason(inbound: InboundEmail) -> str | None:
 
 
 async def match_follow_up(
-    session: AsyncSession, inbound: InboundEmail, workspace_id: int = DEFAULT_WORKSPACE_ID
+    session: AsyncSession, inbound: InboundEmail, workspace_id: int | None = None
 ) -> FollowUp | None:
     """Match an inbound email to an open follow-up via threading headers, invoice/record ref, or sender address."""
     # Bank statement CSVs are always bank-statement intake, never a customer/supplier reply.
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     has_csv = any(a.media_type == "text/csv" or a.filename.lower().endswith(".csv") for a in inbound.attachments)
     if has_csv:
         return None
@@ -379,9 +381,10 @@ async def handle_inbound_email(
     provider: str = "imap",
     session_factory: async_sessionmaker[AsyncSession] | None = None,
     follow_up_id: int | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> dict[str, Any]:
     """Process one incoming email: dedupe, match to an open follow-up, and invoke Orchestrator."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     factory = session_factory or get_session_factory()
     result: dict[str, Any] = {
         "ok": False,

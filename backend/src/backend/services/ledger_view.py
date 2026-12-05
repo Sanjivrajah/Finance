@@ -14,8 +14,9 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.core.policy import RuleSpec
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, BankLine, Document, ProofLink, Transaction
+from backend.models import Approval, BankLine, Document, ProofLink, Transaction
 from backend.services import ledger, ledger_edit, reconcile
 from backend.services.audit_view import record_title
 from backend.services.policy_store import load_rule_specs, param_of
@@ -201,8 +202,9 @@ async def list_ledger(
     month: str | None = None,
     filter: str = "all",
     q: str | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> dict[str, Any]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     entries = await _entries(session, workspace_id)
     by_month: dict[str, int] = defaultdict(int)
     for e in entries:
@@ -593,9 +595,10 @@ CSV_COLUMNS = [
 
 
 async def export_ledger(
-    session: AsyncSession, *, month: str | None, as_zip: bool, workspace_id: int = DEFAULT_WORKSPACE_ID
+    session: AsyncSession, *, month: str | None, as_zip: bool, workspace_id: int | None = None
 ) -> tuple[bytes, str, str]:
     """Return ``(bytes, media_type, filename)`` for the month's ledger as CSV, or a ZIP with the proof files."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     parse_month(month)
     data = await list_ledger(session, month=month, filter="all", workspace_id=workspace_id)
     chosen = data["month"] or "all"

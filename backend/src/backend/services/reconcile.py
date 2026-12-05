@@ -14,8 +14,8 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.models import (
-    DEFAULT_WORKSPACE_ID,
     Approval,
     AuditEvent,
     BankLine,
@@ -77,8 +77,9 @@ async def open_duplicate_ids(session: AsyncSession, txn_ids: list[int]) -> set[i
     return {tid for tid, payload in rows if (payload or {}).get("rule_key") == "possible_duplicate"}
 
 
-async def match_candidates(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID) -> list[TxnView]:
+async def match_candidates(session: AsyncSession, workspace_id: int | None = None) -> list[TxnView]:
     """Document / note transactions that don't yet have a bank line (the pool bank lines match into)."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     linked = select(BankLine.matched_transaction_id).where(BankLine.matched_transaction_id.is_not(None))
     stmt = (
         select(Transaction, Document.file_path)
@@ -97,8 +98,9 @@ async def match_candidates(session: AsyncSession, workspace_id: int = DEFAULT_WO
     return [txn_view(t, has_file=bool(fp), is_duplicate=t.id in dupes) for t, fp in rows]
 
 
-async def open_lines(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID) -> list[BankLine]:
+async def open_lines(session: AsyncSession, workspace_id: int | None = None) -> list[BankLine]:
     """Bank lines that are unmatched, or only held by an Auditor-created (receipt-less) record."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = (
         select(BankLine)
         .outerjoin(Transaction, BankLine.matched_transaction_id == Transaction.id)
@@ -210,9 +212,10 @@ def _label_overlap(a: str | None, b: str | None) -> float:
 
 
 async def find_quotation(
-    session: AsyncSession, txn: Transaction, doc: Document | None, workspace_id: int = DEFAULT_WORKSPACE_ID
+    session: AsyncSession, txn: Transaction, doc: Document | None, workspace_id: int | None = None
 ) -> Transaction | None:
     """The quotation an invoice should be compared with: by PO number, else same supplier + same item."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     if txn.type in ("quotation", "claim", "income") and txn.document_id is None:
         return None
     if txn.type in ("quotation", "adjustment") or doc is None or doc.kind in ("bank_slip", "text_note", "voice_note"):
@@ -249,9 +252,10 @@ async def find_quotation(
 
 
 async def invoices_for_quotation(
-    session: AsyncSession, quote: Transaction, workspace_id: int = DEFAULT_WORKSPACE_ID
+    session: AsyncSession, quote: Transaction, workspace_id: int | None = None
 ) -> list[Transaction]:
     """Document transactions that may now be comparable with a freshly captured quotation."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(Transaction).where(
         Transaction.workspace_id == workspace_id,
         Transaction.type.notin_(("quotation", "adjustment")),
