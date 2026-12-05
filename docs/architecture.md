@@ -1,6 +1,6 @@
-# Finance architecture
+# let jer architecture
 
-Finance runs as a Vite web app and a FastAPI process backed by PostgreSQL. The API runs finance agents in the same process through lazy dispatch. The web app also has an independent, synthetic preview for screens whose API routes have yet to be wired.
+let jer runs as a Vite web app and a FastAPI process backed by PostgreSQL. The API runs finance agents in the same process through lazy dispatch. The web app also has an independent, synthetic preview for screens whose API routes have yet to be wired.
 
 ```mermaid
 flowchart LR
@@ -12,7 +12,7 @@ flowchart LR
     API -->|Files, notes, audio| Intake
     API -->|Bank CSV| Bank[CSV parser and Auditor matching]
     Mail -->|Bank CSV attachment| Bank
-    Intake --> Controller[Finance Controller and Collector]
+    Intake --> Controller[finance controller and Collector]
     Controller --> Policy[Policy Gate]
     Policy --> Records[Record, approval and audit services]
     API -->|Owner decisions| Records
@@ -35,7 +35,7 @@ flowchart LR
 | [FastAPI application](../backend/src/backend/app.py) and [routes](../backend/src/backend/routes/) | Request validation, response shapes and API registration. The application lifespan manages the database engine, optional demo seed, configured Telegram and IMAP pollers, and the [follow-up delivery runtime](../backend/src/backend/follow_up_runtime.py). |
 | [Channel adapters](../backend/src/backend/channels/) | Telegram updates and inbound email parsing. Adapters hand financial evidence to shared capture and send bank statement attachments through CSV import. |
 | [Backend services](../backend/src/backend/services/) | Capture persistence, approvals, matching, audit, and domain rules. [`core/policy.py`](../backend/src/backend/core/policy.py) evaluates facts against ordered rules without database access. |
-| [Agents](../agents/src/susunai_agents/) | Extraction, orchestration, and specialist work. The Finance Controller runs Collector, Auditor, Chaser, and Treasury steps when applicable. Agents call backend services directly, and [`agent_deps.py`](../backend/src/backend/routes/agent_deps.py) imports agents lazily. |
+| [Agents](../agents/src/susunai_agents/) | Extraction, orchestration, and specialist work. The finance controller runs Collector, Auditor, Chaser, and Treasury steps when applicable. Agents call backend services directly, and [`agent_deps.py`](../backend/src/backend/routes/agent_deps.py) imports agents lazily. |
 | [Persistence](../backend/src/backend/models.py) | Async SQLAlchemy models and [Alembic revisions](../backend/migrations/versions/). The Compose database is PostgreSQL 16 with pgvector. |
 
 ## Live and preview boundaries

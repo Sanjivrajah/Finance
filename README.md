@@ -1,6 +1,6 @@
-# Finance
+# let jer
 
-Finance is an AI finance workspace for Malaysian SMEs, built for the Sea Open AI Hackathon. It helps owners capture receipts and invoices, review what gets posted, reconcile expenses against bank statements, and see how upcoming commitments affect cash runway.
+let jer is an AI finance workspace for Malaysian SMEs, built for the Sea Open AI Hackathon. It helps owners capture receipts and invoices, review what gets posted, reconcile expenses against bank statements, and see how upcoming commitments affect cash runway.
 
 The stack is React, TypeScript, and Vite on the web, FastAPI and Python for the API and agents, and PostgreSQL with SQLAlchemy and Alembic for persistence.
 
@@ -14,7 +14,7 @@ The transaction ledger uses FastAPI and Postgres. Receipt extraction requires an
 | Live capture and review | The local API handles files, typed notes and voice notes, as well as approvals, policy settings, original evidence, and the audit trail. |
 | Live intake and matching | Import a bank statement CSV from Capture. With the channel enabled, file evidence from Telegram or email through the same capture flow. The import runs matching and returns a reconciliation summary. |
 | Live Follow-ups and Inbox | Review reminders, approve delivery, and undo sends within eight seconds. Read incoming mail and draft editable replies. |
-| Live Invoice Design | Save templates and drafts, preview branded PDFs, and send invoices with an eight-second Undo window. Invoice requests in **Ask Finance** require confirmation. |
+| Live Invoice Design | Save templates and drafts, preview branded PDFs, and send invoices with an eight-second Undo window. Invoice requests in **Ask Jer** require confirmation. |
 | Remaining workspace screens | Ledger, Treasury, Company Knowledge, and general Voice CFO queries use preview data. Voice CFO accepts typed turns. |
 
 ## Quick start
@@ -25,7 +25,7 @@ For the preview, use Node.js 22.12 or newer and run this from the repo root.
 (cd frontend && npm ci && npm run dev)
 ```
 
-Open [Finance](http://localhost:5173). Select **Capture** to add evidence or **Ask Finance** to open the assistant.
+Open [let jer](http://localhost:5173). Select **Capture** to add evidence or **Ask Jer** to open the assistant.
 
 For the live demo, follow [Local development](docs/local-development.md) to start Postgres, the API, and Vite and try Follow-ups, Inbox, and Invoice Design. Follow [Intake and approvals](docs/intake-and-approvals.md) to try a clean receipt, review an ambiguous total, and repeat a bank import using the [synthetic samples](samples/).
 
@@ -47,7 +47,7 @@ Upcoming slices cover the live Ledger and reconciliation UI, 14-, 30-, and 60-da
 
 - [Backend package](backend/pyproject.toml) declares the FastAPI entry point for Vercel. The project root is `backend`, with files outside the root included for the shared `uv.lock`. Set `DATABASE_URL` as a deployment secret and use `/api/health` to check database connectivity.
 - The root [Dockerfile](Dockerfile) packages the API for the ECS scaffold. It installs the backend package, so the container can be used to verify API startup and health. The local setup installs both workspace packages for agent-backed capture.
-- The [Finance Codex plugin](plugins/finance/README.md) is a standalone MCP greeting demo.
+- The [let jer Codex plugin](plugins/finance/README.md) is a standalone MCP greeting demo.
 
 ## Contributing
 

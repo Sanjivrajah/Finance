@@ -4,9 +4,9 @@ Use [the component kit](../assets/component-kit-v2-v3.png) for visual details an
 
 ## Logo and tokens
 
-- [Mark](../assets/susunai-mark.svg), [light lockup](../assets/susunai-lockup.svg), and [reverse lockup](../assets/susunai-lockup-reverse.svg) are reusable SVG masters from the related SusunAI2 project. Import a copy into the frontend's normal assets directory when a ticket implements the brand. Keep the master paths intact and render the mark at 24 px or larger.
-- Use the light lockup on neutral surfaces and the reverse lockup on dark surfaces. Give a linked mark an accessible home label. A decorative mark beside visible brand text can have empty alternative text.
-- Use the approved Royal, Ink, Sky Mist, Paper, and Line values in `tokens.css`. Use Manrope for headings and Inter for UI and data. Dark logo support is an asset variant. Any app-wide dark theme needs its own design scope.
+- Reuse the [CFO monogram](../../../../frontend/src/assets/logo/let-jer-mark.svg) in the app shell and render it at 24 px or larger.
+- Pair the mark with the lowercase let jer wordmark. Use Ink on light surfaces and Paper on dark surfaces. Give a linked mark an accessible home label. A decorative mark beside visible brand text can have empty alternative text.
+- Use the approved Royal, Ink, Sky Mist, Paper, and Line values in `tokens.css`. Use Manrope for headings and Inter for UI and data. Use the same Royal blue monogram on both surfaces.
 - Use one Royal blue action per view. Inactive tabs use muted text. The selected tab uses Ink text and an Ink underline. Status color appears as a dot and label in chips or table groups. A tinted tile or thin edge can carry the same tier in summary cards and attention rows.
 
 ## Shell recipe
@@ -43,13 +43,13 @@ Use the agent color table from the root guidelines for avatars and tags. Add the
 - Fit the drawer to the available width on small screens. Give it a clear close control, keyboard dismissal, and focus return. On lists, preserve access to amounts, status, and the primary action when columns wrap or scroll.
 - Onboarding popovers have one brief explanation, a step indicator, and navigation controls. Open them as part of the relevant flow.
 
-## Ask Susun AI
+## Ask Jer
 
-Use the outlined pill with the Susun avatar. Reserve enough layout space for it to clear the last row and avoid covering drawer controls.
+Use the outlined pill with the assistant mascot. Reserve enough layout space for it to clear the last row and avoid covering drawer controls.
 
 | State | UI |
 | --- | --- |
-| Ready | **Ask Susun AI** with the shortcut hint once wired. |
+| Ready | **Ask Jer** with the shortcut hint once wired. |
 | Working | Specific progress, such as “Checking 214 entries…” |
 | Result | The actual outcome. Place **Undo** beside a result when the backend still allows it. |
 

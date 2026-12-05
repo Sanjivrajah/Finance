@@ -23,7 +23,7 @@ Use the local backend and synthetic demo data for a flow with live state. Follow
 | Follow-ups | An item waiting for the owner links to Approvals. The row retains its customer, amount, and status. |
 | Records | Missing receipts is discoverable. Selecting an item opens the expected proof with the same amount and identifier as the row. |
 | Audit & History | One event per row. Time, actor, result, and record link are understandable without internal event keys. |
-| Ask Susun AI or Undo | Ready, working, and result states fit without covering content. Test Undo before expiry and an outcome after expiry if the feature supports delayed sends. |
+| Ask Jer or Undo | Ready, working, and result states fit without covering content. Test Undo before expiry and an outcome after expiry if the feature supports delayed sends. |
 | Shared table or drawer | Test keyboard-only navigation, selection and filters, drawer dismissal, focus return, and a long name or translation. |
 
 ## Visual review

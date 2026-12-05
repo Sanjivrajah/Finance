@@ -26,7 +26,7 @@ In a terminal, start the API with the demo seed and the two inbound simulators e
 
 ## Start the web app
 
-In another terminal, run these commands and open [Finance](http://localhost:5173).
+In another terminal, run these commands and open [let jer](http://localhost:5173).
 
 ```bash
 (cd frontend && npm ci && VITE_RECEIPT_API=true npm run dev)
@@ -58,7 +58,7 @@ Add `FINANCE_INVOICE_WORKER=1` to the local API command above and `VITE_INVOICE_
 3. Review the email in the composer and choose **Send invoice**. Use **Undo** within eight seconds.
 4. Schedule the invoice again and let the worker dispatch it. Check **Inbox → Sent**, **Records**, and **Audit & History**. The fake provider records the email locally.
 
-In **Ask Finance**, try `Invoice Kedai Maju RM 240 for coffee beans, due in 14 days`. In the local fake session, the invoice stays in draft until you confirm the card.
+In **Ask Jer**, try `Invoice Kedai Maju RM 240 for coffee beans, due in 14 days`. In the local fake session, the invoice stays in draft until you confirm the card.
 
 ## Configuration
 

@@ -5,12 +5,12 @@
 | Path | Owns today | Use in future UI work |
 | --- | --- | --- |
 | `frontend/src/main.tsx` | React mount and global CSS imports | Import shared tokens and styles once. |
-| `frontend/src/App.tsx` | Finance header and the local-service status view | Compose the first branded shell here. Keep the service check reachable until the ticket replaces that entry point. |
+| `frontend/src/App.tsx` | Product header and the local-service status view | Compose the first branded shell here. Keep the service check reachable until the ticket replaces that entry point. |
 | `frontend/src/styles/tokens.css` | Provisional colors and system font | Apply approved brand values here with the first branded slice. Map the existing variables to their visual roles and reuse them where practical. |
 | `frontend/src/styles/workspace.css` | Scaffold header, service panel, and global element styling | Scope scaffold styles that would otherwise spill into the new shell. Move shared patterns into a common stylesheet once they have multiple callers. |
 | `frontend/vite.config.ts` | Same-origin `/api` proxy to the local backend | Use `/api/*` from the app. Read the backend contract for each feature before choosing data fields. |
 
-The initial Finance scaffold has no feature router, screens directory, component library, or production agent endpoints wired into the UI. Paths and class names from SusunAI2 are useful as design precedent only. Check for subsequent repo changes before introducing equivalent abstractions.
+The initial web scaffold has no feature router, screens directory, component library, or production agent endpoints wired into the UI. Paths and class names from SusunAI2 are useful as design precedent only. Check for subsequent repo changes before introducing equivalent abstractions.
 
 ## First UI slice
 
@@ -28,7 +28,7 @@ Rows list the intended sidebar order. Settings sits below the live-agent card in
 | Overview | `layout-dashboard` | One dashboard with cash and attention summaries. Open the underlying records or Approvals from summary rows. |
 | Approvals | `circle-check` | Web approval queue, selected-item actions, and evidence-first decision drawers. |
 | Inbox | `mail` | Captured receipts, invoices, and messages. Show the source and what each item became. |
-| Invoice Design | `file` | Reusable invoice templates, A4 layout preview, and customer drafts. The Finance preview keeps changes in the current tab. |
+| Invoice Design | `file` | Reusable invoice templates, A4 layout preview, and customer drafts. The let jer preview keeps changes in the current tab. |
 | Follow-ups | `send` | **Owed to you** and **Insights**. Show customer balances, reminder context, and links to pending approval. |
 | Records | `file-text` | Finance records and matching proof, including **Missing receipts**. |
 | Cashflow | `wallet` | Cash position, projected balances, and relevant commitments once the slice supports them. |
