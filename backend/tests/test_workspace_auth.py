@@ -8,9 +8,11 @@ from sqlalchemy import text
 from backend.app import create_app
 from backend.config import get_settings
 from backend.core.events import EventBus
-from backend.db import get_database_engine
+from backend.db import get_database_engine, get_session_factory
+from backend.models import Transaction
 from backend.services import auth
 from backend.tenancy import workspace_scope
+from backend.testing import sample_pdf
 
 
 @pytest.mark.db
@@ -40,6 +42,28 @@ async def test_private_workspaces_and_session_revocation(seeded, monkeypatch):
             assert (await second.get(resource)).status_code == 404
             assert (await second.get("/api/brain/memories")).json()["items"] == []
             assert (await second.get("/api/demo")).status_code == 404
+
+            workspace = await auth.session_workspace(first.cookies.get(auth.COOKIE))
+            assert workspace is not None
+            with workspace_scope(workspace):
+                async with get_session_factory()() as session:
+                    entry = Transaction(
+                        workspace_id=workspace, record_code="SA-1000", type="expense", amount_sen=4890,
+                        direction="out", channel="web", proof_status="missing_receipt", approval_status="approved",
+                    )
+                    session.add(entry)
+                    await session.commit()
+            proof_path = f"/api/transactions/{entry.id}/proof/invoice"
+            fields = {"reference_no": "INV-1000", "total_sen": 4890}
+            assert (await second.put(proof_path, data=fields)).status_code == 404
+            pdf = sample_pdf("speedmart")
+            saved = await first.put(proof_path, data=fields, files={"file": pdf})
+            assert saved.status_code == 200, saved.text
+            invoice = saved.json()["detail"]["cards"]["invoice"]
+            assert invoice["ref"] == "INV-1000" and invoice["total_sen"] == 4890
+            assert (await first.get(invoice["document"]["url"])).content == pdf[1]
+            assert (await second.get(invoice["document"]["url"])).status_code == 404
+
             old = first.cookies.get(auth.COOKIE)
             assert (await first.post("/api/auth/sign-out", headers={"Origin": "https://other.test"})).status_code == 403
             assert (await first.post("/api/auth/sign-out")).status_code == 204

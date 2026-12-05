@@ -54,10 +54,10 @@ def _parse_date(val: Any, field: str) -> date | None:
 
 
 async def load_editable_transaction(
-    session: AsyncSession, txn_id: int, workspace_id: int | None = None
+    session: AsyncSession, txn_id: int, workspace_id: int | None = None, *, lock: bool = False
 ) -> Transaction:
     workspace_id = current_workspace() if workspace_id is None else workspace_id
-    txn = await session.get(Transaction, txn_id)
+    txn = await session.get(Transaction, txn_id, with_for_update=lock, populate_existing=lock)
     if txn is None or txn.workspace_id != workspace_id or txn.type == "quotation" or txn.approval_status == "merged":
         raise LedgerEditError("Ledger entry not found", status_code=404)
     return txn
@@ -139,7 +139,7 @@ async def apply_transaction_edit(
 ) -> tuple[Transaction, dict[str, dict[str, Any]]]:
     """Apply validated edits to a transaction and record an append-only audit diff."""
     workspace_id = current_workspace() if workspace_id is None else workspace_id
-    txn = await load_editable_transaction(session, txn_id, workspace_id)
+    txn = await load_editable_transaction(session, txn_id, workspace_id, lock=True)
     locked = await is_financial_locked(session, txn)
     normalized, changes = validate_and_prepare_patch(txn, patch, financial_locked=locked)
     if not changes:

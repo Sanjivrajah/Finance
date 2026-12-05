@@ -345,7 +345,7 @@ export function LedgerScreen({ refreshKey, focus, search = null, onChanged, onTo
             onToast={onToast}
             onOpenAudit={onOpenAudit}
             onOpenApproval={onOpenApproval}
-            onUpdated={setDetail}
+            onUpdated={(updated) => setDetail((current) => current?.id === updated.id ? updated : current)}
           />
         )}
       </AnimatePresence>

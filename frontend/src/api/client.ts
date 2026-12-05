@@ -280,6 +280,8 @@ export interface ProofCard {
   record_code?: string | null
 }
 
+export type EditableProofRole = Exclude<ProofCard['role'], 'bank_slip'>
+
 export interface VarianceCell {
   text: string
   flag: boolean
@@ -345,7 +347,7 @@ export interface ProofDetail {
   approval: { id: number; status: ApprovalStatus; tier: Tier; title: string } | null
   actions: {
     credit_note: { available: boolean; amount_sen: number; pending_approval_id: number | null }
-    accept_price: { available: boolean }
+    accept_price: { available: boolean; approves_held_entry: boolean }
     open_file: DocumentRef | null
   }
   missing_receipt: boolean
@@ -544,6 +546,9 @@ export function fetchLedger(opts: { month?: string | null; filter?: 'all' | 'pro
 }
 
 export const fetchTransaction = (id: number) => request<ProofDetail>(`/api/transactions/${id}`)
+
+export const saveTransactionProof = (id: number, role: EditableProofRole, form: FormData) =>
+  request<{ detail: ProofDetail }>(`/api/transactions/${id}/proof/${role}`, { method: 'PUT', body: form })
 
 export const requestCreditNote = (id: number) =>
   request<{ approval: Approval; detail: ProofDetail; counts: ApprovalCounts }>(

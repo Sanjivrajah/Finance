@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { EASE_EXPO, SPRING_SNAPPY } from '../components/motionCurves.ts'
 import {
@@ -9,7 +9,9 @@ import {
   formatRM,
   postTransactionAdjustment,
   requestCreditNote,
+  saveTransactionProof,
   updateTransaction,
+  type EditableProofRole,
   type ProofCard,
   type ProofDetail,
   type ProofTone,
@@ -20,6 +22,7 @@ import { Icon } from '../components/Icon.tsx'
 import { DrawerMotion } from '../components/MotionPrimitives.tsx'
 import { ProofMatchStrip } from '../components/ProofMatchStrip.tsx'
 import { SourcePills } from '../components/SourcePill.tsx'
+import { ProofEvidenceForm } from './ProofEvidenceForm.tsx'
 
 interface Props {
   detail: ProofDetail
@@ -58,12 +61,29 @@ function ProofCardView({
   variance,
   index,
   reduced,
+  edit,
 }: {
   card: ProofCard
   variance: VarianceRow[]
   index: number
   reduced: boolean
+  edit?: { open: boolean; disabled: boolean; onClick: (event: MouseEvent<HTMLButtonElement>) => void }
 }) {
+  const actions = (edit || card.document?.url) && (
+    <div className="proof-card-actions">
+      {edit && (
+        <button type="button" className="link-btn" aria-expanded={edit.open} onClick={edit.onClick} disabled={edit.disabled}>
+          <Icon name={card.present ? 'pencil' : 'plus'} size={13} />
+          {card.present ? 'Edit' : 'Add'} {card.title.toLowerCase()}
+        </button>
+      )}
+      {card.document?.url && (
+        <a className="link-btn" href={card.document.url} target="_blank" rel="noreferrer" aria-label={`Open ${card.title.toLowerCase()} file`}>
+          <Icon name="external" size={12} /> View file
+        </a>
+      )}
+    </div>
+  )
   if (!card.present) {
     return (
       <motion.div
@@ -77,6 +97,7 @@ function ProofCardView({
           <span className="proof-card-state is-missing" aria-hidden="true" />
         </div>
         <p className="proof-card-ref">{EMPTY_TEXT[card.role]}</p>
+        {actions}
       </motion.div>
     )
   }
@@ -117,6 +138,7 @@ function ProofCardView({
           {card.total_sen != null ? formatRM(card.total_sen) : '—'}
         </span>
       </div>
+      {actions}
     </motion.div>
   )
 }
@@ -164,11 +186,12 @@ function Connector({
 }
 
 export function ProofDrawer({ detail: d, onClose, onChanged, onToast, onOpenAudit, onOpenApproval, onUpdated }: Props) {
-  const [busy, setBusy] = useState<'credit' | 'accept' | 'edit' | 'adjust' | null>(null)
+  const [busy, setBusy] = useState<'credit' | 'accept' | 'edit' | 'adjust' | 'evidence' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [accepting, setAccepting] = useState(false)
   const [reason, setReason] = useState('')
-  const [queuedId, setQueuedId] = useState<number | null>(null)
+  const [evidence, setEvidence] = useState<EditableProofRole | null>(null)
+  const evidenceTrigger = useRef<HTMLButtonElement>(null)
 
   const [editing, setEditing] = useState(false)
   const [counterparty, setCounterparty] = useState(d.counterparty_name ?? '')
@@ -202,6 +225,7 @@ export function ProofDrawer({ detail: d, onClose, onChanged, onToast, onOpenAudi
     setReferenceNo(d.reference_no ?? '')
     setEditReason('')
     setError(null)
+    setEvidence(null)
     setAdjusting(false)
     setEditing((v) => !v)
   }
@@ -214,18 +238,57 @@ export function ProofDrawer({ detail: d, onClose, onChanged, onToast, onOpenAudi
     setAdjReason('')
     setAdjFile(null)
     setError(null)
+    setEvidence(null)
     setEditing(false)
     setAdjusting((v) => !v)
   }
 
+  const closeEvidence = useCallback(() => {
+    setEvidence(null)
+    window.requestAnimationFrame(() => evidenceTrigger.current?.focus())
+  }, [])
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || busy === 'evidence') return
+      if (evidence) closeEvidence()
+      else onClose()
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [busy, closeEvidence, evidence, onClose])
+
+  function editEvidence(role: EditableProofRole) {
+    if (d.approval_status === 'rejected') return undefined
+    return {
+      open: evidence === role,
+      disabled: busy !== null,
+      onClick: (event: MouseEvent<HTMLButtonElement>) => {
+        evidenceTrigger.current = event.currentTarget
+        setEditing(false)
+        setAdjusting(false)
+        setAccepting(false)
+        setError(null)
+        setEvidence(evidence === role ? null : role)
+      },
+    }
+  }
+
+  async function saveEvidence(role: EditableProofRole, form: FormData) {
+    setBusy('evidence')
+    try {
+      const { detail } = await saveTransactionProof(d.id, role, form)
+      onUpdated(detail)
+      closeEvidence()
+      onToast(`${detail.cards[role].title} saved · ${detail.record_code}`)
+      onChanged()
+    } finally {
+      setBusy(null)
+    }
+  }
 
   const credit = d.actions.credit_note
-  const pendingId = credit.pending_approval_id ?? queuedId
+  const pendingId = credit.pending_approval_id
   const file = d.actions.open_file
   const price = d.variance?.rows.find((r) => r.field === 'Unit price')
   const varianceRows = d.variance?.rows ?? []
@@ -266,7 +329,6 @@ export function ProofDrawer({ detail: d, onClose, onChanged, onToast, onOpenAudi
     setError(null)
     try {
       const res = await requestCreditNote(d.id)
-      setQueuedId(res.approval.id)
       onUpdated(res.detail)
       onToast(`Credit note request queued in Approvals · ${d.record_code}`)
       onChanged()
@@ -403,7 +465,7 @@ export function ProofDrawer({ detail: d, onClose, onChanged, onToast, onOpenAudi
                 {d.record_code}
                 <Icon name="external" size={11} />
               </button>
-              <button type="button" className="icon-btn proof-close" onClick={onClose} aria-label="Close proof check">
+              <button type="button" className="icon-btn proof-close" onClick={onClose} aria-label="Close proof check" disabled={busy === 'evidence'}>
                 <Icon name="x" size={16} />
               </button>
             </div>
@@ -637,12 +699,21 @@ export function ProofDrawer({ detail: d, onClose, onChanged, onToast, onOpenAudi
           <div className="proof-label">3-way proof check</div>
           <ProofMatchStrip cards={[d.cards.quotation, d.cards.invoice, d.cards.bank]} tone={d.pill.tone} />
           <div className="proof-cards">
-            <ProofCardView card={d.cards.quotation} variance={varianceRows} index={0} reduced={reduced} />
+            <ProofCardView card={d.cards.quotation} variance={varianceRows} index={0} reduced={reduced} edit={editEvidence('quotation')} />
             <Connector state={d.connectors.quote_invoice} index={0} reduced={reduced} />
-            <ProofCardView card={d.cards.invoice} variance={varianceRows} index={1} reduced={reduced} />
+            <ProofCardView card={d.cards.invoice} variance={varianceRows} index={1} reduced={reduced} edit={editEvidence('invoice')} />
             <Connector state={d.connectors.invoice_bank} index={1} reduced={reduced} />
             <ProofCardView card={d.cards.bank} variance={varianceRows} index={2} reduced={reduced} />
           </div>
+          {evidence && (
+            <ProofEvidenceForm
+              key={evidence}
+              card={d.cards[evidence]}
+              saving={busy === 'evidence'}
+              onSave={(form) => saveEvidence(evidence, form)}
+              onCancel={closeEvidence}
+            />
+          )}
 
           {bridge && (
             <motion.div
@@ -818,7 +889,9 @@ export function ProofDrawer({ detail: d, onClose, onChanged, onToast, onOpenAudi
               Accept {price?.invoice.text ? <span className="mono-num">{price.invoice.text}</span> : 'the new price'}?
             </div>
             <p className="muted small">
-              This approves the held invoice and withdraws any credit note request. It is written to the audit trail.
+              {d.actions.accept_price.approves_held_entry
+                ? 'This approves the held invoice and withdraws any pending credit note request.'
+                : 'This records your acceptance of the price difference and withdraws any pending credit note request.'}
             </p>
             <input
               className="text-input"
@@ -870,7 +943,10 @@ export function ProofDrawer({ detail: d, onClose, onChanged, onToast, onOpenAudi
           type="button"
           className="btn-secondary"
           disabled={!d.actions.accept_price.available || busy !== null}
-          onClick={() => setAccepting(true)}
+          onClick={() => {
+            setEvidence(null)
+            setAccepting(true)
+          }}
           title={d.actions.accept_price.available ? undefined : 'There is no price difference to accept'}
         >
           Accept new price

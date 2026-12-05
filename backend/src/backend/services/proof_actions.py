@@ -7,18 +7,18 @@ actually sending it is the Chaser's job in Slice 3. Both actions are audited on 
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
-from typing import Any
+from datetime import date, datetime, timezone
+from typing import Any, Literal
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.tenancy import current_workspace
 from backend.core.policy import PolicyFacts, evaluate_policy
-from backend.models import Approval, ProofLink, Transaction
+from backend.models import Approval, Document, ProofLink, Transaction
 from backend.services import knowledge, ledger_view, policy_store, reconcile
 from backend.services.audit import queue_event, record_step
-from backend.services.proof import derive_proof_status, qty_text, rm, rm_short
+from backend.services.proof import PROOF_REVIEW_RULES, Artifact, qty_text, rm, rm_short
 
 OWNER = "Chuan Zhe"
 
@@ -92,9 +92,108 @@ async def agreed_terms(
 
 
 async def _load(session: AsyncSession, txn_id: int, workspace_id: int) -> Transaction:
-    txn = await session.get(Transaction, txn_id)
-    if txn is None or txn.workspace_id != workspace_id or txn.type == "quotation":
+    txn = await session.get(Transaction, txn_id, with_for_update=True, populate_existing=True)
+    if txn is None or txn.workspace_id != workspace_id or txn.type == "quotation" or txn.approval_status in reconcile.HIDDEN_STATUSES:
         raise ProofActionError("Ledger entry not found", 404)
+    return txn
+
+
+def _evidence_details(artifact: Artifact | None, document: Document | None) -> dict[str, Any] | None:
+    if artifact is None:
+        return None
+    return {
+        "reference_no": artifact.ref,
+        "date": artifact.date.isoformat() if artifact.date else None,
+        "total_sen": artifact.total_sen,
+        "document_id": document.id if document else None,
+    }
+
+
+async def save_evidence(
+    session: AsyncSession,
+    txn_id: int,
+    *,
+    role: Literal["quotation", "invoice"],
+    reference_no: str | None,
+    doc_date: date | None,
+    total_sen: int,
+    attachment: Document | None,
+    workspace_id: int | None = None,
+) -> Transaction:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
+    txn = await _load(session, txn_id, workspace_id)
+    state = await ledger_view.load_proof(session, txn)
+    previous, original = (state.quote, state.quote_doc) if role == "quotation" else (state.invoice, state.invoice_doc)
+    old_details = _evidence_details(previous, original)
+    ref = (reference_no or "").strip() or None
+    new_file = attachment is not None and (
+        original is None or (attachment.sha256, attachment.filename) != (original.sha256, original.filename)
+    )
+    if previous and (ref, doc_date, total_sen) == (previous.ref, previous.date, previous.total_sen) and not new_file:
+        return txn
+
+    document = attachment if new_file else original
+    if document is None:
+        document = Document(workspace_id=workspace_id, kind=role, channel="web")
+    if document.id is None:
+        session.add(document)
+        await session.flush()
+    link = state.owner_links.get(role)
+    if link is None:
+        automatic = await session.scalars(select(ProofLink).where(ProofLink.transaction_id == txn.id, ProofLink.role == role))
+        for old_link in automatic:
+            await session.delete(old_link)
+        link = ProofLink(transaction_id=txn.id, role=role, match_method=reconcile.OWNER_PROOF)
+        session.add(link)
+    link.document_id = document.id
+    link.ref_no, link.doc_date, link.total_sen = ref, doc_date, total_sen
+    item = previous if not new_file else None
+    link.item_label = item.label[:200] if item and item.label else None
+    link.unit = item.unit[:20] if item and item.unit else None
+    link.quantity = item.quantity if item else None
+    link.unit_price_sen = item.unit_price_sen if item else None
+    comparison_changed = previous is None or previous.total_sen != total_sen or (new_file and previous.unit_price_sen is not None)
+    link.status = "accepted" if role == "invoice" and state.accepted and not comparison_changed else "matched"
+    if role == "quotation" and comparison_changed and state.accepted:
+        await session.execute(update(ProofLink).where(
+            ProofLink.transaction_id == txn.id, ProofLink.role == "invoice", ProofLink.status == "accepted"
+        ).values(status="matched"))
+    await session.flush()
+    updated = await ledger_view.load_proof(session, txn, state.specs)
+    txn.proof_status = updated.status()
+
+    actor = await policy_store.workspace_owner(session)
+    withdrawn = []
+    if comparison_changed or (previous and previous.ref != ref):
+        drafts = await session.scalars(select(Approval).where(
+            Approval.transaction_id == txn.id,
+            Approval.action_type == "request_credit_note",
+            Approval.status.in_(("pending", "blocked")),
+        ).with_for_update())
+        for draft in drafts:
+            draft.status = "rejected"
+            draft.decided_by, draft.decided_via, draft.decided_at = actor, "ui", datetime.now(timezone.utc)
+            draft.decision_note = "The proof changed. Review the updated proof before requesting another credit note."
+            withdrawn.append(draft.id)
+
+    action = "Edited" if previous else "Added"
+    summary = f"{action} {role} · {ref or txn.record_code} · {rm(total_sen)}"
+    await record_step(
+        session,
+        workspace_id=workspace_id,
+        transaction_id=txn.id,
+        record_code=txn.record_code,
+        actor_type="human",
+        actor_name=actor,
+        step_title=f"{action} {role} proof",
+        summary=summary,
+        details={
+            "before": old_details,
+            "after": _evidence_details(reconcile.artifact_from_link(link), document),
+            "withdrawn_credit_note_drafts": withdrawn,
+        },
+    )
+    queue_event(session, "proof.updated", agent=actor, summary=summary, data={"transaction_id": txn.id, "record_code": txn.record_code})
     return txn
 
 
@@ -232,20 +331,18 @@ async def accept_price(
         raise ProofActionError("There's no price difference waiting for you on this entry.", 409)
     reason = (reason or "").strip() or None
 
-    await session.execute(
+    accepted_link = await session.scalar(
         update(ProofLink)
         .where(ProofLink.transaction_id == txn.id, ProofLink.role == "invoice")
         .values(status="accepted")
+        .returning(ProofLink.id)
     )
-    txn.proof_status = derive_proof_status(
-        has_file=bool(state.doc and state.doc.file_path),
-        doc_kind=state.doc.kind if state.doc else None,
-        is_bank_derived=False,
-        direction=txn.direction,
-        has_bank=bool(state.lines),
-        has_quote=state.quote is not None,
-        mismatch=False,
-    )
+    if accepted_link is None:
+        session.add(ProofLink(
+            transaction_id=txn.id, role="invoice", document_id=state.invoice.document_id,
+            total_sen=state.invoice.total_sen, status="accepted",
+        ))
+    txn.proof_status = state.status(accepted=True)
     now = at or datetime.now(timezone.utc)
     resolved: list[str] = []
     approvals = list(
@@ -261,12 +358,13 @@ async def accept_price(
             a.decided_by, a.decided_via, a.decided_at = OWNER, "ui", now
             a.decision_note = "Not needed — you accepted the new price."
             resolved.append("withdrew the credit note request")
-        else:
+        elif not state.owner_links or (a.payload_json or {}).get("rule_key") in PROOF_REVIEW_RULES:
             a.status = "approved"
             a.decided_by, a.decided_via, a.decided_at = OWNER, "ui", now
             a.decision_note = reason or "Accepted the new price."
             resolved.append("approved the held item")
-    txn.approval_status = "approved"
+    if not state.owner_links or any(a.status == "approved" for a in approvals):
+        txn.approval_status = "approved"
     await session.flush()
 
     inv, quote = state.invoice, state.quote
@@ -298,15 +396,16 @@ async def accept_price(
         from backend.services import chaser as chaser_svc
 
         await chaser_svc.close_dispute_for(session, txn, reason="You accepted the new price, so there's nothing to dispute.")
-    await record_step(
-        session,
-        actor_type="system",
-        actor_name="Books",
-        step_title="Added to your books",
-        summary=f"{txn.category or 'Uncategorised'} · {rm(txn.amount_sen)} {'in' if txn.direction == 'in' else 'out'}",
-        at=at,
-        **common,
-    )
+    if txn.approval_status == "approved":
+        await record_step(
+            session,
+            actor_type="system",
+            actor_name="Books",
+            step_title="Added to your books",
+            summary=f"{txn.category or 'Uncategorised'} · {rm(txn.amount_sen)} {'in' if txn.direction == 'in' else 'out'}",
+            at=at,
+            **common,
+        )
     queue_event(
         session,
         "proof.updated",

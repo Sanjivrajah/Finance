@@ -311,7 +311,24 @@
   line-height: 1.35;
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
+.proof-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.proof-card-actions .link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  font-size: 11px;
+  text-align: left;
+}
+.proof-card-actions svg { flex: none; }
 .proof-box {
   display: flex;
   flex-direction: column;
@@ -759,6 +776,16 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px 10px;
+}
+.proof-evidence-form {
+  margin-top: 12px;
+}
+.proof-evidence-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-wrap: anywhere;
 }
 .proof-edit-span2 {
   grid-column: span 2;
