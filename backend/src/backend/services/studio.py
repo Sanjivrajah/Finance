@@ -7,7 +7,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from agents.exceptions import MaxTurnsExceeded, ModelBehaviorError, ModelRefusalError, ModelTimeoutError
 from croniter import CroniterError, croniter
+from openai import APIConnectionError, APIError, AuthenticationError, PermissionDeniedError, RateLimitError
 from sqlalchemy import Integer, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -83,7 +85,19 @@ async def run_skill(session: AsyncSession, workspace_id: int, definition: dict, 
 async def preview(session: AsyncSession, workspace_id: int, definition: dict, *, task_id: int | None = None) -> dict:
     upcoming = _validate(definition)
     task = await _task(session, workspace_id, task_id) if task_id is not None else None
-    result = await run_skill(session, workspace_id, definition, dry_run=True, now=clock.now())
+    try:
+        result = await run_skill(session, workspace_id, definition, dry_run=True, now=clock.now())
+    except (APIError, MaxTurnsExceeded, ModelBehaviorError, ModelRefusalError, ModelTimeoutError) as exc:
+        if isinstance(exc, (AuthenticationError, PermissionDeniedError)):
+            reason = "Check the configured API key and model access, then preview again."
+        elif isinstance(exc, RateLimitError):
+            reason = "Check the model provider quota or retry after its rate limit clears."
+        elif isinstance(exc, (APIConnectionError, ModelTimeoutError)):
+            reason = "Check the connection to the model provider and preview again."
+        else:
+            reason = "Check the configured model and skill instructions, then preview again."
+        result = {"planner": "openai", "outcome": "incomplete", "summary": f"Preview could not finish. {reason}",
+                  "steps": [], "findings": [], "approval_ids": []}
     return {"task_id": task_id, "version": task.latest_version + 1 if task else 1, "definition": definition,
             "next_occurrences": [at.isoformat() for at in upcoming], "example": result}
 

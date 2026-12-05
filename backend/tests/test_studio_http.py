@@ -112,3 +112,44 @@ async def test_unsupported_skill_can_be_previewed_but_cannot_be_activated(client
     assert "successful tool preview" in denied.json()["detail"]
     denied = await client.post("/api/studio/tasks", json={"definition": proposal, "preview_token": "unsigned"})
     assert denied.status_code == 409
+
+
+async def test_unreachable_planner_preserves_skill_draft(client, monkeypatch):
+    from httpx import Request
+    from openai import APIConnectionError
+    from backend.services import studio
+
+    async def unavailable(session, workspace_id, definition, *, dry_run, now):
+        raise APIConnectionError(request=Request("POST", "https://example.invalid/responses"))
+
+    monkeypatch.setattr(studio, "run_skill", unavailable)
+    definition = {"name": "Invoice review", "cron": "30 7 * * 1", "timezone": "Asia/Kuala_Lumpur",
+                  "catch_up": "latest", "overdue_days": 30, "allowed_tools": ["list_overdue_invoices", "inspect_invoice"],
+                  "skill_file": "Review my overdue invoices."}
+    response = await client.post("/api/studio/preview", json={"definition": definition})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["result"]["outcome"] == "incomplete"
+    assert "model provider" in body["result"]["summary"]
+    assert body["can_activate"] is False
+    saved = await client.post("/api/studio/tasks", json={"definition": definition, "preview_token": body["preview_token"]})
+    assert saved.status_code == 200 and saved.json()["status"] == "draft"
+
+
+async def test_blocked_planner_action_after_a_read_disallows_activation(client, monkeypatch):
+    from backend.services import studio
+
+    async def blocked(session, workspace_id, definition, *, dry_run, now):
+        return {"outcome": "incomplete", "activation_blocked": True, "summary": "The skill requested a disabled tool.",
+                "findings": [], "approval_ids": [], "steps": [
+                    {"op": "list_overdue_invoices", "status": "completed"},
+                    {"op": "draft_reminder", "status": "blocked"},
+                ]}
+
+    monkeypatch.setattr(studio, "run_skill", blocked)
+    definition = {"name": "Invoice review", "cron": "30 7 * * 1", "timezone": "Asia/Kuala_Lumpur",
+                  "catch_up": "latest", "overdue_days": 30, "allowed_tools": ["list_overdue_invoices", "inspect_invoice"],
+                  "skill_file": "Try a blocked operation after reading invoices."}
+    response = await client.post("/api/studio/preview", json={"definition": definition})
+    assert response.status_code == 200
+    assert response.json()["can_activate"] is False

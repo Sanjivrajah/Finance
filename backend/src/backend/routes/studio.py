@@ -111,7 +111,9 @@ async def preview(body: Preview, session: Session) -> dict:
     async with operation(session):
         proposal = await studio.preview(session, WORKSPACE, definition, task_id=body.task_id)
     result = proposal["example"]
-    can_activate = result["outcome"] == "completed" or any(step["status"] == "completed" for step in result["steps"])
+    can_activate = not result.get("activation_blocked", False) and (
+        result["outcome"] == "completed" or any(step["status"] == "completed" for step in result["steps"])
+    )
     return {"definition": definition, "occurrences": proposal["next_occurrences"], "result": result,
             "preview_token": preview_token(definition, body.task_id, draft_only=not can_activate), "can_activate": can_activate}
 
