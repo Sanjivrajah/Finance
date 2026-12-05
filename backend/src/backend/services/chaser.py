@@ -284,6 +284,12 @@ def _receivables(workspace_id: int):
     )
 
 
+async def count_customer_invoices(session: AsyncSession, workspace_id: int) -> int:
+    """Count customer invoice ledger records across all payment states."""
+    stmt = _receivables(workspace_id).with_only_columns(func.count(Transaction.id))
+    return (await session.execute(stmt)).scalar_one()
+
+
 def _has_matched_bank_line(workspace_id: int):
     return select(BankLine.id).where(
         BankLine.workspace_id == workspace_id,

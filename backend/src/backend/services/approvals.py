@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal
 
-from sqlalchemy import func, or_, select
+from pydantic import BaseModel
+from sqlalchemy import func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.tenancy import current_workspace
@@ -88,6 +89,57 @@ async def list_approvals(
             )
         )
     return [tuple(row) for row in (await session.execute(stmt)).all()]  # type: ignore[misc]
+
+
+class PendingApprovalSummary(BaseModel):
+    id: int
+    title: str
+    subtitle: str | None
+    tier: str
+    action_type: str
+    amount_sen: int
+    record_code: str | None
+    rule_name: str
+    document_id: int | None
+
+
+class PendingApprovalsPage(BaseModel):
+    total: int
+    items: list[PendingApprovalSummary]
+    next_offset: int | None
+
+
+async def list_pending_approvals(
+    session: AsyncSession, workspace_id: int, *, limit: int = 20, offset: int = 0,
+) -> PendingApprovalsPage:
+    """Return one page of the web Needs approval queue and its total in the same snapshot."""
+    if not 1 <= limit <= 50 or offset < 0:
+        raise ValueError("Use a limit between 1 and 50 and a nonnegative offset.")
+    pending = select(Approval.id, Approval.created_at).where(
+        Approval.workspace_id == workspace_id, Approval.status.in_(TAB_STATUSES["needs_approval"])
+    ).cte("pending")
+    total = select(func.count().label("total")).select_from(pending).subquery()
+    page = select(pending.c.id).order_by(
+        pending.c.created_at.desc(), pending.c.id.desc()
+    ).offset(offset).limit(limit).subquery()
+    # Keep the count even when the offset falls beyond the final approval.
+    stmt = (
+        select(total.c.total, Approval, Transaction, Document, PolicyRule)
+        .select_from(total).outerjoin(page, true()).outerjoin(Approval, Approval.id == page.c.id)
+        .outerjoin(Transaction, (Approval.transaction_id == Transaction.id) & (Transaction.workspace_id == workspace_id))
+        .outerjoin(Document, (Transaction.document_id == Document.id) & (Document.workspace_id == workspace_id))
+        .outerjoin(PolicyRule, (Approval.matched_rule_id == PolicyRule.id) & (PolicyRule.workspace_id == workspace_id))
+        .order_by(Approval.created_at.desc(), Approval.id.desc())
+    )
+    rows = (await session.execute(stmt)).all()
+    count = rows[0][0]
+    items = []
+    for _, approval, txn, doc, rule in rows:
+        if approval is not None:
+            view = approval_view(approval, txn, doc, rule)
+            items.append(PendingApprovalSummary(**view, rule_name=view["rule"]["name"], document_id=doc.id if doc else None))
+    end = offset + len(items)
+    return PendingApprovalsPage(total=count, items=items, next_offset=end if end < count else None)
 
 
 async def get_approval_row(
