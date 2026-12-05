@@ -8,6 +8,12 @@ The stack is React, TypeScript, and Vite on the web, FastAPI and Python for the 
 
 These examples use the synthetic Kopi & Co workspace. To follow along, start the seeded app with the [quick start](#quick-start).
 
+### What needs my attention today?
+
+Open **Overview** for cash on hand, overdue invoices and the items waiting for you. Under **Needs you**, choose **Open proof check** next to Sri Murni Packaging to inspect the price increase.
+
+![Kopi & Co’s Overview shows its cash balance, overdue invoices and the decisions waiting for the owner.](docs/screenshots/overview.png)
+
 ### Why was a paid invoice held?
 
 In **Records**, select **Nov 2026** and open **Sri Murni Packaging · INV-3307**. The quotation lists 5,000 paper cups at RM 0.18 each. The invoice charges RM 0.22 each, and the DuitNow payment matches the RM 1,100 invoice. The three-way proof check shows exactly where the extra RM 200 came from. You can inspect the [sample quotation](samples/sri-murni-quotation-PO-121.pdf) and [invoice](samples/sri-murni-INV-3307.pdf) yourself.
@@ -23,6 +29,24 @@ In **Approvals**, open **Sri Murni Packaging · price above quote** under **Bloc
 Open **Cashflow → Projection** and select **30 days**. Compare **Lowest point** with **Safety buffer**, then use the chart to see which payment causes the dip. In the run shown here, payroll on 4 January brings projected cash to RM 37,634.20, still above the RM 30,000 buffer. The forecast changes with the date and the workspace transactions.
 
 ![The 30-day cash projection marks rent and payroll on the chart and shows the forecast low against the safety buffer.](docs/screenshots/cashflow-projection.png)
+
+### Which customer needs a reminder?
+
+Open **Follow-ups → Customers owe you**. In the demo, Kedai Maju’s RM 4,200 invoice sits under **Needs your OK**. Select the row to read the earlier conversation and review the drafted reminder.
+
+![The Follow-ups queue separates Kedai Maju’s reminder from three customer accounts already in follow-up.](docs/screenshots/follow-ups.png)
+
+### What will the customer’s invoice look like?
+
+Open **Invoice Design → Template** to see how the same coffee order appears in different layouts. The sample invoice bills Kedai Maju RM 2,400 for two varieties of beans.
+
+![Invoice Design shows layout choices and a preview of the Kopi & Co customer invoice.](docs/screenshots/invoice-design.png)
+
+### Where does Jer get the company’s details?
+
+Open **Knowledge → Company knowledge** to inspect the Kopi & Co profile. It records which outlets the business runs, what it sells, and its payroll and cash-buffer commitments.
+
+![Company knowledge displays the Kopi & Co profile alongside its reference documents.](docs/screenshots/company-knowledge.png)
 
 ## What runs today
 
