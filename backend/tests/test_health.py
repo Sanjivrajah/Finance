@@ -33,6 +33,10 @@ def test_health(monkeypatch, database_error):
         async def dispose(self):
             pass
 
+    async def initialize_workspace():
+        pass
+
+    monkeypatch.setattr("backend.app.initialize_workspace", initialize_workspace)
     monkeypatch.setattr("backend.app.create_database_engine", Database)
     with TestClient(app) as client:
         response = client.get("/api/health")

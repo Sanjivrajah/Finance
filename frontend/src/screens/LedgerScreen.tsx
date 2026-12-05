@@ -176,7 +176,7 @@ export function LedgerScreen({ refreshKey, focus, search = null, onChanged, onTo
         <div className="split-topbar">
           <header className="screen-header ledger-header">
             <div className="ledger-heading">
-              <div className="breadcrumb">Kopi &amp; Co · Books</div>
+              <div className="breadcrumb">Books</div>
               <div className="ledger-title-line">
                 <h1 className="screen-title">Ledger</h1>
                 {data && (

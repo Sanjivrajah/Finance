@@ -19,7 +19,7 @@ from backend.models import Approval, FollowUp
 from backend.services import approvals as approvals_svc
 from backend.services import chaser as svc
 from backend.testing import ledger_pdf, use_engine
-from susunai_agents.chaser import ChaserAgent, FakeDrafter
+from finance_agents.chaser import ChaserAgent, FakeDrafter
 from susunai_agents.graphs import checkpoint, describe
 from susunai_agents.graphs import follow_up as fg
 from susunai_agents.orchestrator import Orchestrator

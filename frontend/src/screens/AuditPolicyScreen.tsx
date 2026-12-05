@@ -28,7 +28,7 @@ export function AuditPolicyScreen(props: Props) {
       <div className="ap-topbar">
         <header className="screen-header">
           <div>
-            <div className="breadcrumb">Kopi &amp; Co · Trust</div>
+            <div className="breadcrumb">Trust</div>
             <h1 className="screen-title">Audit &amp; Policy</h1>
           </div>
           <div className="header-actions">

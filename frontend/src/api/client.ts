@@ -1,10 +1,8 @@
-import { invoiceApiEnabled } from './receiptTransport.ts'
 import type { InvoiceRecord as LiveInvoiceRecord } from './liveInvoices.ts'
-import { previewLedgerExport, previewRequest } from './preview'
 
-import { receiptApiEnabled, usesReceiptApi } from './receiptTransport'
-
-// Capture and its review screens can use the local API. Other screens use preview fixtures.
+export function documentFileUrl(id: string) {
+  return `/api/documents/${id}/file`
+}
 
 export interface HealthStatus {
   status: string
@@ -82,6 +80,8 @@ export interface Approval {
   alternatives_sen: number[]
   duplicate_of: { record_code: string; transaction_id: number; reason: string } | null
   document_warning: string | null
+  original_text?: string | null
+  currency?: string | null
   transcript: string | null
   document: DocumentRef | null
   rule: { id: number | null; name: string; order_index: number | null; tier: Tier }
@@ -393,34 +393,27 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit, live = usesReceiptApi(path)): Promise<T> {
-  if (live) {
-    const res = await fetch(path, init)
-    if (!res.ok) {
-      let message = `${res.status} ${res.statusText}`
-      try {
-        const body = (await res.json()) as { detail?: unknown }
-        if (typeof body.detail === 'string') message = body.detail
-        else if (Array.isArray(body.detail)) message = body.detail.map((d: { msg?: string }) => d.msg).join('; ')
-      } catch {
-        // non-JSON error body
-      }
-      throw new ApiError(res.status, message)
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, init)
+  if (!res.ok) {
+    let message = `${res.status} ${res.statusText}`
+    try {
+      const body = (await res.json()) as { detail?: unknown }
+      if (typeof body.detail === 'string') message = body.detail
+      else if (Array.isArray(body.detail)) message = body.detail.map((d: { msg?: string }) => d.msg).join('; ')
+    } catch {
+      // non-JSON error body
     }
-    return (await res.json()) as T
+    throw new ApiError(res.status, message)
   }
-  try {
-    return await previewRequest<T>(path, init)
-  } catch (error) {
-    throw new ApiError(400, error instanceof Error ? error.message : 'Preview request failed.')
-  }
+  return (await res.json()) as T
 }
 
 function jsonInit(method: string, body: unknown): RequestInit {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
 }
 
-export const fetchHealth = () => request<HealthStatus>('/api/health')
+export const fetchCaptureStatus = () => request<{ model_provider: string; setup_error: string | null }>('/api/capture/status')
 export const fetchWorkspace = () => request<WorkspaceSummary>('/api/workspace')
 
 export type InvoiceLayoutStyle = 'classic' | 'minimal' | 'modern'
@@ -479,21 +472,10 @@ export interface InvoiceRecord extends Omit<InvoiceDraftInput, 'line_items'> {
   total_sen: number
 }
 
-export const fetchInvoiceTemplate = () => request<InvoiceTemplate>('/api/invoices/template')
-export const updateInvoiceTemplate = (patch: InvoiceTemplatePatch) =>
-  request<InvoiceTemplate>('/api/invoices/template', jsonInit('PUT', patch))
-export const fetchInvoiceCustomers = () => request<{ customers: InvoiceCustomerSuggestion[] }>('/api/invoices/customers')
-export const fetchInvoices = () => request<{ invoices: InvoiceRecord[] }>('/api/invoices')
-export const createInvoice = (body: InvoiceDraftInput) =>
-  request<{ invoice: InvoiceRecord }>('/api/invoices', jsonInit('POST', body))
-export const updateInvoice = (id: number, body: InvoiceDraftInput) =>
-  request<{ invoice: InvoiceRecord }>(`/api/invoices/${id}`, jsonInit('PUT', body))
-
-export function uploadInvoiceLogo(file: File) {
-  const form = new FormData()
-  form.append('file', file)
-  return request<InvoiceTemplate>('/api/invoices/template/logo', { method: 'POST', body: form })
-}
+export {
+  createInvoice, fetchInvoiceCustomers, fetchInvoices, fetchInvoiceTemplate,
+  updateInvoice, updateInvoiceTemplate, uploadInvoiceLogo,
+} from './previewInvoices'
 
 export function fetchApprovals(tab: ApprovalTab, q?: string) {
   const params = new URLSearchParams({ tab })
@@ -539,7 +521,7 @@ export function fetchAudit(filters: { days: number; agent?: string; tier?: strin
   if (filters.agent && filters.agent !== 'any') params.set('agent', filters.agent)
   if (filters.tier && filters.tier !== 'any') params.set('tier', filters.tier)
   if (filters.q) params.set('q', filters.q)
-  return request<{ records: AuditRecord[]; actors: string[] }>(`/api/audit?${params}`, undefined, invoiceApiEnabled || undefined)
+  return request<{ records: AuditRecord[]; actors: string[] }>(`/api/audit?${params}`)
 }
 
 export const fetchPolicyRules = () => request<PolicyRulesResponse>('/api/policy/rules')
@@ -596,10 +578,10 @@ export const postTransactionAdjustment = (id: number, form: FormData) =>
     { method: 'POST', body: form },
   )
 
-export function importBankCsv(file: File, live = false) {
+export function importBankCsv(file: File) {
   const form = new FormData()
   form.append('file', file)
-  return request<BankImportResult>('/api/bank/import', { method: 'POST', body: form }, live)
+  return request<BankImportResult>('/api/bank/import', { method: 'POST', body: form })
 }
 
 export function describeBankImport(r: BankImportResult): string {
@@ -614,10 +596,11 @@ export function describeBankImport(r: BankImportResult): string {
 }
 
 export function ledgerExportUrl(month: string | null, format: 'csv' | 'zip') {
-  return previewLedgerExport(month, format)
+  const params = new URLSearchParams({ format })
+  if (month) params.set('month', month)
+  return `/api/export/ledger?${params}`
 }
 
-export const resetDemo = () => request<Record<string, number>>('/api/demo/reset', { method: 'POST' })
 
 // ---------------------------------------------------------------- Slice 3 · Follow-ups (Chaser) & Mission Control
 
@@ -809,10 +792,10 @@ export interface MailMessage {
   created_at: string | null
 }
 
-export const fetchMailStatus = (live?: boolean) => request<MailStatus>('/api/mail/status', undefined, live)
+export const fetchMailStatus = () => request<MailStatus>('/api/mail/status')
 export const fetchMailMessages = (limit = 30) =>
   request<{ messages: MailMessage[] }>(`/api/mail/messages?${new URLSearchParams({ limit: String(limit) })}`)
-export const pollMailNow = (live?: boolean) => request<MailPollResult>('/api/mail/poll-now', { method: 'POST' }, live)
+export const pollMailNow = () => request<MailPollResult>('/api/mail/poll-now', { method: 'POST' })
 
 export type InboxTab = 'all' | 'inbox' | 'sent' | 'needs_ok'
 
@@ -975,10 +958,10 @@ export const sendInboxEmail = (payload: {
 export const undoMailSend = (approvalId: number) =>
   request<{ undone: boolean; approval_id: number }>(`/api/mail/send/${approvalId}/undo`, { method: 'POST' })
 
-export function simulateInboundEmail(sample: 'supplier_invoice' | 'duplicate_invoice' | 'lim_chong_receipt' | 'utility_bill', live?: boolean) {
+export function simulateInboundEmail(sample: 'supplier_invoice' | 'duplicate_invoice' | 'lim_chong_receipt' | 'utility_bill') {
   const form = new FormData()
   form.append('sample', sample)
-  return request<EmailReplySimResult>('/api/mail/simulate/inbound', { method: 'POST', body: form }, live)
+  return request<EmailReplySimResult>('/api/mail/simulate/inbound', { method: 'POST', body: form })
 }
 
 export interface FollowUpActionResult {
@@ -1021,10 +1004,44 @@ export interface ActivityItem {
   record_code: string | null
 }
 
+export interface DashboardFinances {
+  month_label: string
+  cash_on_hand_sen: number | null
+  cash_subline: string
+  money_in_sen: number
+  money_in_count: number
+  money_out_sen: number
+  money_out_count: number
+  owed_sen: number
+  owed_count: number
+}
+
+export interface DashboardAgentImpact {
+  auto_handled: {
+    pct: number
+    count: number
+    hours_saved: number
+    window_days: number
+    subline: string
+  }
+  caught: {
+    count: number
+    protected_sen: number
+    subline: string
+  }
+  chased: {
+    amount_sen: number
+    count: number
+    subline: string
+  }
+}
+
 export interface DashboardSummary {
   date_label: string
   greeting: string
   headline: string
+  finances: DashboardFinances
+  agent_impact: DashboardAgentImpact
   handled: {
     pct: number
     handled: number
@@ -1331,7 +1348,7 @@ export interface TelegramStatus {
   simulator: boolean
 }
 
-export const fetchTelegramStatus = () => request<TelegramStatus>('/api/telegram/status', undefined, receiptApiEnabled)
+export const fetchTelegramStatus = () => request<TelegramStatus>('/api/telegram/status')
 
 // ---------------------------------------------------------------- Slice 5 · Voice CFO & Demo Injector
 
@@ -1452,37 +1469,14 @@ export const endVoiceSession = (sessionId: string, durationMs: number, usage: Re
     jsonInit('POST', { duration_ms: Math.max(0, Math.round(durationMs)), usage }),
   )
 
-export interface DemoScenario {
-  key: 'faded_receipt' | 'duplicate_invoice' | 'customer_payment' | 'bank_statement'
-  label: string
-  blurb: string
-  effect: string
-  injected: boolean
-  record_code: string | null
-}
-
-export interface InjectResult {
-  scenario: DemoScenario['key']
-  label: string
-  status: 'injected' | 'already_injected'
-  summary: string
-  record_code: string | null
-  open: { screen: 'approvals' | 'follow-ups' | 'ledger'; id: number | null } | null
-  scenarios: DemoScenario[]
-}
-
-export const fetchScenarios = () => request<{ items: DemoScenario[] }>('/api/demo/scenarios')
-export const injectScenario = (key: DemoScenario['key']) => request<InjectResult>(`/api/demo/inject/${key}`, { method: 'POST' })
-
 /** Fake mode only: pretend staff replied on Telegram with the Lim Chong Hardware receipt. */
-export function simulateTelegramReceipt(live = receiptApiEnabled) {
+export function simulateTelegramReceipt() {
   const form = new FormData()
   form.append('role', 'staff')
   form.append('sample', 'lim_chong_receipt')
   return request<{ result: { ok: boolean; record_code: string | null; resolved: number[] }; bot_replies: { text: string }[] }>(
     '/api/telegram/simulate/message',
     { method: 'POST', body: form },
-    live,
   )
 }
 

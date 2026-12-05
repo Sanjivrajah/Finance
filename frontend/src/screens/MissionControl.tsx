@@ -10,13 +10,11 @@ import {
   formatTime,
   type ActivityItem,
   type DashboardSummary,
-  type HeadsUp,
   type NeedsYouItem,
   type Tier,
 } from '../api/client.ts'
 import { Icon, type IconName } from '../components/Icon.tsx'
 import { HowItWorks } from '../components/HowItWorks.tsx'
-import { CashBufferGauge, HandledAutonomyRing } from '../components/RiveExtras.tsx'
 import { TierDot } from '../components/Status.tsx'
 
 export type MissionTab = 'overview' | 'activity'
@@ -33,88 +31,7 @@ interface Props {
   onSeeApprovals: () => void
   onSeeFollowUps: () => void
   onSeeForecast: () => void
-  onSendGap: (followUpIds: number[]) => void
-  sendingGap: boolean
-  onReset: () => void
-}
-
-/** The blue "Heads up" hero: the Treasury Sentinel's 30-day runway against your safety buffer. */
-function HeadsUpCard(props: {
-  hu: HeadsUp
-  sending: boolean
-  onSend: () => void
-  onSeeForecast: () => void
-  onSeeFollowUps: () => void
-}) {
-  const { hu } = props
-  if (!hu.available) {
-    return (
-      <section className="sa-mc-hero-card mc-v2-hero" aria-label="Heads up">
-        <div>
-          <span className="sa-mc-hero-eyebrow">Heads up</span>
-          <h2 className="sa-mc-hero-headline">Import a bank statement to see your cash runway.</h2>
-          <p className="sa-mc-hero-subtext">
-            Treasury Sentinel needs your bank balance to forecast payroll, rent and EPF against your buffer.
-          </p>
-        </div>
-        <div className="sa-mc-hero-subcard--glass">
-          <span className="sa-mc-hero-subcard-glass-text">{formatRM(hu.owed_sen, { round: true })} is owed to you meanwhile.</span>
-          <div className="sa-mc-hero-btns">
-            <button type="button" className="sa-btn sa-btn--sm sa-mc-hero-white-btn" onClick={props.onSeeFollowUps}>
-              See who owes you
-            </button>
-          </div>
-        </div>
-      </section>
-    )
-  }
-  const short = hu.state === 'shortfall'
-  return (
-    <section className={`sa-mc-hero-card mc-v2-hero ${short ? '' : 'mc-hero-calm'}`} aria-label="Heads up" aria-live="polite">
-      <div className="rv-hero-top">
-        <div>
-          <span className="sa-mc-hero-eyebrow">{short ? 'Heads up' : 'Cash runway'}</span>
-          <h2 className="sa-mc-hero-headline">{hu.title}</h2>
-        </div>
-        <CashBufferGauge
-          lowestSen={hu.lowest_sen}
-          bufferSen={hu.safety_buffer_sen}
-          belowBuffer={short}
-        />
-      </div>
-      <div className="sa-mc-hero-metrics">
-        <div>
-          <span className="sa-mc-metric-label">Cash today</span>
-          <span className="sa-mc-metric-value mono-num">{formatRM(hu.cash_today_sen, { round: true })}</span>
-        </div>
-        <div>
-          <span className="sa-mc-metric-label">{hu.lowest_label}</span>
-          <span className="sa-mc-metric-value mono-num">{formatRM(hu.lowest_sen, { round: true })}</span>
-        </div>
-        <div>
-          <span className="sa-mc-metric-label">Buffer</span>
-          <span className="sa-mc-metric-value mono-num">{formatRM(hu.safety_buffer_sen, { round: true })}</span>
-        </div>
-      </div>
-      <div className="sa-mc-hero-subcard--glass mc-hero-cta">
-        <span className="sa-mc-hero-subcard-glass-text">
-          {short
-            ? hu.fix_line
-            : `Lowest point ${formatRM(hu.lowest_sen, { round: true })} on ${formatDate(hu.lowest_date)}${hu.cause ? `, after ${hu.cause.label.toLowerCase()}` : ''}. Nothing to chase for cash right now.`}
-        </span>
-        <div className="sa-mc-hero-btns">
-          {short && hu.can_send && hu.send_label && (
-            <button type="button" className="sa-btn sa-btn--sm sa-mc-hero-white-btn" disabled={props.sending} onClick={props.onSend}>
-              {props.sending ? 'Approving…' : hu.send_label}
-            </button>
-          )}
-          <button type="button" className="sa-mc-hero-ghost-link" onClick={props.onSeeForecast}>
-            See the forecast
-          </button>
-        </div>
-      </div>
-    </section>
-  )
+  onSeeLedger: () => void
 }
 
 const KIND_ICON: Record<NeedsYouItem['kind'], IconName> = {
@@ -197,7 +114,6 @@ export function MissionControl(props: Props) {
     }
   }, [tab, refreshKey])
 
-  const maxBar = Math.max(1, ...(data?.handled.bars.map((b) => b.handled) ?? [1]))
   const fmtPct = useCallback((n: number) => `${n}%`, [])
   const fmtWholeRM = useCallback((n: number) => formatRM(n, { whole: true }), [])
   const shownFeed = filterFeed(feed, feedFilter)
@@ -210,6 +126,8 @@ export function MissionControl(props: Props) {
   }
   const decidedTotal = Math.max(1, decisions.length)
   const hu = data?.heads_up
+  const fin = data?.finances
+  const impact = data?.agent_impact
 
   return (
     <div className="screen screen-canvas mission-screen">
@@ -255,59 +173,103 @@ export function MissionControl(props: Props) {
         <div className="canvas-inner">
           {error && <div className="banner banner-danger">{error}</div>}
 
-      {tab === 'overview' && data && (
+      {tab === 'overview' && data && fin && impact && (
         <>
-          <section className="sa-mc-overview-grid" aria-label="Priority summary">
-            <HeadsUpCard
-              hu={data.heads_up}
-              sending={props.sendingGap}
-              onSend={() => props.onSendGap(data.heads_up.fix_ids)}
-              onSeeForecast={props.onSeeForecast}
-              onSeeFollowUps={props.onSeeFollowUps}
-            />
-
-            <aside className="sa-mc-side-stack sa-mc-side-stack--frameless mc-side" aria-label="Key numbers">
-              <div className="sa-mc-side-block">
-                <div className="sa-mc-card-label">Handled for you · last {data.handled.window_days} days</div>
-                <div className="rv-handled-row">
-                  <div className="sa-mc-big-num mono-num">
-                    <AnimatedValue value={data.handled.pct} format={fmtPct} />
-                  </div>
-                  <HandledAutonomyRing percent={data.handled.pct} />
-                </div>
-                <div className="sa-mc-card-sub">{data.handled.subline}</div>
-                <div
-                  className="sa-mc-mini-bars"
-                  role="img"
-                  aria-label={`Handled per day, last ${data.handled.bars.length} days`}
-                  style={{ gridTemplateColumns: `repeat(${Math.max(1, data.handled.bars.length)}, minmax(0, 1fr))` }}
-                >
-                  {data.handled.bars.map((b, i) => (
-                    <motion.span
-                      key={b.date}
-                      className={`sa-mc-mini-bar ${i === data.handled.bars.length - 1 ? 'sa-mc-mini-bar--active' : ''}`}
-                      initial={{ scaleY: 0 }}
-                      animate={{ scaleY: 1 }}
-                      transition={{ duration: 0.42, delay: i * 0.02, ease: EASE_EXPO }}
-                      style={{ height: `${Math.max(16, (b.handled / maxBar) * 100)}%`, transformOrigin: 'bottom' }}
-                      title={`${b.date}: ${b.handled}`}
-                    />
-                  ))}
-                </div>
-              </div>
-              <button
-                type="button"
-                className="sa-mc-owed-flat"
-                aria-label={`Owed to you, ${formatRM(data.owed.amount_sen, { whole: true })}. Open Follow-ups`}
-                onClick={props.onSeeFollowUps}
-              >
-                <div className="sa-mc-card-label">Owed to you</div>
-                <div className="sa-mc-owed-amount mono-num">
-                  <AnimatedValue value={data.owed.amount_sen} format={fmtWholeRM} />
-                </div>
-                <div className="sa-mc-card-sub">{data.owed.subline}</div>
+          <section className="mc-finances-section" aria-label="Core finances">
+            <div className="mc-band-header">
+              <span className="mc-band-eyebrow">Core finances</span>
+            </div>
+            <div className="mc-finances-grid">
+              <button type="button" className="mc-finance-card" onClick={props.onSeeForecast}>
+                <span className="mc-finance-label">Cash on hand</span>
+                <span className="mc-finance-value mono-num">
+                  {fin.cash_on_hand_sen !== null ? formatRM(fin.cash_on_hand_sen, { whole: true }) : '—'}
+                </span>
+                <span className="mc-finance-sub">{fin.cash_subline}</span>
               </button>
-            </aside>
+
+              <button type="button" className="mc-finance-card" onClick={props.onSeeLedger}>
+                <span className="mc-finance-label">Money in · {fin.month_label}</span>
+                <span className="mc-finance-value mono-num">
+                  <AnimatedValue value={fin.money_in_sen} format={fmtWholeRM} />
+                </span>
+                <span className="mc-finance-sub">
+                  {fin.money_in_count} {fin.money_in_count === 1 ? 'record' : 'records'}
+                </span>
+              </button>
+
+              <button type="button" className="mc-finance-card" onClick={props.onSeeLedger}>
+                <span className="mc-finance-label">Money out · {fin.month_label}</span>
+                <span className="mc-finance-value mono-num">
+                  <AnimatedValue value={fin.money_out_sen} format={fmtWholeRM} />
+                </span>
+                <span className="mc-finance-sub">
+                  {fin.money_out_count} {fin.money_out_count === 1 ? 'record' : 'records'}
+                </span>
+              </button>
+
+              <button type="button" className="mc-finance-card" onClick={props.onSeeFollowUps}>
+                <span className="mc-finance-label">Owed to you</span>
+                <span className="mc-finance-value mono-num mc-finance-value--accent">
+                  <AnimatedValue value={fin.owed_sen} format={fmtWholeRM} />
+                </span>
+                <span className="mc-finance-sub">
+                  {fin.owed_count > 0 ? `${fin.owed_count} overdue` : 'All settled'}
+                </span>
+              </button>
+            </div>
+          </section>
+
+          <section className="mc-impact-section" aria-label="Agentic impact">
+            <div className="mc-band-header">
+              <span className="mc-band-eyebrow">Agentic impact</span>
+            </div>
+            <div className="mc-impact-grid">
+              <button type="button" className="mc-impact-card mc-impact-card--accent" onClick={props.onSeeApprovals}>
+                <div className="mc-impact-top">
+                  <span className="mc-impact-badge">
+                    <span className="sa-status-dot sa-status-dot--auto" aria-hidden="true" />
+                    Auto-handled
+                  </span>
+                  <span className="mc-impact-pill">{impact.auto_handled.count} posted</span>
+                </div>
+                <div className="mc-impact-metric mono-num">
+                  <AnimatedValue value={impact.auto_handled.pct} format={fmtPct} />
+                </div>
+                <div className="mc-impact-sub">{impact.auto_handled.subline}</div>
+              </button>
+
+              <button type="button" className="mc-impact-card" onClick={props.onSeeApprovals}>
+                <div className="mc-impact-top">
+                  <span className="mc-impact-badge">
+                    <span className="sa-status-dot sa-status-dot--block" aria-hidden="true" />
+                    Caught &amp; protected
+                  </span>
+                  {impact.caught.protected_sen > 0 && (
+                    <span className="mc-impact-pill mc-impact-pill--muted mono-num">
+                      {formatRM(impact.caught.protected_sen, { whole: true })}
+                    </span>
+                  )}
+                </div>
+                <div className="mc-impact-metric mono-num">
+                  {impact.caught.count} {impact.caught.count === 1 ? 'issue' : 'issues'}
+                </div>
+                <div className="mc-impact-sub">{impact.caught.subline}</div>
+              </button>
+
+              <button type="button" className="mc-impact-card" onClick={props.onSeeFollowUps}>
+                <div className="mc-impact-top">
+                  <span className="mc-impact-badge">
+                    <span className="sa-status-dot sa-status-dot--ask" aria-hidden="true" />
+                    Chased for you
+                  </span>
+                </div>
+                <div className="mc-impact-metric mono-num">
+                  <AnimatedValue value={impact.chased.amount_sen} format={fmtWholeRM} />
+                </div>
+                <div className="mc-impact-sub">{impact.chased.subline}</div>
+              </button>
+            </div>
           </section>
 
           <section aria-label="Needs you">
@@ -358,12 +320,6 @@ export function MissionControl(props: Props) {
 
           <HowItWorks refreshKey={refreshKey} />
 
-          <section className="mc-reset">
-            <span>Demo data: reset Kopi &amp; Co to the seeded state (removes anything you captured).</span>
-            <button type="button" className="link-btn muted-link" onClick={props.onReset}>
-              <Icon name="refresh" size={12} /> Reset demo data
-            </button>
-          </section>
         </>
       )}
 

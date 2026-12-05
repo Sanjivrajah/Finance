@@ -23,7 +23,7 @@ interface Props {
 }
 
 export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onScheduled }: Props) {
-  const [form, setForm] = useState<InvoiceTemplate | null>(null)
+  const [template, setTemplate] = useState<InvoiceTemplate | null>(null)
   const [invoices, setInvoices] = useState<InvoiceRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -34,7 +34,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
   const load = useCallback(async () => {
     try {
       const [tpl, invRes] = await Promise.all([fetchInvoiceTemplate(), fetchInvoices()])
-      setForm(tpl)
+      setTemplate(tpl)
       setInvoices(invRes.invoices)
       setError(null)
     } catch (err) {
@@ -49,7 +49,7 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
     Promise.all([fetchInvoiceTemplate(), fetchInvoices()])
       .then(([tpl, invRes]) => {
         if (cancelled) return
-        setForm(tpl)
+        setTemplate(tpl)
         setInvoices(invRes.invoices)
         setError(null)
       })
@@ -80,17 +80,17 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
     }
   }
 
-  if (loading && !form) {
+  if (loading && !template) {
     return <div className="screen-loading muted">Loading invoice design studio…</div>
   }
 
-  if (!form) {
+  if (!template) {
     return <div className="banner banner-danger">{error || 'Unable to load invoice design template.'}</div>
   }
 
   return (
     <InvoiceStudio
-      template={form}
+      template={template}
       view={view}
       onView={setView}
       error={error}
@@ -99,13 +99,12 @@ export function InvoiceDesignScreen({ refreshKey, onChanged, onToast, onSchedule
         setComposerOpen(true)
       }}
       onSave={async (patch) => {
-        setForm(await updateInvoiceTemplate(patch))
+        setTemplate(await updateInvoiceTemplate(patch))
         onToast('Invoice template saved')
         onChanged()
       }}
       onUploadLogo={async (file) => {
-        const updated = await uploadInvoiceLogo(file)
-        setForm((current) => current && { ...current, logo_url: updated.logo_url, show_logo: updated.show_logo })
+        setTemplate(await uploadInvoiceLogo(file))
         onToast('Company logo updated')
       }}
       recentInvoices={
