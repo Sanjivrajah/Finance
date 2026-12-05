@@ -16,7 +16,8 @@ from mcp.client.streamable_http import streamable_http_client
 from sqlalchemy import text
 
 from backend.app import create_app
-from backend.ask_jer.server import READ_SCOPE, create_mcp_app
+from backend.ask_jer.oauth import APPROVALS_SCOPE, READ_SCOPE
+from backend.ask_jer.server import create_mcp_app
 from backend.config import get_settings
 from backend.db import get_database_engine
 from backend.models import Transaction
@@ -78,8 +79,8 @@ async def authorization_request(web, **changes):
     return await web.get("/api/oauth/authorize", params=params | changes)
 
 
-async def start_connection(web):
-    result = await authorization_request(web)
+async def start_connection(web, **changes):
+    result = await authorization_request(web, **changes)
     assert result.status_code == 303, result.text
     location = urlsplit(result.headers["location"])
     assert location.path == "/auth/connect"
@@ -114,10 +115,10 @@ async def redeem(client, code, **changes):
     )
 
 
-async def refresh(client, token):
+async def refresh(client, token, **changes):
     return await client.post(
         "/api/oauth/token", auth=(CLIENT, SECRET),
-        data={"grant_type": "refresh_token", "refresh_token": token, "resource": RESOURCE},
+        data={"grant_type": "refresh_token", "refresh_token": token, "resource": RESOURCE} | changes,
     )
 
 
@@ -169,6 +170,7 @@ async def test_chatgpt_connects_to_the_signed_in_owners_invoices(connection, ses
 
         async with httpx.AsyncClient(transport=web_transport, base_url=ISSUER) as client:
             metadata = (await client.get("/.well-known/oauth-authorization-server")).json()
+            assert metadata["scopes_supported"] == [READ_SCOPE, APPROVALS_SCOPE]
             assert metadata["issuer"] == ISSUER
             assert metadata["authorization_endpoint"] == ISSUER + "/api/oauth/authorize"
             assert metadata["token_endpoint"] == ISSUER + "/api/oauth/token"
@@ -231,6 +233,7 @@ async def test_chatgpt_consent_and_code_binding(connection):
         assert "location" not in invalid_callback.headers
         for change, expected in (
             ({"scope": "other:read"}, "invalid_scope"),
+            ({"scope": APPROVALS_SCOPE}, "invalid_scope"),
             ({"resource": "https://elsewhere.example.test/mcp"}, "invalid_target"),
             ({"code_challenge_method": "plain"}, "invalid_request"),
         ):
@@ -286,3 +289,25 @@ async def test_chatgpt_token_expiry_and_browser_consent_binding(connection):
         async with app.router.lifespan_context(app):
             for invalid in (tokens["access_token"], "invalid-example-access-token", web.cookies[auth.COOKIE]):
                 await assert_access_rejected(app, invalid)
+
+@pytest.mark.db
+async def test_approval_read_requires_separate_consent(connection):
+    web_transport, _ = connection
+    both = f"{READ_SCOPE} {APPROVALS_SCOPE}"
+    async with httpx.AsyncClient(transport=web_transport, base_url=ISSUER) as web:
+        await sign_in(web, "first@example.test")
+        code = (await consent(web, await start_connection(web)))["code"][0]
+        refused = await redeem(web, code, scope=both)
+        assert refused.status_code == 400 and refused.json()["error"] == "invalid_scope"
+        invoice_only = (await redeem(web, code)).json()
+        refused = await refresh(web, invoice_only["refresh_token"], scope=both)
+        assert refused.status_code == 400 and refused.json()["error"] == "invalid_scope"
+        assert (await refresh(web, invoice_only["refresh_token"])).json()["scope"] == READ_SCOPE
+
+        request_id = await start_connection(web, scope=f"{APPROVALS_SCOPE} {READ_SCOPE}")
+        info = await web.get("/api/oauth/consent", params={"request": request_id})
+        assert info.json()["scope"] == both
+        code = (await consent(web, request_id))["code"][0]
+        combined = (await redeem(web, code)).json()
+        assert combined["scope"] == both
+        assert (await refresh(web, combined["refresh_token"])).json()["scope"] == both

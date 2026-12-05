@@ -6,6 +6,7 @@ type Status = 'loading' | 'ready' | 'allow' | 'deny' | 'expired' | 'unavailable'
 export function ChatGPTConsent() {
   const request = consentRequest()
   const [status, setStatus] = useState<Status>('loading')
+  const [includeApprovals, setIncludeApprovals] = useState(false)
   const canConnect = liveAuthEnabled && window.self === window.top && request !== null
 
   useEffect(() => {
@@ -21,7 +22,10 @@ export function ChatGPTConsent() {
         if (!response.ok) throw new Error()
         const info: unknown = await response.json()
         if (typeof info !== 'object' || !info || !('client_name' in info) || info.client_name !== 'ChatGPT'
-          || !('scope' in info) || info.scope !== 'finance:invoices:read') throw new Error()
+          || !('scope' in info)) throw new Error()
+        const approvals = info.scope === 'finance:invoices:read finance:approvals:read'
+        if (info.scope !== 'finance:invoices:read' && !approvals) throw new Error()
+        setIncludeApprovals(approvals)
         setStatus('ready')
       } catch {
         if (!controller.signal.aborted) setStatus('unavailable')
@@ -62,11 +66,15 @@ export function ChatGPTConsent() {
       <p role="alert">Couldn’t check this connection. Try again, or restart the connection in ChatGPT.</p>
       <button type="button" className="auth-button" onClick={() => window.location.reload()}>Try again</button>
     </div> : status === 'loading' ? <p role="status" className="auth-description">Checking the connection request…</p> : <>
-      <p className="auth-description">Allow ChatGPT to use Ask Jer to read customer invoices in your let jer workspace?</p>
+      <p className="auth-description">Allow ChatGPT to read the following information in your let jer workspace?</p>
       <div className="auth-permission">
         <strong>View customer invoices</strong>
         <p>ChatGPT can look up customers, balances due, due dates and payment status when you ask about an invoice.</p>
       </div>
+      {includeApprovals && <div className="auth-permission">
+        <strong>View pending approvals</strong>
+        <p>ChatGPT can list items waiting for your decision and show their amounts and reasons for review.</p>
+      </div>}
       <div className="auth-actions">
         <button type="button" className="auth-button" disabled={pending} onClick={() => void decide('allow')}>
           {status === 'allow' ? 'Connecting…' : 'Allow access'}
