@@ -15,7 +15,8 @@ from backend.email_intake import email_intake_lifespan, register_email_intake
 from backend.follow_up_runtime import follow_up_lifespan
 from backend.invoice_integration import invoice_lifespan, mount_invoicing
 from backend.receipt_capture import initialize_workspace, register_capture_routes
-from backend.routes import agents, brain, dashboard, follow_ups, treasury, voice
+from backend.routes import agents, brain, dashboard, follow_ups, studio, treasury, voice
+from backend.studio_runtime import studio_lifespan
 from backend.telegram_intake import register_telegram_routes, telegram_lifespan
 
 
@@ -34,7 +35,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await initialize_workspace()
         except (SQLAlchemyError, PostgresError, OSError) as exc:
             logging.getLogger(__name__).warning("Workspace initialization failed: %s", type(exc).__name__)
-        async with follow_up_lifespan(), telegram_lifespan(), email_intake_lifespan(), invoice_lifespan():
+        async with follow_up_lifespan(), telegram_lifespan(), email_intake_lifespan(), invoice_lifespan(), studio_lifespan():
             yield
     finally:
         await close_database()
@@ -64,7 +65,7 @@ def create_app() -> FastAPI:
     register_capture_routes(application)
     register_telegram_routes(application)
     register_email_intake(application)
-    for module in (follow_ups, dashboard, treasury, agents, voice, brain):
+    for module in (follow_ups, dashboard, treasury, agents, voice, brain, studio):
         application.include_router(module.router, prefix="/api")
     mount_invoicing(application)
     return application

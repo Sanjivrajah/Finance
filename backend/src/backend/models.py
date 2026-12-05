@@ -20,6 +20,9 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    UniqueConstraint,
     Integer,
     Numeric,
     SmallInteger,
@@ -210,6 +213,8 @@ class FollowUp(Base):
     """
 
     __tablename__ = "follow_ups"
+
+    reminder_hold_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspace_settings.id"), index=True)
@@ -442,3 +447,43 @@ class Invoice(Base):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class StudioTask(Base):
+    __tablename__ = "studio_tasks"
+    __table_args__ = (Index("ix_studio_tasks_due", "state", "next_run"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspace_settings.id"), index=True)
+    state: Mapped[str] = mapped_column(String(16), default="draft")
+    latest_version: Mapped[int] = mapped_column(Integer)
+    active_version: Mapped[int | None] = mapped_column(Integer)
+    next_run: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class StudioTaskVersion(Base):
+    __tablename__ = "studio_task_versions"
+
+    task_id: Mapped[int] = mapped_column(ForeignKey("studio_tasks.id", ondelete="CASCADE"), primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    definition: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class StudioRun(Base):
+    __tablename__ = "studio_runs"
+    __table_args__ = (
+        ForeignKeyConstraint(["task_id", "version"], ["studio_task_versions.task_id", "studio_task_versions.version"],
+                             ondelete="CASCADE"),
+        UniqueConstraint("task_id", "occurrence_key", name="uq_studio_run_occurrence"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(Integer)
+    version: Mapped[int] = mapped_column(Integer)
+    occurrence_key: Mapped[str] = mapped_column(String(180))
+    trigger: Mapped[str] = mapped_column(String(16))
+    scheduled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    outcome: Mapped[str] = mapped_column(String(16))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    result: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
