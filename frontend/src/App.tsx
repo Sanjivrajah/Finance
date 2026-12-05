@@ -1001,6 +1001,5 @@ export default function App() {
 }
 
 if (invoiceApiEnabled) {
-  void import('./screens/live-invoice-design.css')
   void import('./components/live-invoice-composer.css')
 }

@@ -36,12 +36,12 @@ export const matches = (query: string, ...values: (string | null | undefined)[])
 function initialState() {
   const ledger = fixture<LedgerResponse>('transactions')
   const invoiceTemplate: InvoiceTemplate = {
-    layout_style: 'classic', accent_color: '#1B6FD0', company_name: fixture<WorkspaceSummary>('workspace').workspace_name,
-    ssm_number: '', company_address: '', company_email: '', company_phone: '',
-    logo_url: null, show_logo: true, invoice_prefix: 'INV-', next_number: 1046,
-    next_invoice_number: 'INV-1046', default_terms_days: 14, default_sst_pct: 0,
-    bank_name: '', bank_account_name: '', bank_account_no: '', show_duitnow_qr: false,
-    duitnow_id: '', footer_notes: '', updated_at: null,
+    layout_style: 'classic', accent_color: '#1D4ED8', company_name: fixture<WorkspaceSummary>('workspace').workspace_name,
+    ssm_number: '', company_address: '', company_email: 'billing@kopico.example', company_phone: '',
+    logo_url: null, show_logo: true, invoice_prefix: 'INV-', next_number: 1052,
+    next_invoice_number: 'INV-1052', default_terms_days: 14, default_sst_pct: 0,
+    bank_name: '', bank_account_name: '', bank_account_no: '', show_duitnow_qr: true,
+    duitnow_id: '', footer_notes: 'Thank you for your business. Please include the invoice number in your payment reference.', updated_at: null,
   }
   return {
     approvals: fixture<{ items: Approval[] }>('approvals').items,
