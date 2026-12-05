@@ -1002,10 +1002,44 @@ export interface ActivityItem {
   record_code: string | null
 }
 
+export interface DashboardFinances {
+  month_label: string
+  cash_on_hand_sen: number | null
+  cash_subline: string
+  money_in_sen: number
+  money_in_count: number
+  money_out_sen: number
+  money_out_count: number
+  owed_sen: number
+  owed_count: number
+}
+
+export interface DashboardAgentImpact {
+  auto_handled: {
+    pct: number
+    count: number
+    hours_saved: number
+    window_days: number
+    subline: string
+  }
+  caught: {
+    count: number
+    protected_sen: number
+    subline: string
+  }
+  chased: {
+    amount_sen: number
+    count: number
+    subline: string
+  }
+}
+
 export interface DashboardSummary {
   date_label: string
   greeting: string
   headline: string
+  finances: DashboardFinances
+  agent_impact: DashboardAgentImpact
   handled: {
     pct: number
     handled: number
