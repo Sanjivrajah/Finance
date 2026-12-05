@@ -1,18 +1,17 @@
-# Susun AI design guidelines
+# let jer design guidelines
 
-Susun AI helps business owners track what needs their attention, what customers owe, and what the finance team handled. The interface should feel calm, precise, and traceable. Start with the reusable logo and sidebar. The destination notes below define where future screens and actions belong.
+let jer helps business owners track what needs their attention, what customers owe, and what the finance team handled. The interface should feel calm, precise, and traceable. Start with the reusable logo and sidebar. The destination notes below define where future screens and actions belong.
 
 ## Design references
 
-- The [logo reference](.agents/skills/susunai-web/assets/logo-reference.png) defines the logo and its light and dark variants.
-- The [V2 + V3 component kit](.agents/skills/susunai-web/assets/component-kit-v2-v3.png) defines the visual treatment for the app shell and components. The **App shell** illustration at the bottom shows the current sidebar order, labels, and badges.
+- The [paper handoff mark](frontend/src/assets/logo/let-jer-mark.svg) is the product mark for both light and dark surfaces.
+- The [V2 + V3 component kit](.agents/skills/let-jer-web/assets/component-kit-v2-v3.png) defines the visual treatment for the app shell and components. The **App shell** illustration at the bottom shows the current sidebar order, labels, and badges.
 
 ## Logo
 
-- Use the three stacked white layers from `Logo Row.png` on a Royal blue rounded tile. Keep the layer shapes, spacing, and tile corners from that artwork.
-- Pair the mark with the **Susun AI** wordmark. Use Ink on light surfaces and Paper on dark surfaces. The tile stays Royal blue in both versions.
-- Keep the mark at least 24 px wide. The collapsed sidebar can show the mark alone, with **Susun AI home** as the accessible name for its link.
-- Use `Logo Row.png` as the source of truth for the mark and its colors. It shows the finished logo in both variants.
+- Use the white paper shapes on a rounded Royal blue tile. See the [logo concept](.agents/skills/let-jer-web/assets/logo-reference.png) for the full lockup.
+- Pair the mark with the **let jer** wordmark. Use Ink on light surfaces and Paper on dark surfaces. The tile stays Royal blue in both versions.
+- Keep the mark at least 24 px wide. The collapsed sidebar can show the mark alone, with **let jer** as the accessible name.
 
 ## Color and typography
 
@@ -37,9 +36,9 @@ Keep app surfaces neutral, with fine borders and muted secondary text. Use one R
 
 | Policy tier | Color | Meaning |
 | --- | --- | --- |
-| Auto | Teal-green | Susun AI handled the item |
+| Auto | Teal-green | let jer handled the item |
 | Ask | Amber | The item is waiting for the user |
-| Block | Coral red | Susun AI held the item and recorded why |
+| Block | Coral red | let jer held the item and recorded why |
 
 ## Sidebar
 
@@ -52,7 +51,7 @@ Use a pale neutral sidebar and a white rounded row with blue text and icon for t
 | Overview | `layout-dashboard` | Main dashboard in a single view. |
 | Approvals | `circle-check` | Pending approvals and all approval actions. |
 | Inbox | `mail` | Incoming items. |
-| Invoice Design | `file` | Invoice template layouts and customer drafts. The Finance preview keeps changes in the current tab. |
+| Invoice Design | `file` | Invoice template layouts and customer drafts. The studio saves templates and drafts through the API. |
 | Follow-ups | `send` | Tabs for **Owed to you** and **Insights**. |
 | Records | `file-text` | Finance records, including a **Missing receipts** view. |
 | Cashflow | `wallet` | Cash and balances. |
@@ -109,12 +108,12 @@ Use `settings` for the **Settings** footer link. The bordered live-agent card ab
 
 Agent colors identify who handled an item. Pair each color with the agent name or an accessible label. Use the separate policy tier label to communicate what happened to the item.
 
-### Ask Susun AI island
+### Ask Jer island
 
-Use the same rounded, outlined pill with the Susun avatar across states. The kit shows three states.
+Use the same rounded, outlined pill with the assistant mascot across states. The kit shows three states.
 
 | State | Content |
 | --- | --- |
-| Ready | **Ask Susun AI** with the `⌘J` shortcut hint. |
+| Ready | **Ask Jer** with the `⌘J` shortcut hint. |
 | Working | A short description of the current task, such as “Checking 214 entries…” |
 | Result | A specific outcome, such as “Reminder sent”, with **Undo** when the action can be reversed. |

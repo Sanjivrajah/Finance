@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from susunai_agents.voice_cfo import FakeVoiceCFO
+from finance_agents.voice_cfo import FakeVoiceCFO
 
 
 def test_fake_voice_cfo_plans_invoice() -> None:

@@ -222,7 +222,7 @@ export function ApprovalDrawer({
         </div>
 
         <section className="apv-callout">
-          <span className="apv-callout-label">Note from Finance</span>
+          <span className="apv-callout-label">Note from let jer</span>
           <p>{a.rationale}</p>
           <SourcePills sources={citedSources(a.knowledge_used)} />
         </section>
@@ -396,7 +396,7 @@ export function ApprovalDrawer({
         {!isMessage && (
           <section className="apv-card">
             <div className="apv-card-head">
-              <span className="sa-section-label">{editing ? 'Fix anything that’s wrong' : 'What Finance read'}</span>
+              <span className="sa-section-label">{editing ? 'Fix anything that’s wrong' : 'What let jer read'}</span>
               {open && !isBlocked && (
                 <button type="button" className="link-btn apv-edit-toggle" onClick={() => setEditing((v) => !v)}>
                   <Icon name="pencil" size={12} /> {editing ? 'Stop editing' : 'You can edit this'}
@@ -475,7 +475,7 @@ export function ApprovalDrawer({
         {!open && (
           <section className="apv-decided">
             {a.status === 'auto_posted'
-              ? `Posted automatically by Finance${a.decided_at ? ` · ${formatDay(a.decided_at)} ${formatTime(a.decided_at)}` : ''}`
+              ? `Posted automatically by let jer${a.decided_at ? ` · ${formatDay(a.decided_at)} ${formatTime(a.decided_at)}` : ''}`
               : `${a.status === 'approved' ? 'Approved' : 'Rejected'} by ${a.decided_by ?? 'owner'} ${
                   a.decided_via === 'ui' ? 'in the app' : a.decided_via ? `via ${a.decided_via}` : ''
                 } · ${formatDay(a.decided_at)} ${formatTime(a.decided_at)}`}

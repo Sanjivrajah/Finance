@@ -17,9 +17,7 @@ import pytest  # noqa: E402
 
 from backend.app import create_app  # noqa: E402
 from backend.db import get_session_factory  # noqa: E402
-from backend.receipt_capture import require_live_provider  # noqa: E402
 from backend.seed import reset_demo  # noqa: E402
-from telegram_reference_views import router as telegram_reference_router  # noqa: E402
 
 _SKIP_REASON: str | None = None
 _PREPARED = False
@@ -45,12 +43,14 @@ async def seeded(migrated_db: None) -> dict[str, int]:
 async def client(seeded: dict[str, int], request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx.AsyncClient]:
     if request.node.path.name == "test_invoices.py":
         monkeypatch.setenv("FINANCE_INVOICE_WORKER", "1")
+    monkeypatch.setenv("FINANCE_LOCAL_ADMIN", "true")
+    from backend.config import get_settings
+    get_settings.cache_clear()
     app = create_app()
-    app.dependency_overrides[require_live_provider] = lambda: None
-    app.include_router(telegram_reference_router, prefix="/api")
 
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost") as c:
         yield c
+    get_settings.cache_clear()
 
 
 @pytest.fixture

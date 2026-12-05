@@ -414,7 +414,7 @@ function jsonInit(method: string, body: unknown): RequestInit {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
 }
 
-export const fetchCaptureStatus = () => request<{ model_provider: string; setup_error: string | null }>('/api/capture/status')
+export const fetchCaptureStatus = () => request<{ model_provider: string; local_admin: boolean; setup_error: string | null }>('/api/capture/status')
 export const fetchWorkspace = () => request<WorkspaceSummary>('/api/workspace')
 
 export type InvoiceLayoutStyle = 'classic' | 'minimal' | 'modern'
@@ -1296,7 +1296,7 @@ export const deleteCommitment = (id: number) =>
 export const fetchDashboard = () => request<DashboardSummary>('/api/dashboard/summary')
 export const fetchActivity = (limit = 60) => request<{ items: ActivityItem[] }>(`/api/dashboard/activity?limit=${limit}`)
 
-// ---------------------------------------------------------------- Slice 6c · Finance Controller graphs
+// ---------------------------------------------------------------- Slice 6c · Finance controller graphs
 
 export interface GraphNode {
   id: string // '__start__' | '__end__' | node name
@@ -1336,7 +1336,7 @@ export interface GraphPulse {
   at: number
 }
 
-export const GRAPH_PULSE_EVENT = 'susunai:graph-node'
+export const GRAPH_PULSE_EVENT = 'finance:graph-node'
 
 export const fetchAgentGraphs = () => request<AgentGraphs>('/api/agents/graph')
 
@@ -1954,3 +1954,27 @@ export const testImapSettings = () =>
 
 export const reindexBrainKnowledge = () =>
   request<ReindexResult>('/api/settings/brain/reindex', { method: 'POST' })
+
+export interface DemoScenario {
+  key: 'faded_receipt' | 'duplicate_invoice' | 'customer_payment' | 'bank_statement'
+  label: string
+  blurb: string
+  effect: string
+  injected: boolean
+  record_code: string | null
+}
+
+export interface InjectResult {
+  scenario: DemoScenario['key']
+  label: string
+  status: 'injected' | 'already_injected'
+  summary: string
+  record_code: string | null
+  open: { screen: 'approvals' | 'follow-ups' | 'ledger'; id: number | null } | null
+  scenarios: DemoScenario[]
+}
+
+export const fetchScenarios = () => request<{ items: DemoScenario[] }>('/api/demo/scenarios')
+export const injectScenario = (key: DemoScenario['key']) => request<InjectResult>(`/api/demo/inject/${key}`, { method: 'POST' })
+
+export const resetDemo = () => request<Record<string, number>>('/api/demo/reset', { method: 'POST' })

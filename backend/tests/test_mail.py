@@ -79,12 +79,13 @@ async def test_smtp_adapter_builds_mime_attachments_and_scrubs_password(monkeypa
         )
     )
     assert res.status == "sent" and res.provider == "smtp" and res.redirected is True
-    assert res.message_id.startswith("<susunai-fu-7-") and res.message_id.endswith("@kopico.com>")
+    assert res.message_id.startswith("<let-jer-fu-7-") and res.message_id.endswith("@kopico.com>")
     assert len(sent) == 1
     mime_msg, from_addr, to_addrs = sent[0]
     assert from_addr == "finance@kopico.com" and to_addrs == ["owner@gmail.com"]
+    assert mime_msg["X-Let-Jer-FollowUp-ID"] == "7"
     assert mime_msg["In-Reply-To"] == "<prev-1@kopico.com>"
-    assert "[SusunAI Demo Redirect — originally addressed to ali@kedaimaju.my]" in mime_msg.get_body("plain").get_content()
+    assert "[let jer Demo Redirect — originally addressed to ali@kedaimaju.my]" in mime_msg.get_body("plain").get_content()
     atts = list(mime_msg.iter_attachments())
     assert len(atts) == 1 and atts[0].get_filename() == "INV-1042.pdf"
 
@@ -240,18 +241,21 @@ async def test_resend_adapter_payload_and_secret_scrubbing() -> None:
         )
     )
     assert res.status == "sent" and res.provider == "resend"
+    assert captured[0]["headers"]["X-Let-Jer-FollowUp-ID"] == "3"
     assert captured[0]["to"] == ["judge@company.com"]
     assert captured[0]["attachments"][0]["filename"] == "INV-1042.pdf"
     await client.aclose()
 
 
-def test_parse_raw_email_strips_quotes_and_validates_attachments() -> None:
+@pytest.mark.parametrize("header", ["X-Let-Jer-FollowUp-ID", "X-SusunAI-FollowUp-ID"])
+def test_parse_raw_email_strips_quotes_and_validates_attachments(header: str) -> None:
     msg = MimeEmailMessage()
     msg["From"] = "Encik Ali <ali@kedaimaju.my>"
     msg["To"] = "finance@kopico.com"
     msg["Subject"] = "Re: INV-1042 is now 11 days overdue"
     msg["Message-ID"] = "<reply-001@kedaimaju.my>"
-    msg["In-Reply-To"] = "<susunai-fu-1@kopico.com>"
+    msg[header] = "42"
+    msg["In-Reply-To"] = "<let-jer-fu-1@kopico.com>"
     msg.set_content(
         "Hi team,\n\nWe will pay by Friday, sorry for the delay!\n\n"
         "On Thu, Dec 3, 2026 at 8:00 PM Kopi & Co <finance@kopico.com>\n"
@@ -265,7 +269,8 @@ def test_parse_raw_email_strips_quotes_and_validates_attachments() -> None:
     parsed = mail_inbound.parse_raw_email(msg.as_bytes())
     assert parsed.from_addr == "ali@kedaimaju.my"
     assert parsed.from_name == "Encik Ali"
-    assert parsed.in_reply_to == "<susunai-fu-1@kopico.com>"
+    assert parsed.headers["x-let-jer-followup-id"] == "42"
+    assert parsed.in_reply_to == "<let-jer-fu-1@kopico.com>"
     assert "We will pay by Friday" in parsed.body_text
     assert "INV-1042 is overdue" not in parsed.body_text
     assert [a.filename for a in parsed.attachments] == ["duitnow-slip.pdf"]

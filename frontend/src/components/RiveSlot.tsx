@@ -6,7 +6,7 @@ export type RiveAssetName =
   | 'capture-gate'
   | 'proof-match'
   | 'all-clear'
-  | 'susun-loader'
+  | 'let-jer-loader'
   | 'workforce-dock'
   | 'cash-buffer'
   | 'undo-dispatch'

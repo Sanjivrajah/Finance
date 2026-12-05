@@ -5,6 +5,8 @@ import { CommandPalette, type CommandAction } from './components/CommandPalette.
 import { EASE_EXPO, SPRING_SNAPPY } from './components/motionCurves.ts'
 import {
   fetchCaptureStatus,
+  type InjectResult,
+  resetDemo,
   fetchWorkspace,
   GRAPH_PULSE_EVENT,
   type GraphPulse,
@@ -13,7 +15,8 @@ import {
   type NeedsYouItem,
   type WorkspaceSummary,
 } from './api/client.ts'
-import markSvg from './assets/logo/susunai-mark.svg'
+import markSvg from './assets/logo/let-jer-mark.svg'
+import { DemoInjector } from './components/DemoInjector.tsx'
 import { CaptureModal } from './components/CaptureModal.tsx'
 import { Icon, type IconName } from './components/Icon.tsx'
 import { NavIconVisual, type NavIconKind } from './components/NavIconVisual.tsx'
@@ -83,7 +86,7 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Inbox',
     icon: 'mail',
     slice: 'Slice 3',
-    summary: 'Read all business emails, ask Finance to draft or reply, or write and send directly.',
+    summary: 'Read all business emails, ask Jer to draft or reply, or write and send directly.',
   },
   {
     key: 'invoice-design',
@@ -111,14 +114,25 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Knowledge',
     icon: 'navKnowledge',
     slice: 'Slice 6',
-    summary: 'What Finance has learned from your decisions — confirm, edit or forget it.',
+    summary: 'What let jer has learned from your decisions — confirm, edit or forget it.',
   },
   { key: 'audit-policy', label: 'Audit & History', icon: 'navAudit', slice: 'Slice 1', summary: '' },
 ]
 
 // Live SSE events that change what the screens show.
 const LIVE_REFRESH_EVENTS = new Set([
+  'settings.updated',
+  'brain.learned',
+  'brain.memory_updated',
+  'brain.knowledge_indexed',
   'capture.processed',
+  'demo.injected',
+  'demo.reset',
+  'invoice.created',
+  'invoice.template_updated',
+  'invoice.sent',
+  'invoice.scheduled',
+  'invoice.undone',
   'approval.created',
   'approval.decided',
   'audit.step',
@@ -148,6 +162,13 @@ const LIVE_REFRESH_EVENTS = new Set([
 
 const LIVE_EVENTS = [
   'capture.processed',
+  'demo.injected',
+  'demo.reset',
+  'invoice.created',
+  'invoice.template_updated',
+  'invoice.sent',
+  'invoice.scheduled',
+  'invoice.undone',
   'approval.decided',
   'approval.created',
   'audit.step',
@@ -370,8 +391,15 @@ export default function App() {
       }
       stream.onerror = () => setEventsConnected(false)
     }
+    const connectedAt = Date.now()
     const listeners = LIVE_EVENTS.map((name) => {
-      const onEvent = () => {
+      const onEvent = (event: Event) => {
+        if (name === 'brain.learned' && event instanceof MessageEvent) {
+          const data = JSON.parse(event.data as string) as { summary?: string; created_at?: string }
+          if (data.summary && (!data.created_at || Date.parse(data.created_at) >= connectedAt - 1000)) {
+            showToast(data.summary.replace(/^Learned something new: /, 'let jer learned: '))
+          }
+        }
         if (stream && LIVE_REFRESH_EVENTS.has(name)) bump()
         const meta = EVENT_PULSE[name]
         if (!meta) return
@@ -402,7 +430,7 @@ export default function App() {
       stream?.close()
       window.clearTimeout(pulseTimer.current)
     }
-  }, [bump])
+  }, [bump, showToast])
 
   useEffect(() => {
     const initialVoice = ROUTE.tool === 'voice-cfo' ? window.setTimeout(() => voiceRef.current?.open(), 0) : undefined
@@ -532,7 +560,7 @@ export default function App() {
       {
         id: 'act-voice',
         group: 'Actions',
-        label: 'Ask Finance',
+        label: 'Ask Jer',
         hint: 'Open the finance assistant',
         icon: 'mic',
         shortcut: '⌘J',
@@ -607,7 +635,7 @@ export default function App() {
   const pendingExpired = useCallback(() => {
     setPendingSend(null)
     window.setTimeout(bump, 1500) // the dispatcher sends within ~1s after the window closes
-  }, [showToast, bump])
+  }, [bump])
 
   // "Undo" said out loud to the Voice CFO: the server already stopped the send, so just clear the toast.
   const voiceUndone = useCallback(
@@ -619,6 +647,29 @@ export default function App() {
     [showToast, bump],
   )
 
+  // Demo Injector: say what happened and take the owner to where it shows up.
+  const injected = useCallback(
+    (res: InjectResult) => {
+      showToast(res.summary)
+      if (res.status === 'injected' && res.open) {
+        if (res.open.screen === 'ledger') setActiveNav('ledger')
+        else if (res.open.id != null) navigate(res.open as NeedsYouItem['target'])
+      }
+      bump()
+    },
+    [showToast, bump, navigate],
+  )
+
+  const doReset = useCallback(() => {
+    if (!window.confirm('Reset all demo data? Captured items will be removed.')) return
+    resetDemo()
+      .then(() => {
+        showToast('Demo workspace reset')
+        bump()
+      })
+      .catch((err: unknown) => showToast(err instanceof Error ? err.message : 'Reset failed'))
+  }, [showToast, bump])
+
   const openCount = workspace?.open_approvals ?? 0
   const followUpCount = workspace?.follow_ups_needing_you ?? 0
 
@@ -628,8 +679,8 @@ export default function App() {
       <aside className="sidebar" aria-label="Workspace navigation">
         <div className="sidebar-brand">
           <div className="finance-brand">
-            <img src={markSvg} alt={collapsed ? 'Finance' : ''} className="brand-logo" />
-            {!collapsed && <span>Finance</span>}
+            <img src={markSvg} alt={collapsed ? 'let jer' : ''} className="brand-logo" />
+            {!collapsed && <span>let jer</span>}
           </div>
           <button
             type="button"
@@ -643,9 +694,9 @@ export default function App() {
           </button>
         </div>
 
-        <div className="workspace-pill" title={workspace?.workspace_name ?? 'Finance'}>
-          <span className="workspace-avatar">{workspace?.workspace_initials ?? 'F'}</span>
-          <span className="workspace-name">{workspace?.workspace_name ?? 'Finance'}</span>
+        <div className="workspace-pill" title={workspace?.workspace_name ?? 'let jer'}>
+          <span className="workspace-avatar">{workspace?.workspace_initials ?? 'LJ'}</span>
+          <span className="workspace-name">{workspace?.workspace_name ?? 'let jer'}</span>
           <Icon name="switcher" size={13} className="muted push-right workspace-chevron" />
         </div>
 
@@ -756,6 +807,7 @@ export default function App() {
             <NavIconVisual kind="settings" pulse={navPulses.settings ?? 0} size={15} />
             <span className="nav-label">Settings</span>
           </motion.button>
+          {health?.local_admin && <DemoInjector refreshKey={refreshKey} onInjected={injected} onToast={showToast} onReset={doReset} />}
           <div className="sidebar-footer">
             <span className="owner-avatar">{workspace?.owner_initials ?? '—'}</span>
             <div className="nav-label">
@@ -784,6 +836,7 @@ export default function App() {
             onOpenLedger={openLedger}
             onScheduled={scheduled}
             onOpenFollowUp={openFollowUp}
+            onOpenKnowledge={openKnowledge}
           />
         )}
 
@@ -838,6 +891,7 @@ export default function App() {
               setActiveNav('treasury')
             }}
             onSeeLedger={() => setActiveNav('ledger')}
+            onReset={health?.local_admin ? doReset : undefined}
           />
         )}
 

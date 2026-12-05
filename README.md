@@ -1,12 +1,12 @@
-# Finance
+# let jer
 
-Finance is an AI finance workspace for Malaysian SMEs, built for the Sea Open AI Hackathon. It helps owners capture receipts and invoices, review what gets posted, reconcile expenses against bank statements, and see how upcoming commitments affect cash runway.
+let jer is an AI finance workspace for Malaysian SMEs, built for the Sea Open AI Hackathon. It helps owners capture receipts and invoices, review what gets posted, reconcile expenses against bank statements, and see how upcoming commitments affect cash runway.
 
 The stack is React, TypeScript, and Vite on the web, FastAPI and Python for the API and agents, and PostgreSQL with SQLAlchemy and Alembic for persistence.
 
 ## What runs today
 
-The transaction ledger uses FastAPI and Postgres. Receipt extraction requires an OpenAI project key and a vision-capable model available to that project.
+The transaction ledger uses FastAPI and Postgres. Local demo capture uses the deterministic fake provider. Live extraction uses an OpenAI project key and a vision-capable model.
 
 | Mode or feature | Available behavior |
 | --- | --- |
@@ -14,11 +14,11 @@ The transaction ledger uses FastAPI and Postgres. Receipt extraction requires an
 | Audit history | Search records or investigation runs by ID in **Audit & History**. Each bank reconciliation shows its version, trigger, new findings and related records or approvals. Export the selected timeline as CSV. Cancelled reminders include the approval and cancellation reason. |
 | Live intake and matching | Import a bank statement CSV from Capture. With the channel enabled, file evidence from Telegram or email through the same capture flow. The import runs matching and returns a reconciliation summary. |
 | Live Follow-ups and Inbox | Review reminders, approve delivery, and undo sends within eight seconds. Read incoming mail and draft editable replies. |
-| Live Voice CFO | Open **Ask Finance** for a cash forecast, pending approvals, or a reminder draft. Confirm by voice, typing, or clicking the card. Scheduled reminders have an eight-second Undo window. |
-| Live Invoice Design | Save templates and drafts, preview branded PDFs, and send invoices with an eight-second Undo window. Invoice requests in **Ask Finance** require confirmation. |
-| Live Mission Control and Treasury | See the briefing, Needs you, and live agent activity. In Cashflow, view bank actuals or open **Projection** to forecast cash, edit commitments, and simulate collections. |
-| Live Knowledge | Upload supplier terms and price lists, search cited passages, edit the company profile, and review or forget what Finance learned from owner corrections. Ask Finance uses the same sources. |
-| Live Ledger | Browse posted records, inspect reconciliation and supporting evidence, and edit eligible records. |
+| Live Voice CFO | Open **Ask Jer** for a cash forecast, pending approvals, or a reminder draft. Confirm by voice, typing, or clicking the card. Scheduled reminders have an eight-second Undo window. |
+| Live Invoice Design | Save templates and drafts, preview branded PDFs, and send invoices with an eight-second Undo window. Invoice requests in **Ask Jer** require confirmation. |
+| Overview and Cashflow | See the briefing, Needs you, and live agent activity. In Cashflow, view bank actuals or open **Projection** to forecast cash, edit commitments, and simulate collections. |
+| Live Knowledge | Upload supplier terms and price lists, search cited passages, edit the company profile, and review or forget what let jer learned from owner corrections. Ask Jer uses the same sources. |
+| Live Records | Browse posted records, inspect reconciliation and supporting evidence, and edit eligible records. |
 
 ## Quick start
 
@@ -28,9 +28,9 @@ Start the API and Postgres using [Local development](docs/local-development.md).
 (cd frontend && npm ci && npm run dev)
 ```
 
-Set `VOICE_PROVIDER=fake` on the API for typed Voice CFO sessions without credentials. Use `openai` for Realtime or `live` for GPT-Live with a configured OpenAI key. Ask Finance uses `/api/voice`. Set `FINANCE_INVOICE_WORKER=1` for invoice delivery and the invoice-specific `/api/invoices/voice` endpoints.
+Set `VOICE_PROVIDER=fake` on the API for typed Voice CFO sessions without credentials. Use `openai` for Realtime or `live` for GPT-Live with a configured OpenAI key. Ask Jer uses `/api/voice`. Set `FINANCE_INVOICE_WORKER=1` for invoice delivery and the invoice-specific `/api/invoices/voice` endpoints.
 
-Open [let jer](http://localhost:5173) for the account landing page. Open the [local finance workspace](http://localhost:5173/#mission-control) to capture evidence or use the assistant while backend authentication is in development.
+Open [let jer](http://localhost:5173) to preview sign-in and sign-up. For the live demo, open the [local workspace](http://localhost:5173/#mission-control) and select **Capture** to add evidence or **Ask Jer** to open the assistant.
 
 ### Email and password frontend
 
@@ -47,6 +47,8 @@ Both endpoints should return **204 No Content** with an HttpOnly session cookie 
 
 For the live demo, follow [Local development](docs/local-development.md) to start Postgres, the API, and Vite and try Follow-ups, Inbox, and Invoice Design. Follow [Intake and approvals](docs/intake-and-approvals.md) to try a clean receipt, review an ambiguous total, and repeat a bank import using the [synthetic samples](samples/).
 
+The local demo also includes runtime Settings, connection tests, worker reloads, knowledge reindexing, and four injectable scenarios with reset. See [Local development](docs/local-development.md) for the loopback-only setup.
+
 ## Documentation
 
 | Guide | What it covers |
@@ -55,6 +57,7 @@ For the live demo, follow [Local development](docs/local-development.md) to star
 | [Local development](docs/local-development.md) | Setup, simulator configuration, tests, and troubleshooting |
 | [Intake and approvals](docs/intake-and-approvals.md) | Capture, policy decisions, audit, and reconciliation |
 | [Design guidelines](design-guidelines.md) | Web design system and interaction patterns |
+| [Product plan](docs/PLAN.md) and [slice roadmap](specs/00-slice-roadmap.md) | Product flows, architecture, and acceptance criteria |
 | [Repository guide](AGENTS.md) | Jira workflow, coding conventions, and verification |
 
 ## Roadmap
@@ -65,7 +68,7 @@ The iOS companion is planned. Track implementation scope on the [Jira board](htt
 
 - [Backend package](backend/pyproject.toml) declares the FastAPI entry point for Vercel. The project root is `backend`, with files outside the root included for the shared `uv.lock`. Set `DATABASE_URL` as a deployment secret and use `/api/health` to check database connectivity.
 - The root [Dockerfile](Dockerfile) packages the API for the ECS scaffold. It installs the backend package, so the container can be used to verify API startup and health. The local setup installs both workspace packages for agent-backed capture.
-- The [Finance Codex plugin](plugins/finance/README.md) is a standalone MCP greeting demo.
+- The [let jer Codex plugin](plugins/finance/README.md) is a standalone MCP greeting demo.
 
 ## Contributing
 

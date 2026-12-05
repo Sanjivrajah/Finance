@@ -2,13 +2,11 @@
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 
 from backend.channels import telegram_poll
-from backend.channels.telegram import BotApiTelegram, get_telegram, set_telegram
+from backend.channels.telegram import BotApiTelegram, get_telegram
 from backend.config import get_settings
 from backend.db import get_session_factory
 from backend.routes import telegram
@@ -18,9 +16,7 @@ log = logging.getLogger(__name__)
 
 
 def register_telegram_routes(app: FastAPI) -> None:
-    settings = get_settings()
-    if settings.telegram_provider == "telegram" or settings.telegram_simulator_enabled:
-        app.include_router(telegram.router, prefix="/api")
+    app.include_router(telegram.router, prefix="/api")
 
 
 async def _prepare_polling() -> bool:
@@ -40,24 +36,10 @@ async def _prepare_polling() -> bool:
     return True
 
 
-@asynccontextmanager
-async def telegram_lifespan() -> AsyncIterator[None]:
-    if not telegram_poll.should_poll() or not await _prepare_polling():
-        yield
-        return
-
+async def poll_telegram(stop: asyncio.Event) -> None:
     client = get_telegram()
-    stop = asyncio.Event()
-    task = asyncio.create_task(telegram_poll.poll_forever(stop), name="telegram-poll")
     try:
-        yield
+        await telegram_poll.poll_forever(stop)
     finally:
-        stop.set()
-        task.cancel()
-        try:
-            with suppress(asyncio.CancelledError):
-                await task
-        finally:
-            if isinstance(client, BotApiTelegram):
-                await client.aclose()
-            set_telegram(None)
+        if isinstance(client, BotApiTelegram):
+            await client.aclose()

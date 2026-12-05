@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 152 48" role="img" aria-label="let jer">
+  <g transform="translate(0 4) scale(.625)">
+  <rect width="64" height="64" rx="14" fill="#1B6FD0"/>
+  <path d="M15 32.5 29.5 18H43L19.5 42l-5-7.5a1.5 1.5 0 0 1 .5-2ZM45 22.5l4.5 7.5a1.5 1.5 0 0 1-.2 1.8L34 46H21Z" fill="#FFFFFF"/>
+  </g>
+  <text x="49" y="33" fill="#FFFFFF" font-family="Manrope, Arial, sans-serif" font-size="30" font-weight="700">let jer</text>
+</svg>

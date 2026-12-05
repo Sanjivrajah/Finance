@@ -312,7 +312,7 @@ SLICE1_REFS = {"SA-0395": "INV-204", "SA-0401": "DN20261126-8812", "SA-0403": "G
 
 async def seed_bank(session: AsyncSession, now: datetime) -> dict[str, Any]:
     """Import the seeded statement + Slice 1 bank lines, then let the Auditor (fake mode) match them."""
-    from susunai_agents.auditor import AuditorAgent, FakeReasoner  # lazy: backend never imports agents at load
+    from finance_agents.auditor import AuditorAgent, FakeReasoner  # lazy: backend never imports agents at load
 
     statement = seeded_statement()
     codes = [c for c, *_ in SLICE1_LINES]

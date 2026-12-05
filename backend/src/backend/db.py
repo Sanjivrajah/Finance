@@ -39,12 +39,17 @@ async def close_database() -> None:
     set_database_engine(None)
 
 
+def get_database_engine() -> AsyncEngine:
+    if _engine is None:
+        set_database_engine(create_database_engine())
+    assert _engine is not None
+    return _engine
+
+
 def get_session_factory() -> async_sessionmaker[AsyncSession]:
     global _session_factory
     if _session_factory is None:
-        if _engine is None:
-            set_database_engine(create_database_engine())
-        _session_factory = async_sessionmaker(_engine, expire_on_commit=False)
+        _session_factory = async_sessionmaker(get_database_engine(), expire_on_commit=False)
     return _session_factory
 
 

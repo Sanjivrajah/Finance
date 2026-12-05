@@ -40,7 +40,7 @@ from backend.services import chaser as chaser_svc
 from backend.services import invoice_pdf, ledger
 from backend.services.audit import commit_and_publish, queue_event, record_step
 
-log = logging.getLogger("susunai.invoices")
+log = logging.getLogger("finance.invoices")
 KL = ZoneInfo("Asia/Kuala_Lumpur")
 ACTOR = "Invoicing"
 LAYOUT_STYLES = ("classic", "minimal", "modern")

@@ -48,7 +48,7 @@ def _parse_hex_rgb(hex_color: str | None) -> tuple[int, int, int]:
             return int(raw[0:2], 16), int(raw[2:4], 16), int(raw[4:6], 16)
         except ValueError:
             pass
-    return (29, 78, 216)  # SusunAI default blue #1D4ED8
+    return (29, 78, 216)  # let jer default blue #1D4ED8
 
 
 def _tint_rgb(rgb: tuple[int, int, int], factor: float = 0.90) -> tuple[int, int, int]:
