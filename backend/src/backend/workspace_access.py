@@ -30,7 +30,7 @@ class WorkspaceAccess:
 
         async def private_send(message):
             if message["type"] == "http.response.start":
-                MutableHeaders(scope=message)["Cache-Control"] = "private, no-store"
+                MutableHeaders(scope=message)["Cache-Control"] = "no-store"
             await send(message)
 
         async def reject(status, detail):
