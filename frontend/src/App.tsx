@@ -28,6 +28,7 @@ import { ApprovalsScreen, type FocusRequest } from './screens/ApprovalsScreen.ts
 import { AuditPolicyScreen, type AuditPolicyTab } from './screens/AuditPolicyScreen.tsx'
 import { FollowUpsScreen } from './screens/FollowUpsScreen.tsx'
 import { InboxScreen } from './screens/InboxScreen.tsx'
+import { InvoiceDesignScreen } from './screens/InvoiceDesignScreen.tsx'
 import { KnowledgeScreen } from './screens/KnowledgeScreen.tsx'
 import { LedgerScreen } from './screens/LedgerScreen.tsx'
 import { pendingFromGap } from './screens/followUpSend.ts'
@@ -43,6 +44,8 @@ import './screens/mission.css'
 import './screens/approvals.css'
 import './screens/follow-ups.css'
 import './screens/inbox.css'
+import './screens/invoice-design.css'
+import './components/invoice-composer.css'
 import './screens/ledger.css'
 import './screens/treasury.css'
 import './screens/audit-policy.css'
@@ -51,7 +54,7 @@ import './screens/settings.css'
 import './components/voice.css'
 import './components/agentic.css'
 
-type NavKey = 'mission-control' | 'approvals' | 'follow-ups' | 'inbox' | 'ledger' | 'treasury' | 'knowledge' | 'audit-policy' | 'settings'
+type NavKey = 'mission-control' | 'approvals' | 'follow-ups' | 'inbox' | 'invoice-design' | 'ledger' | 'treasury' | 'knowledge' | 'audit-policy' | 'settings'
 
 interface NavItem {
   key: NavKey
@@ -64,7 +67,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   {
     key: 'mission-control',
-    label: 'Mission Control',
+    label: 'Overview',
     icon: 'navMission',
     slice: 'Slice 3',
     summary: 'Morning briefing, the cash Heads up, Needs you queue, and the live Agent activity feed.',
@@ -85,15 +88,22 @@ const NAV_ITEMS: NavItem[] = [
     summary: 'Read all business emails, ask Finance to draft or reply, or write and send directly.',
   },
   {
+    key: 'invoice-design',
+    label: 'Invoice Design',
+    icon: 'file',
+    slice: 'Slice 8',
+    summary: 'Design and preview invoice templates and drafts.',
+  },
+  {
     key: 'ledger',
-    label: 'Ledger',
+    label: 'Records',
     icon: 'navLedger',
     slice: 'Slice 2',
     summary: 'Bank CSV upload, 3-way Proof check (Quotation ↔ Invoice ↔ Bank slip), and accountant export.',
   },
   {
     key: 'treasury',
-    label: 'Treasury',
+    label: 'Cashflow',
     icon: 'navTreasury',
     slice: 'Slice 4',
     summary: '14/30/60-day cash runway, safety buffer line, commitment markers, and the With-fixes simulator.',
@@ -105,7 +115,7 @@ const NAV_ITEMS: NavItem[] = [
     slice: 'Slice 6',
     summary: 'What Finance has learned from your decisions — confirm, edit or forget it.',
   },
-  { key: 'audit-policy', label: 'Audit & Policy', icon: 'navAudit', slice: 'Slice 1', summary: '' },
+  { key: 'audit-policy', label: 'Audit & History', icon: 'navAudit', slice: 'Slice 1', summary: '' },
 ]
 
 // Live SSE events that change what the screens show.
@@ -899,6 +909,7 @@ export default function App() {
             onOpenFollowUp={openFollowUp}
           />
         )}
+        {activeNav === 'invoice-design' && <InvoiceDesignScreen refreshKey={refreshKey} onToast={showToast} />}
         {activeNav === 'treasury' && (
           <TreasuryScreen
             refreshKey={refreshKey}

@@ -1,9 +1,10 @@
 import { formatRM } from './client'
-import type { DashboardSummary, DecidePayload, FollowUpTab, InboxTab, LedgerResponse, Runway,
+import type { DashboardSummary, DecidePayload, FollowUpTab, InboxTab, InvoiceDraftInput, InvoiceTemplatePatch, LedgerResponse, Runway,
   TreasurySummary, VoiceCard, VoiceToolResult, VoiceTurnResult } from './client'
 import { approvalCounts, fixture, followCounts, followList, initialize, ledgerRows, matches, nextId, recordEvent, reset,
   stamp, state, tabs } from './previewState'
 import { capture, creditNote, decide, editLedger, find, importStatement, updateFollowUp } from './previewRecords'
+import { savePreviewInvoice, savePreviewInvoiceLogo, savePreviewInvoiceTemplate } from './previewInvoices'
 import { addFact, docCounts, draftMail, inbox, memoryCounts, patchSettings, profile, saveDoc, searchBrain, sendMail,
   undoMail, updateMemory, workspace } from './previewCompany'
 
@@ -104,6 +105,24 @@ async function dispatch(path: string, init: RequestInit) {
   const method = init.method ?? 'GET'
   const [section, rawId, action, subAction] = key.split('/')
   const id = Number(rawId)
+
+  if (section === 'invoices') {
+    if (method === 'GET' && key === 'invoices/template') return state.invoiceTemplate
+    if (method === 'GET' && key === 'invoices') return { invoices: state.invoices }
+    if (method === 'GET' && key === 'invoices/customers') {
+      return { customers: [
+        { name: 'Kedai Maju', email: 'billing@kedaimaju.example', address: null },
+        { name: 'Apex Trading', email: 'billing@apex.example', address: null },
+      ] }
+    }
+    if (method === 'PUT' && key === 'invoices/template') return savePreviewInvoiceTemplate(input<InvoiceTemplatePatch>(init))
+    if (method === 'POST' && key === 'invoices/template/logo') return savePreviewInvoiceLogo(fileOf(init))
+    if (method === 'POST' && key === 'invoices') return { invoice: savePreviewInvoice(input<InvoiceDraftInput>(init)) }
+    if (method === 'PUT' && Number.isSafeInteger(id) && !action) {
+      return { invoice: savePreviewInvoice(input<InvoiceDraftInput>(init), id) }
+    }
+    throw new Error('This invoice action is unavailable in the offline preview.')
+  }
 
   if (method === 'GET') {
     switch (key) {
