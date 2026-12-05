@@ -15,7 +15,7 @@ const statusByCheck: Record<Check, { api: Status; database: Status; summary: str
   api_down: {
     api: 'Unavailable',
     database: 'Unknown',
-    summary: 'Start the Finance API, then check again.',
+    summary: 'Start the let jer API, then check again.',
   },
 }
 

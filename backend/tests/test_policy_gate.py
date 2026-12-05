@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import random
+
 import pytest
 
 from backend.core.policy import PolicyFacts, RuleSpec, default_rules, evaluate_policy, validate_rule_params
@@ -109,3 +111,41 @@ def test_external_message_cannot_match_small_receipt_rule() -> None:
     decision = evaluate_policy(facts, rules=rules)
     assert (decision.tier, decision.rule_key) == ("amber", "fallback")
     assert simulate(rules, [facts])["waits_for_you"] == 1
+
+
+def last_month_sample() -> list[PolicyFacts]:
+    """Synthetic historical captures for the rule simulation regression."""
+    rng = random.Random(20261101)
+    facts: list[PolicyFacts] = []
+    # 6 duplicates + 3 three-way mismatches (held back)
+    facts += [PolicyFacts(amount_sen=rng.randint(30_000, 450_000), confidence=0.95, is_duplicate=True) for _ in range(6)]
+    facts += [
+        PolicyFacts(amount_sen=rng.randint(80_000, 300_000), confidence=0.94, three_way_diff_sen=rng.randint(500, 30_000))
+        for _ in range(3)
+    ]
+    # 14 big amounts, 12 outbound messages, 4 price creep, 11 fallback (waits for you)
+    facts += [PolicyFacts(amount_sen=rng.randint(205_000, 900_000), confidence=0.96) for _ in range(14)]
+    facts += [
+        PolicyFacts(amount_sen=rng.randint(50_000, 450_000), confidence=0.99, is_external_message=True) for _ in range(12)
+    ]
+    facts += [
+        PolicyFacts(amount_sen=rng.randint(30_000, 190_000), confidence=0.95, unit_price_variance_pct=rng.uniform(11, 25))
+        for _ in range(4)
+    ]
+    facts += [PolicyFacts(amount_sen=rng.randint(20_000, 60_000), confidence=0.97) for _ in range(6)]
+    facts += [PolicyFacts(amount_sen=rng.randint(1_500, 18_000), confidence=rng.uniform(0.55, 0.88)) for _ in range(5)]
+    # 412 confident & small receipts (automatic)
+    facts += [PolicyFacts(amount_sen=rng.randint(450, 19_900), confidence=rng.uniform(0.92, 0.995)) for _ in range(412)]
+    return facts
+
+
+def test_last_month_simulation_matches_mockup_and_reacts_to_rules() -> None:
+    sample = last_month_sample()
+    assert len(sample) == 462
+    sim = simulate(default_rules(), sample)
+    assert (sim["automatic"], sim["waits_for_you"], sim["held_back"]) == (412, 41, 9)
+    assert (sim["automatic_pct"], sim["waits_for_you_pct"], sim["held_back_pct"]) == (89, 9, 2)
+    assert sim["summary"] == "About 14.4 hours of your time saved, 41 quick approvals."
+
+    no_dupes = simulate(_with(default_rules(), "possible_duplicate", enabled=False), sample)
+    assert no_dupes["held_back"] == 3

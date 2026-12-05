@@ -19,7 +19,7 @@ from typing import Protocol
 from backend.config import Settings, get_settings
 from backend.models import EMBEDDING_DIM
 
-log = logging.getLogger("susunai.brain")
+log = logging.getLogger("finance.brain")
 _WORD = re.compile(r"[a-z0-9]+")
 
 

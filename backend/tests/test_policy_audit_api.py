@@ -134,7 +134,11 @@ async def test_audit_events_are_append_only(session) -> None:
     await session.rollback()
 
 
-async def test_demo_reset_is_unavailable(client: httpx.AsyncClient) -> None:
+async def test_admin_disabled_by_default(client: httpx.AsyncClient, monkeypatch) -> None:
+    from backend.config import get_settings
+    monkeypatch.delenv("FINANCE_LOCAL_ADMIN")
+    get_settings.cache_clear()
+    assert (await client.get("/api/settings")).status_code == 404
     assert (await client.post("/api/demo/reset")).status_code == 404
 
 
@@ -188,3 +192,13 @@ async def test_bank_import_run_without_findings_can_be_traced(client: httpx.Asyn
     assert details["investigation_id"] == "bank-reconciliation"
     assert details["version"] == 1 and details["trigger"] == "bank_import"
     assert details["outcome"] == "completed" and details["finding_count"] == 0
+
+
+async def test_seed_is_idempotent(client: httpx.AsyncClient) -> None:
+    first = (await client.post("/api/demo/reset")).json()
+    await client.post("/api/capture/text", json={"text": "beli ais RM 5 kat Kedai Ah Seng"})
+    second = (await client.post("/api/demo/reset")).json()
+    assert first == second
+    assert second["items"] == 11 and second["memories"] == 1  # Slice 6a: SA-0396 + the Econsave lesson it started
+    codes = [r["record_code"] for r in (await client.get("/api/audit", params={"days": 0})).json()["records"]]
+    assert "SA-0430" not in codes

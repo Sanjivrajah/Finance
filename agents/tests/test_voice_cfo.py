@@ -8,7 +8,7 @@ from datetime import date
 import pytest
 
 from backend.config import Settings
-from susunai_agents.voice_cfo import (
+from finance_agents.voice_cfo import (
     CHANGE_TOOLS,
     CONTROL_TOOLS,
     READ_TOOLS,

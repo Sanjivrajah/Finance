@@ -32,7 +32,7 @@ const TABS: { key: MemoryStatus; label: string; empty: string }[] = [
     key: 'active',
     label: 'In use',
     empty:
-      'Nothing in use yet. Correct a category, rename a supplier or rewrite a reminder, and Finance learns from it.',
+      'Nothing in use yet. Correct a category, rename a supplier or rewrite a reminder, and let jer learns from it.',
   },
   { key: 'proposed', label: 'Still learning', empty: 'Nothing half-learned right now.' },
   { key: 'archived', label: 'Forgotten', empty: 'Nothing forgotten.' },
@@ -45,7 +45,7 @@ const SCOPE_LABEL: Record<MemoryScope, string> = {
   category: 'Category',
 }
 
-/** Filled dots = owner decisions that agree; hollow = still needed before Finance uses it. */
+/** Filled dots = owner decisions that agree; hollow = still needed before let jer uses it. */
 export function EvidenceMeter({ memory }: { memory: Memory }) {
   const need = memory.progress.required ?? 1
   const total = Math.max(need, Math.min(memory.evidence_count, 6))
@@ -61,14 +61,14 @@ export function EvidenceMeter({ memory }: { memory: Memory }) {
 }
 
 function progressSentence(m: Memory): string {
-  if (m.status === 'archived') return 'Finance no longer uses this.'
+  if (m.status === 'archived') return 'let jer no longer uses this.'
   if (m.status === 'active') {
-    if (!m.use_count) return 'In use. Finance hasn’t needed it yet.'
+    if (!m.use_count) return 'In use. let jer hasn’t needed it yet.'
     return `In use. Used ${m.use_count} time${m.use_count === 1 ? '' : 's'}, last on ${formatDay(m.last_used_at)}.`
   }
-  if (m.progress.required == null) return 'Finance won’t use this unless you confirm it.'
+  if (m.progress.required == null) return 'let jer won’t use this unless you confirm it.'
   const left = m.progress.required - m.progress.net
-  return `Seen ${m.progress.net} of ${m.progress.required} times. Finance starts using it after ${left} more ${
+  return `Seen ${m.progress.net} of ${m.progress.required} times. let jer starts using it after ${left} more ${
     left === 1 ? 'decision' : 'decisions'
   } like this.`
 }
@@ -78,8 +78,8 @@ type KnowledgeView = 'memories' | 'company' | 'ask'
 const VIEWS: { key: KnowledgeView; label: string; lede: string }[] = [
   {
     key: 'memories',
-    label: 'What Finance knows',
-    lede: 'What Finance has learned from your decisions. It only uses something once it’s sure, and you can change or forget anything here.',
+    label: 'What let jer knows',
+    lede: 'What let jer has learned from your decisions. It only uses something once it’s sure, and you can change or forget anything here.',
   },
   {
     key: 'company',
@@ -135,7 +135,7 @@ export function KnowledgeScreen({ refreshKey, focus, onChanged, onToast, onOpenA
           <div className="header-actions">
             {view === 'memories' && (
               <button type="button" className="btn-dark" onClick={() => start('teach')}>
-                <Icon name="plus" size={14} /> Teach Finance
+                <Icon name="plus" size={14} /> Teach let jer
               </button>
             )}
             {view === 'company' && (
@@ -266,7 +266,7 @@ function MemoriesView({
         setError(null)
         setLoaded(true)
       })
-      .catch((err: unknown) => !cancelled && setError(err instanceof Error ? err.message : 'Could not load what Finance knows'))
+      .catch((err: unknown) => !cancelled && setError(err instanceof Error ? err.message : 'Could not load what let jer knows'))
     return () => {
       cancelled = true
     }
@@ -314,7 +314,7 @@ function MemoriesView({
               placeholder="Search a supplier, person or fact"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              aria-label="Search what Finance knows"
+              aria-label="Search what let jer knows"
             />
           </label>
         </div>
@@ -362,7 +362,7 @@ function MemoriesView({
               setTeaching(false)
               setTab('active')
               setSelected(m.id)
-              onToast('Saved. Finance will use it from now on.')
+              onToast('Saved. let jer will use it from now on.')
               onChanged()
             }}
           />
@@ -470,7 +470,7 @@ function MemoryDetail({
               maxLength={300}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              aria-label="What Finance knows"
+              aria-label="What let jer knows"
               autoFocus
             />
           ) : (
@@ -511,7 +511,7 @@ function MemoryDetail({
                 type="button"
                 className="btn-dark"
                 disabled={busy}
-                onClick={() => void act(() => confirmMemory(m.id), 'Finance will use this from now on.')}
+                onClick={() => void act(() => confirmMemory(m.id), 'let jer will use this from now on.')}
               >
                 <Icon name="check" size={14} /> Use it from now on
               </button>
@@ -526,7 +526,7 @@ function MemoryDetail({
                 type="button"
                 className="btn-secondary kn-forget"
                 disabled={busy}
-                onClick={() => void act(() => forgetMemory(m.id), 'Forgotten. Finance won’t use it.')}
+                onClick={() => void act(() => forgetMemory(m.id), 'Forgotten. let jer won’t use it.')}
               >
                 Forget this
               </button>
@@ -537,7 +537,7 @@ function MemoryDetail({
 
       <section className="kn-evidence" aria-label="Where this came from">
         <h3 className="kn-section-title">
-          {m.source === 'owner' ? 'You told Finance this' : 'Learned from these decisions'}
+          {m.source === 'owner' ? 'You told let jer this' : 'Learned from these decisions'}
         </h3>
         {supports.length === 0 && against.length === 0 ? (
           <p className="muted small">
@@ -608,12 +608,12 @@ function TeachForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (m: M
         if (valid && !busy) void save()
       }}
     >
-      <h2 className="detail-title">Teach Finance something</h2>
+      <h2 className="detail-title">Teach let jer something</h2>
       <p className="muted">
-        Write it the way you’d tell a new staff member. Finance uses it straight away when drafting and filing.
+        Write it the way you’d tell a new staff member. let jer uses it straight away when drafting and filing.
       </p>
       <label className="kn-field">
-        <span>What should Finance know?</span>
+        <span>What should let jer know?</span>
         <textarea
           rows={3}
           maxLength={300}

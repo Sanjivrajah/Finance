@@ -84,10 +84,14 @@ async def test_configured_poller_starts_and_stops_with_the_api(monkeypatch, sess
     monkeypatch.setattr(telegram_intake, "get_telegram", lambda: tg)
     monkeypatch.setattr(telegram_intake.telegram_poll, "poll_forever", poll)
     try:
-        async with telegram_intake.telegram_lifespan():
+        from backend.services import runtime_workers
+        await runtime_workers.start_all()
+        try:
             await asyncio.wait_for(started.wait(), timeout=2)
             owner = await session.scalar(select(WorkspaceSettings.telegram_chat_id))
             assert owner == "123456"
+        finally:
+            await runtime_workers.stop_all()
         assert stopped.is_set()
     finally:
         get_settings.cache_clear()

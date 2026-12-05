@@ -223,7 +223,7 @@ export function CompanyKnowledgeView({
           loaded && (
             <div className="kn-blank">
               <Icon name="book" size={22} />
-              <p>Add the terms you agreed with suppliers and customers, and Finance will quote them — with the source.</p>
+              <p>Add the terms you agreed with suppliers and customers, and let jer will quote them — with the source.</p>
             </div>
           )
         )}
@@ -339,7 +339,7 @@ function DocDetail({
 
       <div className="kn-doc-body">{doc.body}</div>
 
-      <section aria-label="How Finance indexed it">
+      <section aria-label="How let jer indexed it">
         <h3 className="kn-section-title">Sections agents search</h3>
         <ol className="kn-chunks">
           {(doc.chunks ?? []).map((c) => (
@@ -649,7 +649,7 @@ export function AskView() {
 
           <section aria-label="Memory matches">
             <h3 className="kn-section-title">
-              What Finance knows <span className="mono-num kn-status-count">{res.memories.length}</span>
+              What let jer knows <span className="mono-num kn-status-count">{res.memories.length}</span>
             </h3>
             {!res.memories.length && <p className="muted small">No memories yet.</p>}
             <ol className="kn-hits">

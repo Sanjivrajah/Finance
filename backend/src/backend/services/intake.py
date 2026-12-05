@@ -138,7 +138,7 @@ def build_fields(
     ]
     if doc_kind not in ("text_note", "voice_note") or reference_no:
         rows.append(FieldReading("reference_no", ref_label, reference_no, clear_or_missing(reference_no)))
-    rows.append(FieldReading("category", "Category", category, clear_or_missing(category), "Suggested by Susun AI"))
+    rows.append(FieldReading("category", "Category", category, clear_or_missing(category), "Suggested by let jer"))
     return rows
 
 
@@ -340,7 +340,7 @@ async def record_capture(
     if not live:
         approval.created_at = t0
     if decision.tier == "green":
-        approval.decided_by = "Susun AI"
+        approval.decided_by = "let jer"
         approval.decided_via = "policy"
         approval.decided_at = t0 + timedelta(seconds=4)
     session.add(approval)

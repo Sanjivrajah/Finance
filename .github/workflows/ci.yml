@@ -1,0 +1,127 @@
+# let jer CI — runs the AGENTS.md verification gates on every push to main and every PR.
+#   backend:  uv run pytest (against a throwaway Postgres 16 service)
+#   agents:   uv run pytest (same Postgres)
+#   frontend: npm run lint && npm run build
+#   secrets:  gitleaks scan so API keys / bot tokens never land in the repo
+#
+# No credentials are needed: every external integration (OpenAI, Telegram, SMTP/IMAP, Resend) runs in its
+# deterministic "fake" mode, and backend.testing.configure_test_env() force-blanks all keys anyway.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege: CI only needs to read the code.
+permissions:
+  contents: read
+
+# Cancel superseded runs on the same branch / PR.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: ${{ matrix.package }} tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [backend, agents]
+
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg16 # Postgres 16 + pgvector (Slice 6 memory embeddings)
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres # throwaway CI-only container, not a real secret
+          POSTGRES_DB: finance
+          TZ: UTC
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d finance"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/finance
+      # Fail (don't skip) DB tests if the Postgres service is unreachable.
+      FINANCE_REQUIRE_DB: "1"
+      # Offline / fake providers — explicit so CI never talks to a real service.
+      MODEL_PROVIDER: fake
+      VOICE_PROVIDER: fake
+      TELEGRAM_PROVIDER: fake
+      MAIL_PROVIDER: fake
+      MAIL_INBOUND_PROVIDER: fake
+      OPENAI_API_KEY: ""
+      TELEGRAM_BOT_TOKEN: ""
+      AUTO_SEED_DEMO: "false"
+      CHASER_LOOP_ENABLED: "false"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.21"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies (locked)
+        run: uv sync --locked --all-packages --dev
+
+      - name: Run pytest
+        working-directory: ${{ matrix.package }}
+        run: uv run pytest -ra
+
+  frontend:
+    name: frontend lint + build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies (locked)
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+  secrets:
+    name: secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks lists the PR's commits
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # scan full history, not just the tip
+
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # auto-provided by GitHub; nothing to configure

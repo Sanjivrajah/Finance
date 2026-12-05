@@ -229,10 +229,10 @@ async def seed(session: AsyncSession, now: datetime) -> dict[str, Any]:
             customer_habit=svc.habit_view(3, 4), closed_at=paid_at, conversation_json=[], language="en",
         )  # fmt: skip
         fu.created_at = fu.updated_at = paid_at - timedelta(days=4)
-        svc.append(fu, svc.conversation_entry(at=paid_at - timedelta(days=3), who="Susun AI", direction="out", channel="email",
+        svc.append(fu, svc.conversation_entry(at=paid_at - timedelta(days=3), who="let jer", direction="out", channel="email",
                                               text=f"Friendly reminder: {ref} ({svc.rm(amount)})", meta="Email · recorded in the outbox",
                                               status="recorded", attempt=1, label="Reminder sent"))  # fmt: skip
-        svc.append(fu, svc.conversation_entry(at=paid_at, who="Susun AI", direction="note", channel="app",
+        svc.append(fu, svc.conversation_entry(at=paid_at, who="let jer", direction="note", channel="app",
                                               text=f"{name} paid {svc.rm(amount)} by DuitNow.", meta="Customer paid"))  # fmt: skip
         session.add(fu)
     await session.flush()

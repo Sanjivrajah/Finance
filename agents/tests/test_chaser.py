@@ -20,7 +20,7 @@ from finance_agents.chaser import (
     describe,
     template_draft,
 )
-from susunai_agents.orchestrator import Orchestrator
+from finance_agents.orchestrator import Orchestrator
 
 pytestmark = pytest.mark.usefixtures("engine")  # Slice 6c parity gate: python and langgraph engines
 
@@ -91,7 +91,7 @@ def test_missing_receipt_nudges_are_short_telegram_messages() -> None:
     assert first["body"].startswith("Hi Aisyah, boleh tolong hantar resit untuk bayaran RM 1,250.00 kepada Lim Chong Hardware pada 26 Nov?")
     assert "last call" in template_draft(ctx(**{**staff.__dict__, "attempt": 3}))["body"]
     en = template_draft(ctx(**{**staff.__dict__, "language": "en", "attempt": 2}))
-    assert en["body"].startswith("Hi Aisyah, reminder: Susun AI still needs the Lim Chong Hardware receipt (RM 1,250.00, 26 Nov).")
+    assert en["body"].startswith("Hi Aisyah, reminder: let jer still needs the Lim Chong Hardware receipt (RM 1,250.00, 26 Nov).")
     assert describe(staff)[0] == "Lim Chong Hardware · ask for receipt"
 
 

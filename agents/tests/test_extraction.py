@@ -7,7 +7,7 @@ from datetime import date
 import pytest
 
 from backend.config import Settings
-from susunai_agents.extraction import (
+from finance_agents.extraction import (
     CollectorError,
     CollectorOutput,
     FakeExtractor,
@@ -196,7 +196,7 @@ async def test_openai_errors_surface_as_collector_error(monkeypatch) -> None:
 
 
 def test_non_financial_images_are_refused() -> None:
-    from susunai_agents.extraction import NotAFinancialDocument, check_financial
+    from finance_agents.extraction import NotAFinancialDocument, check_financial
 
     # what gpt-4.1-mini returned for a screenshot of an AI benchmark chart sent on Telegram
     chart = _out(is_financial_document=False, not_financial_reason="a chart of AI model rankings", counterparty_name=None,
@@ -215,7 +215,7 @@ def test_non_financial_images_are_refused() -> None:
 async def test_openai_extractor_refuses_a_chart(monkeypatch) -> None:
     import agents
 
-    from susunai_agents.extraction import NotAFinancialDocument
+    from finance_agents.extraction import NotAFinancialDocument
 
     class _Result:
         def final_output_as(self, cls, raise_if_incorrect_type=False):

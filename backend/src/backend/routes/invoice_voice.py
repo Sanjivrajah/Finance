@@ -1,4 +1,4 @@
-"""Expose the fake invoice Voice CFO through Finance's API."""
+"""Expose the fake invoice Voice CFO through the let jer API."""
 
 from importlib.metadata import entry_points
 from typing import Literal
@@ -29,7 +29,7 @@ class Confirmation(BaseModel):
 def invoice_voice():
     tools = entry_points(group="finance.voice", name="invoice")
     if not tools:
-        raise HTTPException(503, "The Finance agents package is unavailable.")
+        raise HTTPException(503, "The assistant service is unavailable.")
     return next(iter(tools)).load().from_settings()
 
 

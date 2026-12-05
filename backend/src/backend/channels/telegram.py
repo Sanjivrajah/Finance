@@ -20,7 +20,7 @@ import httpx
 
 from backend.config import get_settings
 
-log = logging.getLogger("susunai.telegram")
+log = logging.getLogger("finance.telegram")
 # httpx logs full request URLs (which contain the bot token) at INFO.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)

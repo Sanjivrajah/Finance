@@ -96,11 +96,11 @@ export function TreasuryScreen(props: Props) {
         <header className="screen-header">
           <div>
             <div className="breadcrumb">Kopi &amp; Co · Cash</div>
-            <h1 className="screen-title">Treasury</h1>
+            <h1 className="screen-title">Cashflow</h1>
             <p className="screen-sub muted">Actual cash inflows, outflows, and daily closing balance from your bank records.</p>
           </div>
           <div className="header-actions tr-header-controls">
-            <div className="segmented tr-mode-toggle" role="group" aria-label="Treasury view mode">
+            <div className="segmented tr-mode-toggle" role="group" aria-label="Cashflow view">
               <button type="button" className="active" aria-pressed="true">
                 Treasury balance
               </button>
@@ -159,7 +159,7 @@ export function TreasuryScreen(props: Props) {
           {error && <div className="banner banner-danger">{error}</div>}
       {data && !data.cash_known && (
         <div className="banner banner-warning">
-          Import a bank statement with balances (Add something → Bank statement) so Susun AI can chart your actual cash balance.
+          Import a bank statement with balances (Add something → Bank statement) so let jer can chart your actual cash balance.
           <button type="button" className="link-btn" onClick={props.onAddSomething}>
             Import a statement
           </button>

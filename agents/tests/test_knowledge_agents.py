@@ -14,13 +14,13 @@ from backend.services import chaser as svc
 from backend.services import knowledge as kb
 from backend.services import memory as mem_svc
 from backend.testing import sample_pdf
-from susunai_agents.chaser import ChaserAgent, DraftContext, FakeDrafter, OpenAIDrafter, _DraftOut, describe
-from susunai_agents.collector import CollectorAgent
-from susunai_agents.context import REFERENCE_NOTE, ContextBuilder, safe_reference
-from susunai_agents.extraction import FakeExtractor, file_prompt
-from susunai_agents.grounding import amounts, dates, ungrounded
-from susunai_agents.learner import Learner
-from susunai_agents.voice_cfo import FakeVoiceCFO
+from finance_agents.chaser import ChaserAgent, DraftContext, FakeDrafter, OpenAIDrafter, _DraftOut, describe
+from finance_agents.collector import CollectorAgent
+from finance_agents.context import REFERENCE_NOTE, ContextBuilder, safe_reference
+from finance_agents.extraction import FakeExtractor, file_prompt
+from finance_agents.grounding import amounts, dates, ungrounded
+from finance_agents.learner import Learner
+from finance_agents.voice_cfo import FakeVoiceCFO
 
 AYAM = "Supplier terms · Ayam Segar"
 

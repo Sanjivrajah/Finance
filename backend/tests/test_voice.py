@@ -47,11 +47,15 @@ async def day(migrated_db: None):
 
 
 @pytest.fixture
-async def api(day):
+async def api(day, monkeypatch):
+    from backend.config import get_settings
+    monkeypatch.setenv("FINANCE_LOCAL_ADMIN", "true")
+    get_settings.cache_clear()
     from backend.app import create_app
 
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url="http://test") as c:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url="http://localhost") as c:
         yield c
+    get_settings.cache_clear()
 
 
 def _db():
@@ -126,8 +130,8 @@ def _mock_openai(captured: list[httpx.Request], *, value: str = "ek_test_123", s
 async def test_openai_session_returns_only_an_ephemeral_secret(api: httpx.AsyncClient, monkeypatch) -> None:
     sent: list[httpx.Request] = []
     realtime.set_transport(_mock_openai(sent))
-    monkeypatch.setattr("susunai_agents.voice_cfo.get_settings", lambda: _live_settings())
-    from susunai_agents.voice_cfo import VoiceCFO
+    monkeypatch.setattr("finance_agents.voice_cfo.get_settings", lambda: _live_settings())
+    from finance_agents.voice_cfo import VoiceCFO
 
     async with _db() as s:
         out = await VoiceCFO.from_settings().start_session(s, settings=_live_settings())
@@ -151,7 +155,7 @@ async def test_openai_session_returns_only_an_ephemeral_secret(api: httpx.AsyncC
 
 @pytest.mark.db
 async def test_the_route_never_returns_the_api_key_even_when_openai_misbehaves(api: httpx.AsyncClient, monkeypatch) -> None:
-    from susunai_agents import voice_cfo
+    from finance_agents import voice_cfo
 
     live = _live_settings()
     monkeypatch.setattr(voice_cfo, "get_settings", lambda: live)
@@ -583,7 +587,7 @@ async def test_transcripts_are_audited_and_invented_amounts_are_flagged(api: htt
 
 @pytest.mark.db
 async def test_ending_a_session_records_duration_usage_and_cost(api: httpx.AsyncClient) -> None:
-    from susunai_agents.voice_cfo import estimate_cost
+    from finance_agents.voice_cfo import estimate_cost
 
     sid = await new_session(api)
     res = await api.post(f"/api/voice/session/{sid}/end", json={"duration_ms": 125_000, "usage": {"input_audio": 1000, "output_audio": 2000}})
@@ -642,3 +646,94 @@ async def test_fake_voice_flow_end_to_end(api: httpx.AsyncClient, tg) -> None:
     assert [x["role"] for x in trail["transcript"]][:2] == ["user", "assistant"]
     assert trail["steps"][0]["step_title"] == "Voice session started"
     assert len([x for x in trail["transcript"] if x["role"] == "user"]) == 7
+
+
+# --------------------------------------------------------------------------------------- demo injector
+
+
+async def _count(model, *where) -> int:
+    async with _db() as s:
+        return (await s.execute(select(func.count()).select_from(model).where(*where))).scalar_one()
+
+
+@pytest.mark.db
+async def test_injector_lists_scenarios_and_rejects_unknown(api: httpx.AsyncClient) -> None:
+    items = (await api.get("/api/demo/scenarios")).json()["items"]
+    assert [i["key"] for i in items] == ["faded_receipt", "duplicate_invoice", "customer_payment", "bank_statement"]
+    assert not any(i["injected"] for i in items)
+    assert (await api.post("/api/demo/inject/not_a_thing")).status_code == 404
+
+
+@pytest.mark.db
+async def test_inject_faded_receipt_and_duplicate_are_idempotent_and_audited(api: httpx.AsyncClient) -> None:
+    txns = await _count(Transaction)
+    first = await api.post("/api/demo/inject/faded_receipt")
+    assert first.status_code == 200, first.text
+    body = first.json()
+    assert body["status"] == "injected" and body["record_code"].startswith("SA-04") and body["open"]["screen"] == "approvals"
+    code = body["record_code"]
+    async with _db() as s:
+        approval = await approvals_svc.get_approval_row(s, body["open"]["id"])
+        assert approval[0].action_type == "pick_amount" and approval[0].tier == "amber" and approval[0].status == "pending"
+        assert approval[1].channel == "telegram" and approval[1].counterparty_name == "Econsave"
+    assert await _count(Transaction) == txns + 1
+    again = (await api.post("/api/demo/inject/faded_receipt")).json()
+    assert again["status"] == "already_injected" and again["record_code"] == code and await _count(Transaction) == txns + 1
+    trail = (await api.get(f"/api/audit/{code}")).json()
+    assert "Injected demo scenario: Faded receipt" in steps_of(trail)
+
+    dup = (await api.post("/api/demo/inject/duplicate_invoice")).json()
+    assert dup["status"] == "injected" and await _count(Transaction) == txns + 2
+    async with _db() as s:
+        row = await approvals_svc.get_approval_row(s, dup["open"]["id"])
+        assert row[0].tier == "red" and row[0].status == "blocked" and row[0].matched_rule_id is not None
+    assert (await api.post("/api/demo/inject/duplicate_invoice")).json()["status"] == "already_injected" and await _count(Transaction) == txns + 2
+    listed = {i["key"]: i["injected"] for i in (await api.get("/api/demo/scenarios")).json()["items"]}
+    assert listed == {"faded_receipt": True, "duplicate_invoice": True, "customer_payment": False, "bank_statement": False}
+    # the markers are on the audit trail as the Demo Injector, and a reset wipes them with the data
+    async with _db() as s:
+        who = {e.actor_name for e in (await s.execute(select(AuditEvent).where(AuditEvent.step_title.like("Injected demo scenario%")))).scalars()}
+        assert who == {"Demo Injector"}
+    assert (await api.post("/api/demo/reset")).status_code == 200
+    assert not any(i["injected"] for i in (await api.get("/api/demo/scenarios")).json()["items"])
+
+
+@pytest.mark.db
+async def test_inject_customer_payment_closes_the_follow_up_and_moves_the_forecast(api: httpx.AsyncClient) -> None:
+    async with _db() as s:
+        before = await t.heads_up(s)
+    assert before["lowest_sen"] == 2_462_856
+    res = await api.post("/api/demo/inject/customer_payment")
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["status"] == "injected" and "Kedai Maju paid INV-1042" in body["summary"] and body["open"]["screen"] == "follow-ups"
+    async with _db() as s:
+        fu = await s.get(FollowUp, body["open"]["id"])
+        assert fu.status == "paid"
+        after = await t.heads_up(s)
+    assert after["cash_today_sen"] == before["cash_today_sen"] + 420_000  # the DuitNow credit is real bank data now
+    assert [c["counterparty"] for c in after["fix_customers"]] == ["Apex Trading"] and after["lowest_sen"] > before["lowest_sen"]
+    again = (await api.post("/api/demo/inject/customer_payment")).json()
+    assert again["status"] == "already_injected"
+    assert await _count(AuditEvent, AuditEvent.step_title.like("Injected demo scenario: Customer payment")) == 1
+    # nobody else is paid by accident: an unknown customer is a clear 409, not a silent no-op
+    assert (await api.post("/api/demo/inject/customer_payment", json={"customer": "Nobody Sdn Bhd"})).status_code == 409
+
+
+@pytest.mark.db
+async def test_inject_bank_statement_matches_lines_and_is_idempotent(api: httpx.AsyncClient) -> None:
+    from backend.models import BankLine
+
+    lines = await _count(BankLine)
+    res = await api.post("/api/demo/inject/bank_statement")
+    assert res.status_code == 200, res.text
+    assert res.json()["status"] == "injected" and "new line" in res.json()["summary"]
+    grown = await _count(BankLine)
+    assert grown > lines
+    again = (await api.post("/api/demo/inject/bank_statement")).json()
+    assert again["status"] == "already_injected" and await _count(BankLine) == grown
+    # re-uploading the same statement by hand afterwards never duplicates a line either
+    from backend.seed_ledger import statement_csv
+
+    manual = await api.post("/api/bank/import", files={"file": ("s.csv", statement_csv().encode(), "text/csv")})
+    assert manual.status_code == 200 and await _count(BankLine) == grown

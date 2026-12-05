@@ -15,7 +15,7 @@ In a terminal, start the API with the demo seed and the two inbound simulators e
 ```bash
 (
   cd backend
-  AUTO_SEED_DEMO=true MODEL_PROVIDER=fake EMBEDDING_PROVIDER=fake \
+  FINANCE_LOCAL_ADMIN=true FINANCE_INVOICE_WORKER=1 AUTO_SEED_DEMO=true MODEL_PROVIDER=fake EMBEDDING_PROVIDER=fake \
     TELEGRAM_PROVIDER=fake TELEGRAM_SIMULATOR_ENABLED=true \
     MAIL_PROVIDER=fake MAIL_INBOUND_PROVIDER=fake MAIL_SIMULATOR_ENABLED=true \
     uv run uvicorn backend.app:app --reload
@@ -26,10 +26,10 @@ In a terminal, start the API with the demo seed and the two inbound simulators e
 
 ## Start the web app
 
-In another terminal, run these commands and open [Finance](http://localhost:5173).
+In another terminal, run these commands and open [let jer](http://localhost:5173).
 
 ```bash
-(cd frontend && npm ci && VITE_RECEIPT_API=true npm run dev)
+(cd frontend && npm ci && npm run dev)
 ```
 
 In **Settings → Local services**, select **Check local services**. The API and database should both read **Connected**. You can also query the API directly.
@@ -40,7 +40,11 @@ curl --fail --silent --show-error http://localhost:8000/api/health
 
 A reachable database returns HTTP 200 with `status: ok` and `database: ready`. If the database is unavailable, the endpoint returns HTTP 503. Open [FastAPI's interactive reference](http://localhost:8000/docs) for request and response shapes. Try the [sample capture workflow](intake-and-approvals.md) once both services are ready.
 
-To run the standalone preview, start Vite without `VITE_RECEIPT_API=true`. Restart Vite after changing the flag.
+All screens use the API by default. Set `VITE_INVOICE_API=false` only for the standalone invoice design preview.
+
+## Runtime controls and demo data
+
+Use the loopback API and Vite server with a disposable database for this demo. `FINANCE_LOCAL_ADMIN=true` enables Settings and the Demo menu for local requests. In Settings, save provider or automation changes to reload the workers, test a connection, or reindex Company Brain. In Demo, inject a faded receipt, duplicate invoice, customer payment, or bank statement. Reset removes captured data and restores the seed.
 
 ## Try Follow-ups and Inbox
 
@@ -51,14 +55,14 @@ The API process runs the delivery dispatcher alongside the configured inbound wo
 
 ## Try customer invoicing
 
-Add `FINANCE_INVOICE_WORKER=1` to the local API command above and `VITE_INVOICE_API=true` to the Vite command. Keep `MAIL_PROVIDER=fake` for the demo. Invoices and logos use the same `UPLOAD_DIR` as other stored documents. The web app uses the Invoice Design route and composer from SusunAI2 at `42699f7660e3515fa0c6c70b84eb838959083a00`.
+Keep `MAIL_PROVIDER=fake` for the demo. Invoices and logos use the same `UPLOAD_DIR` as other stored documents.
 
 1. Open **Invoice Design**, upload a company logo, and save the template.
 2. Choose **New invoice**, enter a customer such as `accounts@example.test`, and add a line item. Save a draft or preview its PDF.
 3. Review the email in the composer and choose **Send invoice**. Use **Undo** within eight seconds.
 4. Schedule the invoice again and let the worker dispatch it. Check **Inbox → Sent**, **Records**, and **Audit & History**. The fake provider records the email locally.
 
-In **Ask Finance**, try `Invoice Kedai Maju RM 240 for coffee beans, due in 14 days`. In the local fake session, the invoice stays in draft until you confirm the card.
+In **Ask Jer**, try `Invoice Kedai Maju RM 240 for coffee beans, due in 14 days`. In the local fake session, the invoice stays in draft until you confirm the card.
 
 ## Configuration
 
@@ -76,17 +80,16 @@ See [`backend/src/backend/config.py`](../backend/src/backend/config.py) for all 
 Start Postgres before running the Python checks. The tests use the dedicated `finance_receipt_test` database by default, plus deterministic providers and temporary upload storage. If you set `TEST_DATABASE_URL`, point it to a disposable test database because the fixtures reset its data.
 
 ```bash
-(cd backend && SUSUNAI_REQUIRE_DB=1 uv run pytest)
-(cd agents && SUSUNAI_REQUIRE_DB=1 uv run pytest)
+(cd backend && FINANCE_REQUIRE_DB=1 uv run pytest)
+(cd agents && FINANCE_REQUIRE_DB=1 uv run pytest)
 (cd frontend && npm run lint && npm run build)
 ```
 
-`SUSUNAI_REQUIRE_DB=1` makes a missing Postgres instance fail the database-backed checks. Without it, those checks can skip when Postgres is unreachable.
+`FINANCE_REQUIRE_DB=1` makes a missing Postgres instance fail the database-backed checks. Without it, those checks can skip when Postgres is unreachable.
 
 | Symptom | Check |
 | --- | --- |
 | `/api/health` returns 503 | Check that Compose reports a healthy database and confirm the host and port in `DATABASE_URL`. |
-| Capture still updates preview data | Restart Vite with `VITE_RECEIPT_API=true` and check that the API is listening on port `8000`. |
 | Capture fails on missing tables | Run Alembic against the API's database. The health endpoint checks connectivity and can pass before migrations are applied. |
 | Telegram or email simulator is missing | Enable its simulator flag with the fake provider, then restart the API. |
 | A saved document preview cannot open | Confirm that `UPLOAD_DIR` still points to the directory containing the original files. |
