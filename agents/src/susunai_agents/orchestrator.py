@@ -96,7 +96,7 @@ def propose_with_policy(
 class PipelineResult:
     outcome: Any  # backend.services.intake.CaptureOutcome
     audit: Any | None = None  # susunai_agents.auditor.AuditSummary
-    chaser: Any | None = None  # susunai_agents.chaser.ChaserSummary
+    chaser: Any | None = None  # finance_agents.chaser.ChaserSummary
     treasury: Any | None = None  # susunai_agents.treasury.CheckResult
 
     @property
@@ -129,7 +129,7 @@ class Orchestrator:
     @classmethod
     def from_settings(cls) -> Orchestrator:
         from susunai_agents.auditor import AuditorAgent, AuditorError
-        from susunai_agents.chaser import ChaserAgent, ChaserAgentError
+        from finance_agents.chaser import ChaserAgent, ChaserAgentError
         from susunai_agents.collector import CollectorAgent
         from susunai_agents.treasury import TreasuryAgentError, TreasurySentinel
 

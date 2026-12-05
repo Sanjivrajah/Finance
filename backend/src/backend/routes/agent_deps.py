@@ -42,7 +42,7 @@ def get_orchestrator() -> Any:
 
 
 def get_chaser() -> Any:
-    from susunai_agents.chaser import ChaserAgent, ChaserAgentError
+    from finance_agents.chaser import ChaserAgent, ChaserAgentError
 
     try:
         return ChaserAgent.from_settings()
