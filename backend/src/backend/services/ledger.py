@@ -11,8 +11,9 @@ from pathlib import Path
 from sqlalchemy import Integer, and_, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.config import get_settings
-from backend.models import DEFAULT_WORKSPACE_ID, Document, Transaction
+from backend.models import Document, Transaction
 
 ALLOWED_FILE_TYPES: dict[str, str] = {
     "image/jpeg": ".jpg",
@@ -64,6 +65,8 @@ def safe_filename(name: str | None, fallback: str = "upload") -> str:
 
 def upload_root() -> Path:
     root = Path(get_settings().upload_dir).resolve()
+    if current_workspace() != 1:
+        root = root / str(current_workspace())
     root.mkdir(parents=True, exist_ok=True)
     return root
 
@@ -89,8 +92,9 @@ def resolve_document_path(file_path: str) -> Path | None:
 
 
 async def find_document_by_sha(
-    session: AsyncSession, sha256: str, workspace_id: int = DEFAULT_WORKSPACE_ID
+    session: AsyncSession, sha256: str, workspace_id: int | None = None
 ) -> Document | None:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = (
         select(Document)
         .where(Document.workspace_id == workspace_id, Document.sha256 == sha256)
@@ -125,9 +129,10 @@ async def find_duplicate(
     reference_no: str | None,
     on_date: date | None,
     window_days: int,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> DuplicateMatch | None:
     """Same supplier + same amount within ``window_days``, or the same invoice reference."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     conditions = []
     name = (counterparty_name or "").strip().lower()
     ref = (reference_no or "").strip().lower()

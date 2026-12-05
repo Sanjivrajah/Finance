@@ -25,25 +25,18 @@ The transaction ledger uses FastAPI and Postgres. Local demo capture uses the de
 Start the API and Postgres using [Local development](docs/local-development.md). With Node.js 22.12 or newer, start the web app from the repo root.
 
 ```bash
-(cd frontend && npm ci && npm run dev)
+(cd frontend && npm ci && VITE_AUTH_API=false npm run dev)
 ```
 
 Set `VOICE_PROVIDER=fake` on the API for typed Voice CFO sessions without credentials. Use `openai` for Realtime or `live` for GPT-Live with a configured OpenAI key. Ask Jer uses `/api/voice`. Set `FINANCE_INVOICE_WORKER=1` for invoice delivery and the invoice-specific `/api/invoices/voice` endpoints.
 
-Open [let jer](http://localhost:5173) to preview sign-in and sign-up. For the live demo, open the [local workspace](http://localhost:5173/#mission-control) and select **Capture** to add evidence or **Ask Jer** to open the assistant.
+### Accounts and workspaces
 
-### Email and password frontend
+Open `/auth/sign-up` to register with email and password. Confirm the email from Supabase, then sign in. The first successful sign-in provisions an empty business workspace with default policy rules. Returning users reopen that workspace. Sign out in the sidebar to revoke the current browser session. Sessions expire after seven days.
 
-The public pages are `/auth`, `/auth/sign-in`, and `/auth/sign-up`. The default frontend preview validates sample entries locally and shows a completion message. It sends no credentials and creates no account or session. Existing workspace deep links still open directly during this frontend phase.
+The frontend uses same-origin `/api/auth/*` routes. FastAPI verifies credentials with Supabase Auth, issues an HttpOnly cookie, and resolves the workspace on every protected request. PostgreSQL policies restrict reads and writes to that workspace. Account mappings and hashed session identifiers live in the private `finance_auth` schema.
 
-To connect the forms, set `VITE_AUTH_API=true` when starting Vite or building the frontend. The existing Vite proxy forwards same-origin `/api` requests to FastAPI.
-
-| Request | Expected backend behavior |
-| --- | --- |
-| `POST /api/auth/sign-up` | Accept JSON with `email` and `password`, create the account, and start its session. The form requires at least eight password characters and a matching confirmation. Only email and password are sent. |
-| `POST /api/auth/sign-in` | Accept the same JSON and start a session for valid credentials. |
-
-Both endpoints should return **204 No Content** with an HttpOnly session cookie on success. The frontend then opens `/#mission-control`. The forms handle 401 for invalid credentials, 409 for a sign-up conflict, 422 for invalid input, 429 for too many attempts, and service or connection failures in place. The backend owns password validation, session handling, and authorization for workspace data.
+The backend defaults to the Finance AI Hack Supabase project. For another project, set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` together. Set `DATABASE_URL` to the application database, run `alembic upgrade head`, and ensure the backend connection role can set role `let_jer_workspace`. Set `CORS_ORIGINS` to the frontend origin when using a reverse proxy. In Supabase Authentication, enable email/password and email confirmations, set the Site URL to the frontend sign-in URL, and configure SMTP for delivery to external users. No service-role API key is needed.
 
 For the live demo, follow [Local development](docs/local-development.md) to start Postgres, the API, and Vite and try Follow-ups, Inbox, and Invoice Design. Follow [Intake and approvals](docs/intake-and-approvals.md) to try a clean receipt, review an ambiguous total, and repeat a bank import using the [synthetic samples](samples/).
 

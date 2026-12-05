@@ -55,7 +55,7 @@ def test_health(monkeypatch, database_error):
 
 
 def test_health_and_workspace_endpoints(seeded) -> None:
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(), base_url="http://localhost", client=("127.0.0.1", 50000)) as client:
 
         health = client.get("/api/health")
         assert health.status_code == 200

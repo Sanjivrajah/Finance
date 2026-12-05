@@ -1,6 +1,6 @@
 export type AuthMode = 'sign-in' | 'sign-up'
 
-export const liveAuthEnabled = import.meta.env.VITE_AUTH_API === 'true'
+export const liveAuthEnabled = !(import.meta.env.DEV && import.meta.env.VITE_AUTH_API === 'false')
 
 export async function submitCredentials(mode: AuthMode, email: string, password: string) {
   const response = await fetch(`/api/auth/${mode}`, {
@@ -12,7 +12,11 @@ export async function submitCredentials(mode: AuthMode, email: string, password:
   })
 
   // Only the session endpoint's explicit success may open the workspace.
-  if (response.status === 204) return
+  if (response.status === 204) {
+    notifySessionChange()
+    return 'signed-in'
+  }
+  if (mode === 'sign-up' && response.status === 202) return 'confirm-email'
   if (response.status === 401 && mode === 'sign-in') {
     throw new Error('Check your email and password, then try again.')
   }
@@ -22,4 +26,37 @@ export async function submitCredentials(mode: AuthMode, email: string, password:
   if (response.status === 422) throw new Error('Check the details you entered and try again.')
   if (response.status === 429) throw new Error('Too many attempts. Wait a little before trying again.')
   throw new Error('The account service is unavailable. Please try again.')
+}
+
+
+export async function hasSession() {
+  const response = await fetch('/api/auth/session', { cache: 'no-store', redirect: 'error' })
+  if (response.status === 401) return false
+  if (response.status !== 204) throw new Error('Could not check your session.')
+  return true
+}
+
+export function goToSignIn() {
+  const next = encodeURIComponent(window.location.search + window.location.hash)
+  window.location.replace('/auth/sign-in' + (next ? '?next=' + next : ''))
+}
+
+export function enterWorkspace() {
+  const next = new URLSearchParams(window.location.search).get('next') || ''
+  window.location.replace('/' + (/^[?#]/.test(next) ? next : '#mission-control'))
+}
+
+export async function signOut() {
+  const response = await fetch('/api/auth/sign-out', { method: 'POST', redirect: 'error' })
+  if (response.status !== 204) throw new Error('Could not sign out. Please try again.')
+  notifySessionChange()
+  window.location.replace('/auth/sign-in')
+}
+
+
+function notifySessionChange() {
+  if (typeof BroadcastChannel === 'undefined') return
+  const channel = new BroadcastChannel('let-jer-session')
+  channel.postMessage('changed')
+  channel.close()
 }

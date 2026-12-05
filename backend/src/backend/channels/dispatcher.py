@@ -16,7 +16,7 @@ import time
 
 from backend.config import get_settings
 from backend.core import clock
-from backend.db import get_session_factory
+from backend.db import get_session_factory, run_for_workspaces
 from backend.services import chaser as chaser_svc
 
 log = logging.getLogger("finance.chaser")
@@ -46,13 +46,13 @@ async def run_forever(stop: asyncio.Event) -> None:
     last_scan = time.monotonic() - scan_every + 5  # first scan ~5s after startup
     while not stop.is_set():
         try:
-            await tick()
+            await run_for_workspaces(tick)
         except Exception:
             log.exception("Chaser dispatch failed")
         if time.monotonic() - last_scan >= scan_every:
             last_scan = time.monotonic()
             try:
-                await scan()
+                await run_for_workspaces(scan)
             except Exception:
                 log.exception("Chaser scan failed")
         try:

@@ -19,11 +19,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.channels import duitnow_qr, mail
 from backend.config import get_settings
 from backend.core import clock
 from backend.core.policy import PolicyFacts, evaluate_policy
-from backend.models import DEFAULT_WORKSPACE_ID, Approval, Document, EmailMessage, FollowUp, Transaction
+from backend.models import Approval, Document, EmailMessage, FollowUp, Transaction
 from backend.services import chaser as chaser_svc
 from backend.services import followups_view, policy_store
 from backend.services.audit import commit_and_publish, queue_event, record_step
@@ -783,8 +784,9 @@ async def list_threads(
     tab: str = "all",
     q: str | None = None,
     now: datetime | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> dict[str, Any]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     now = now or clock.now()
     all_threads, contacts = await _assemble_all(session, now=now, workspace_id=workspace_id)
     counts = {
@@ -834,8 +836,9 @@ async def get_thread(
     thread_id: str,
     *,
     now: datetime | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> dict[str, Any]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     now = now or clock.now()
     threads, _ = await _assemble_all(session, now=now, workspace_id=workspace_id, target_id=thread_id)
     if not threads:
@@ -859,9 +862,10 @@ async def schedule_email(
     references: str | None = None,
     drafted_by: str = "human",
     now: datetime | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> dict[str, Any]:
     """Queue a direct or AI-drafted inbox email through Policy Gate Rule #4 (Amber) + 8s Undo."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     now = now or clock.now()
     clean_to = to.strip()
     bare = mail.extract_email_addr(clean_to)
@@ -983,9 +987,10 @@ async def undo_email(
     approval_id: int,
     *,
     now: datetime | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> dict[str, Any]:
     """Cancel a scheduled standalone Inbox email inside its 8-second Undo window."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     now = now or clock.now()
     stmt = (
         select(Approval)

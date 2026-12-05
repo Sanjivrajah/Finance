@@ -5,6 +5,10 @@ from backend.config import Settings, get_settings
 
 
 def test_runtime_refuses_capture_without_a_live_provider(monkeypatch):
+    async def workspace(_cookie):
+        return 2
+    monkeypatch.setenv("FINANCE_AUTH_LOCAL_PREVIEW", "false")
+    monkeypatch.setattr("backend.workspace_access.session_workspace", workspace)
     client = TestClient(create_app())
     monkeypatch.setenv("OPENAI_API_KEY", "")
     try:

@@ -33,6 +33,7 @@ def configure_test_env() -> str:
     """Point settings at the test DB/uploads. Must run before ``backend.config.get_settings()``."""
     url = resolve_test_database_url()
     os.environ["DATABASE_URL"] = url
+    os.environ["FINANCE_AUTH_LOCAL_PREVIEW"] = "true"
     os.environ["DB_NULL_POOL"] = "true"
     os.environ["MODEL_PROVIDER"] = "fake"
     os.environ["OPENAI_API_KEY"] = ""

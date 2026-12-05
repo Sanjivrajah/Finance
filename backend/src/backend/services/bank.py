@@ -17,7 +17,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.models import DEFAULT_WORKSPACE_ID, BankLine, Document
+from backend.tenancy import current_workspace
+from backend.models import BankLine, Document
 from backend.services import ledger
 from backend.services.audit import record_step
 from backend.services.bank_csv import ParsedLine, ParsedStatement, parse_statement
@@ -87,9 +88,10 @@ async def insert_lines(
     statement: ParsedStatement,
     *,
     document_id: int | None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> tuple[int, int, int, int]:
     """Insert unseen lines. Returns ``(new, duplicates, money_in_sen, money_out_sen)`` for the *new* lines."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     prints = fingerprints(statement.lines)
     existing = set(
         (
@@ -135,11 +137,12 @@ async def import_statement(
     *,
     data: bytes,
     filename: str,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
     at: datetime | None = None,
     publish: bool = True,
 ) -> ImportResult:
     """Parse and store a statement. Raises :class:`~backend.services.bank_csv.StatementError` on a bad file."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     statement = parse_statement(data)
     sha = ledger.sha256_hex(data)
     existing_doc = await ledger.find_document_by_sha(session, sha, workspace_id)

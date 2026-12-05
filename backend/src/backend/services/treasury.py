@@ -31,8 +31,9 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.core import clock
-from backend.models import DEFAULT_WORKSPACE_ID, AuditEvent, BankLine, Commitment, Document, FollowUp, Transaction
+from backend.models import AuditEvent, BankLine, Commitment, Document, FollowUp, Transaction
 from backend.services import chaser as c
 from backend.services import policy_store
 from backend.services.audit import queue_event, record_step
@@ -315,7 +316,8 @@ def _accounts_label(accounts: list[Account]) -> str:
     return " + ".join(names) if len(names) > 1 else accounts[0].label
 
 
-async def load_cash(session: AsyncSession, today: date, workspace_id: int = DEFAULT_WORKSPACE_ID) -> CashPosition:
+async def load_cash(session: AsyncSession, today: date, workspace_id: int | None = None) -> CashPosition:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = (
         select(BankLine)
         .where(BankLine.workspace_id == workspace_id, BankLine.date <= today)
@@ -337,10 +339,11 @@ async def load_cash(session: AsyncSession, today: date, workspace_id: int = DEFA
 
 
 async def load_received(
-    session: AsyncSession, after: date | None, today: date, workspace_id: int = DEFAULT_WORKSPACE_ID
+    session: AsyncSession, after: date | None, today: date, workspace_id: int | None = None
 ) -> list[dict[str, Any]]:
     """Customer invoices you marked as paid after the statement's last line, with no bank line yet: you saw the
     money, the statement doesn't show it yet. Once the bank line is imported the Auditor matches it instead."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     paid_in_bank = select(BankLine.matched_transaction_id).where(BankLine.matched_transaction_id.is_not(None))
     stmt = select(Transaction).where(
         Transaction.workspace_id == workspace_id,
@@ -370,8 +373,9 @@ def _channel(description: str) -> str:
     return "Transfers"
 
 
-async def load_sales(session: AsyncSession, today: date, workspace_id: int = DEFAULT_WORKSPACE_ID) -> SalesRate:
+async def load_sales(session: AsyncSession, today: date, workspace_id: int | None = None) -> SalesRate:
     """Trailing average of real money in (deposits, QR, GrabFood), excluding customer-invoice payments."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     bounds = (
         await session.execute(
             select(BankLine.date).where(BankLine.workspace_id == workspace_id, BankLine.date <= today).order_by(BankLine.date)
@@ -460,7 +464,8 @@ def ar_item(
     )
 
 
-async def load_ar(session: AsyncSession, today: date, workspace_id: int = DEFAULT_WORKSPACE_ID) -> list[ArItem]:
+async def load_ar(session: AsyncSession, today: date, workspace_id: int | None = None) -> list[ArItem]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     items: list[ArItem] = []
     fus = (
         await session.execute(
@@ -509,8 +514,9 @@ async def load_ar(session: AsyncSession, today: date, workspace_id: int = DEFAUL
     return items
 
 
-async def load_bills(session: AsyncSession, today: date, workspace_id: int = DEFAULT_WORKSPACE_ID) -> list[Bill]:
+async def load_bills(session: AsyncSession, today: date, workspace_id: int | None = None) -> list[Bill]:
     """Supplier bills not yet seen in the bank. Held-back (red) bills aren't counted until you decide."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     paid_in_bank = select(BankLine.matched_transaction_id).where(BankLine.matched_transaction_id.is_not(None))
     stmt = (
         select(Transaction)
@@ -541,12 +547,14 @@ def commitment_spec(row: Commitment) -> CommitmentSpec:
                           due_day=row.due_day, category=row.category, note=row.note)  # fmt: skip
 
 
-async def list_commitments(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID) -> list[Commitment]:
+async def list_commitments(session: AsyncSession, workspace_id: int | None = None) -> list[Commitment]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(Commitment).where(Commitment.workspace_id == workspace_id).order_by(Commitment.due_day, Commitment.id)
     return list((await session.execute(stmt)).scalars())
 
 
-async def load_inputs(session: AsyncSession, *, now: datetime | None = None, workspace_id: int = DEFAULT_WORKSPACE_ID) -> Inputs:
+async def load_inputs(session: AsyncSession, *, now: datetime | None = None, workspace_id: int | None = None) -> Inputs:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     now = now or clock.now()
     today = c.kl_date(now)
     ws = await policy_store.get_workspace(session, workspace_id)
@@ -791,8 +799,9 @@ async def forecast(
     days: int = DEFAULT_DAYS,
     include_fixes: list[int] | None = None,
     now: datetime | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> Forecast:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     return build(await load_inputs(session, now=now, workspace_id=workspace_id), days, include_fixes)
 
 
@@ -1139,9 +1148,10 @@ async def runway_view(session: AsyncSession, fc: Forecast, *, now: datetime | No
 # --------------------------------------------------------------------------------------
 
 
-async def gap_chase_state(session: AsyncSession, fc: Forecast, workspace_id: int = DEFAULT_WORKSPACE_ID) -> dict[int, str]:
+async def gap_chase_state(session: AsyncSession, fc: Forecast, workspace_id: int | None = None) -> dict[int, str]:
     """Suggested follow-ups already chased for *this* dip from Treasury: ``{id: "sending" | "sent"}``.
     An undo puts the draft back in Needs your OK, so it drops out of here."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     if not fc.suggested:
         return {}
     sig = heads_up_signature(fc)
@@ -1168,8 +1178,9 @@ async def gap_chase_state(session: AsyncSession, fc: Forecast, workspace_id: int
     return out
 
 
-async def heads_up(session: AsyncSession, *, now: datetime | None = None, workspace_id: int = DEFAULT_WORKSPACE_ID) -> dict[str, Any]:
+async def heads_up(session: AsyncSession, *, now: datetime | None = None, workspace_id: int | None = None) -> dict[str, Any]:
     """The Mission Control hero card, from the default 30-day forecast."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     now = now or clock.now()
     fc = await forecast(session, now=now, workspace_id=workspace_id)
     items = fc.suggested_items
@@ -1274,7 +1285,8 @@ async def _owner(session: AsyncSession, workspace_id: int) -> str:
     return ws.owner_name if ws else "Chuan Zhe"
 
 
-async def get_commitment(session: AsyncSession, cid: int, workspace_id: int = DEFAULT_WORKSPACE_ID) -> Commitment:
+async def get_commitment(session: AsyncSession, cid: int, workspace_id: int | None = None) -> Commitment:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     row = await session.get(Commitment, cid)
     if row is None or row.workspace_id != workspace_id:
         raise TreasuryError("Commitment not found", 404)
@@ -1282,8 +1294,9 @@ async def get_commitment(session: AsyncSession, cid: int, workspace_id: int = DE
 
 
 async def create_commitment(
-    session: AsyncSession, data: dict[str, Any], *, workspace_id: int = DEFAULT_WORKSPACE_ID, publish: bool = True, actor: str | None = None
+    session: AsyncSession, data: dict[str, Any], *, workspace_id: int | None = None, publish: bool = True, actor: str | None = None
 ) -> Commitment:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     clean = validate_commitment(data)
     row = Commitment(workspace_id=workspace_id, **clean)
     session.add(row)
@@ -1299,8 +1312,9 @@ async def create_commitment(
 
 
 async def update_commitment(
-    session: AsyncSession, cid: int, data: dict[str, Any], *, workspace_id: int = DEFAULT_WORKSPACE_ID
+    session: AsyncSession, cid: int, data: dict[str, Any], *, workspace_id: int | None = None
 ) -> Commitment:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     row = await get_commitment(session, cid, workspace_id)
     clean = validate_commitment(data, partial=True)
     if not clean:
@@ -1321,7 +1335,8 @@ async def update_commitment(
     return row
 
 
-async def delete_commitment(session: AsyncSession, cid: int, *, workspace_id: int = DEFAULT_WORKSPACE_ID) -> None:
+async def delete_commitment(session: AsyncSession, cid: int, *, workspace_id: int | None = None) -> None:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     row = await get_commitment(session, cid, workspace_id)
     before = commitment_view(row)
     await session.delete(row)
@@ -1371,9 +1386,10 @@ async def actuals_summary(
     end_date: date | None = None,
     days: int = DEFAULT_DAYS,
     now: datetime | None = None,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> dict[str, Any]:
     """Actual inflows, outflows, and daily EOD closing balances derived strictly from ``bank_lines``."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     today = c.kl_date(now or clock.now())
     if (start_date is None) != (end_date is None):
         raise TreasuryError("Provide both start_date and end_date.", 422)

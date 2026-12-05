@@ -408,6 +408,9 @@ async def _seed_item(session: AsyncSession, item: SeedItem, now: datetime) -> No
 
 async def reset_demo(session: AsyncSession) -> dict[str, int]:
     """Wipe and re-seed the demo workspace. Safe to run repeatedly."""
+    await session.execute(text("LOCK TABLE finance_auth.accounts IN ACCESS EXCLUSIVE MODE"))
+    if await session.scalar(text("SELECT EXISTS (SELECT FROM finance_auth.accounts)")):
+        raise RuntimeError("Demo reset requires a database without registered accounts.")
     await session.execute(text(f"TRUNCATE {', '.join(SEED_TABLES)} RESTART IDENTITY CASCADE"))
     cfg = PolicyConfig()
     session.add(

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { liveAuthEnabled, submitCredentials, type AuthMode } from '../api/auth.ts'
+import { enterWorkspace, liveAuthEnabled, submitCredentials, type AuthMode } from '../api/auth.ts'
 import logo from '../assets/logo/let-jer-lockup.svg'
 import receiptTray from '../assets/receipt-tray.jpg'
 import { Icon } from '../components/Icon.tsx'
@@ -16,6 +16,7 @@ function AuthForm({ mode }: { mode: AuthMode }) {
   const [visible, setVisible] = useState(false)
   const [pending, setPending] = useState(false)
   const [previewComplete, setPreviewComplete] = useState(false)
+  const [confirmEmail, setConfirmEmail] = useState(false)
   const [error, setError] = useState('')
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -39,15 +40,21 @@ function AuthForm({ mode }: { mode: AuthMode }) {
     }
     setPending(true)
     try {
-      await submitCredentials(mode, email, password)
+      const result = await submitCredentials(mode, email, password)
       form.reset()
-      window.location.assign('/#mission-control')
+      if (result === 'confirm-email') setConfirmEmail(true)
+      else enterWorkspace()
     } catch (cause) {
       setError(cause instanceof TypeError ? 'Couldn’t reach the account service. Check your connection and try again.' :
         cause instanceof Error ? cause.message : 'Please try again.')
       setPending(false)
     }
   }
+
+  if (confirmEmail) return <div className="auth-result" role="status">
+    <p>Check your inbox for a confirmation link, then sign in. If you already have an account, you can sign in now.</p>
+    <a className="auth-button" href="/auth/sign-in">Sign in</a>
+  </div>
 
   if (previewComplete) {
     return (

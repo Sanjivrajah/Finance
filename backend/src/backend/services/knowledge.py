@@ -23,9 +23,10 @@ from typing import Any
 from sqlalchemy import Float, and_, delete, func, literal_column, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.core import clock
 from backend.core.embeddings import Embedder, FakeEmbedder, get_embedder, log as brain_log
-from backend.models import DEFAULT_WORKSPACE_ID, Document, KbChunk, KbDocument
+from backend.models import Document, KbChunk, KbDocument
 from backend.services import ledger
 from backend.services.audit import queue_event, record_step
 from backend.services import memory as mem_svc
@@ -358,11 +359,12 @@ async def create_document(
     source: str = "editor",
     document_id: int | None = None,
     by: str = "Chuan Zhe",
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
     embedder: Embedder | None = None,
     audit: bool = True,
     at: datetime | None = None,
 ) -> KbDocument:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     title, body, counterparty_name = _validate(title, kind, body, counterparty_name)
     if source not in SOURCES:
         raise KnowledgeError(f"source must be one of {', '.join(SOURCES)}")
@@ -383,7 +385,8 @@ async def create_document(
     return doc
 
 
-async def get_document(session: AsyncSession, doc_id: int, workspace_id: int = DEFAULT_WORKSPACE_ID) -> KbDocument:
+async def get_document(session: AsyncSession, doc_id: int, workspace_id: int | None = None) -> KbDocument:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     doc = await session.get(KbDocument, doc_id)
     if doc is None or doc.workspace_id != workspace_id:
         raise KnowledgeError("Knowledge document not found", 404)
@@ -402,9 +405,10 @@ async def update_document(
     body: str | None = None,
     counterparty_name: str | None = _UNSET,
     by: str = "Chuan Zhe",
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
     embedder: Embedder | None = None,
 ) -> KbDocument:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     doc = await get_document(session, doc_id, workspace_id)
     if doc.status == "archived":
         raise KnowledgeError("This document is archived. Add it again if it applies.", 409)
@@ -434,7 +438,8 @@ async def update_document(
     return doc
 
 
-async def archive_document(session: AsyncSession, doc_id: int, *, by: str = "Chuan Zhe", workspace_id: int = DEFAULT_WORKSPACE_ID) -> KbDocument:
+async def archive_document(session: AsyncSession, doc_id: int, *, by: str = "Chuan Zhe", workspace_id: int | None = None) -> KbDocument:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     doc = await get_document(session, doc_id, workspace_id)
     if doc.status == "archived":
         raise KnowledgeError("Already archived.", 409)
@@ -448,7 +453,8 @@ async def archive_document(session: AsyncSession, doc_id: int, *, by: str = "Chu
     return doc
 
 
-async def get_profile(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID) -> KbDocument | None:
+async def get_profile(session: AsyncSession, workspace_id: int | None = None) -> KbDocument | None:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(KbDocument).where(
         KbDocument.workspace_id == workspace_id, KbDocument.kind == "company_profile", KbDocument.status == "active"
     )
@@ -456,8 +462,9 @@ async def get_profile(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPA
 
 
 async def put_profile(
-    session: AsyncSession, *, body: str, by: str = "Chuan Zhe", workspace_id: int = DEFAULT_WORKSPACE_ID, company: str | None = None
+    session: AsyncSession, *, body: str, by: str = "Chuan Zhe", workspace_id: int | None = None, company: str | None = None
 ) -> KbDocument:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     doc = await get_profile(session, workspace_id)
     if doc is None:
         return await create_document(session, title=f"{company or 'Company'} profile", kind="company_profile", body=body,
@@ -465,7 +472,8 @@ async def put_profile(
     return await update_document(session, doc.id, body=body, by=by, workspace_id=workspace_id)
 
 
-async def store_upload(session: AsyncSession, *, filename: str, data: bytes, media_type: str, workspace_id: int = DEFAULT_WORKSPACE_ID) -> Document:
+async def store_upload(session: AsyncSession, *, filename: str, data: bytes, media_type: str, workspace_id: int | None = None) -> Document:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     sha = ledger.sha256_hex(data)
     doc = Document(
         workspace_id=workspace_id, kind="kb_document", channel="web", filename=filename[:255], media_type=media_type,
@@ -505,7 +513,7 @@ async def reindex(session: AsyncSession, *, everything: bool = False, embedder: 
             summary=f"{len(rebuilt)} document{'s' if len(rebuilt) != 1 else ''}, {chunks} sections, "
                     f"{len(mems)} memor{'ies' if len(mems) != 1 else 'y'} · {emb.model}.",
             details={"kind": "kb_reindex", "documents": rebuilt, "chunks": chunks, "memories": mems, "model": emb.model},
-            workspace_id=workspace_id or DEFAULT_WORKSPACE_ID,
+            workspace_id=workspace_id or current_workspace(),
         )  # fmt: skip
     return {"documents": rebuilt, "chunks": chunks, "memories": mems, "model": emb.model, "checked": len(docs)}
 
@@ -579,13 +587,14 @@ async def search(
     counterparty: str | None = None,
     only_counterparty: bool = False,
     relevant_only: bool = False,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
     embedder: Embedder | None = None,
 ) -> list[Hit]:
     """Hybrid search over active knowledge: vector (meaning) + full-text (words), fused by reciprocal rank.
 
     With ``counterparty`` the search covers that supplier / customer's documents plus general ones (SOPs, the
     profile …), and their documents get a fusion boost; ``only_counterparty`` drops the general ones."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     query = " ".join((query or "").split())[:500]
     if not query:
         return []
@@ -794,9 +803,10 @@ async def cite(
     counterparty: str,
     kinds: tuple[str, ...] | None = None,
     prefer: tuple[str, ...] = (),
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> dict[str, Any] | None:
     """The one sentence of this counterparty's own knowledge that answers ``query``, with its source — or ``None``."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     hits = await search(session, query, k=3, kinds=kinds, exclude_kinds=("company_profile",), counterparty=counterparty,
                         only_counterparty=True, relevant_only=True, workspace_id=workspace_id)  # fmt: skip
     best = answer(hits, query, prefer=prefer)
@@ -866,8 +876,9 @@ async def list_documents(
     kind: str | None = None,
     q: str | None = None,
     include_profile: bool = False,
-    workspace_id: int = DEFAULT_WORKSPACE_ID,
+    workspace_id: int | None = None,
 ) -> list[dict[str, Any]]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(KbDocument).where(KbDocument.workspace_id == workspace_id)
     if status:
         stmt = stmt.where(KbDocument.status == status)
@@ -883,7 +894,8 @@ async def list_documents(
     return [view(d, chunk_count=counts.get(d.id, 0)) for d in docs]
 
 
-async def counts(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID) -> dict[str, int]:
+async def counts(session: AsyncSession, workspace_id: int | None = None) -> dict[str, int]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = (
         select(KbDocument.status, func.count())
         .where(KbDocument.workspace_id == workspace_id, KbDocument.kind != "company_profile")
@@ -906,13 +918,15 @@ def mentions(name: str, text: str) -> bool:
     return f" {' '.join(n)} " in t or (len(n) >= 2 and f" {' '.join(n[:2])} " in t)
 
 
-async def detect_counterparty(session: AsyncSession, text: str, workspace_id: int = DEFAULT_WORKSPACE_ID) -> str | None:
+async def detect_counterparty(session: AsyncSession, text: str, workspace_id: int | None = None) -> str | None:
     """The supplier / customer with company knowledge that ``text`` is about (longest name wins)."""
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     names = await known_counterparties(session, workspace_id)
     return next((n for n in sorted(names, key=len, reverse=True) if mentions(n, text)), None)
 
 
-async def known_counterparties(session: AsyncSession, workspace_id: int = DEFAULT_WORKSPACE_ID) -> list[str]:
+async def known_counterparties(session: AsyncSession, workspace_id: int | None = None) -> list[str]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
     stmt = select(KbDocument.counterparty_name).where(
         KbDocument.workspace_id == workspace_id, KbDocument.status == "active", KbDocument.counterparty_name.is_not(None)
     )

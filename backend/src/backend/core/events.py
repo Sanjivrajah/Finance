@@ -8,6 +8,8 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from backend.tenancy import current_workspace
+
 
 @dataclass(frozen=True)
 class LiveEvent:
@@ -28,8 +30,8 @@ class EventBus:
 
     def __init__(self, max_history: int = 100) -> None:
         self._seq = 0
-        self._history: deque[LiveEvent] = deque(maxlen=max_history)
-        self._subscribers: set[asyncio.Queue[LiveEvent]] = set()
+        self._history: deque[tuple[int, LiveEvent]] = deque(maxlen=max_history)
+        self._subscribers: dict[asyncio.Queue[LiveEvent], int] = {}
 
     def publish(
         self,
@@ -53,8 +55,10 @@ class EventBus:
             data=data or {},
         )
         if history:
-            self._history.append(event)
-        for queue in list(self._subscribers):
+            self._history.append((current_workspace(), event))
+        for queue, workspace in list(self._subscribers.items()):
+            if workspace != current_workspace():
+                continue
             try:
                 queue.put_nowait(event)
             except asyncio.QueueFull:
@@ -62,15 +66,15 @@ class EventBus:
         return event
 
     def recent(self, limit: int = 20) -> list[LiveEvent]:
-        return list(self._history)[-limit:]
+        return [event for workspace, event in self._history if workspace == current_workspace()][-limit:]
 
     def subscribe(self) -> asyncio.Queue[LiveEvent]:
         queue: asyncio.Queue[LiveEvent] = asyncio.Queue(maxsize=200)
-        self._subscribers.add(queue)
+        self._subscribers[queue] = current_workspace()
         return queue
 
     def unsubscribe(self, queue: asyncio.Queue[LiveEvent]) -> None:
-        self._subscribers.discard(queue)
+        self._subscribers.pop(queue, None)
 
 
 event_bus = EventBus()

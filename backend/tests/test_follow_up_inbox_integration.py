@@ -212,7 +212,7 @@ async def test_telegram_reply_simulator_requires_finance_opt_in(client: httpx.As
     receipt = next(item for group in missing["groups"] for item in group["items"])
     monkeypatch.setattr(get_settings(), "telegram_simulator_enabled", False)
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=create_app()), base_url="http://test"
+        transport=httpx.ASGITransport(app=create_app()), base_url="http://localhost"
     ) as disabled:
         follow_up = (await disabled.get(f"/api/follow-ups/{receipt['id']}")).json()
         assert follow_up["actions"]["simulate_reply"] is False

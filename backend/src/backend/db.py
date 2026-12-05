@@ -1,11 +1,13 @@
-from collections.abc import AsyncIterator
+import logging
+from collections.abc import AsyncIterator, Awaitable, Callable
 
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, Session
 from sqlalchemy.pool import NullPool
 
 from backend.config import get_settings
+from backend.tenancy import scoped_workspace, workspace_scope
 
 
 class Base(DeclarativeBase):
@@ -65,3 +67,23 @@ async def check_db_connection() -> bool:
         return True
     except Exception:
         return False
+
+
+async def run_for_workspaces(callback: Callable[[], Awaitable[object]]) -> None:
+    async with get_database_engine().connect() as conn:
+        ids = (await conn.execute(text("SELECT id FROM workspace_settings ORDER BY id"))).scalars().all()
+    for workspace in ids:
+        with workspace_scope(workspace):
+            try:
+                await callback()
+            except Exception:
+                logging.getLogger(__name__).exception("Worker failed for workspace %s", workspace)
+
+
+@event.listens_for(Session, "after_begin")
+def scope_transaction(session, transaction, connection):
+    workspace = scoped_workspace()
+    if workspace is not None and not transaction.nested:
+        connection.exec_driver_sql("SET LOCAL ROLE let_jer_workspace")
+        connection.execute(text("SELECT set_config('app.workspace_id', :workspace, true)"),
+                           {"workspace": str(workspace)})

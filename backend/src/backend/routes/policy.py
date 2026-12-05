@@ -8,9 +8,10 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.tenancy import current_workspace
 from backend.core.policy import validate_rule_params
 from backend.db import get_session
-from backend.models import DEFAULT_WORKSPACE_ID, PolicyRule, WorkspaceSettings
+from backend.models import PolicyRule, WorkspaceSettings
 from backend.routes.agent_deps import treasury_check
 from backend.services import policy_store
 from backend.services.audit import commit_and_publish, record_step
@@ -88,7 +89,7 @@ def _describe_params(params: dict[str, Any]) -> str:
 @router.put("/policy/rules/{rule_id}")
 async def update_rule(rule_id: int, body: RuleUpdate, session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
     rule = await session.get(PolicyRule, rule_id)
-    if rule is None or rule.workspace_id != DEFAULT_WORKSPACE_ID:
+    if rule is None or rule.workspace_id != current_workspace():
         raise HTTPException(status_code=404, detail="Rule not found")
     if body.enabled is None and not body.params:
         raise HTTPException(status_code=400, detail="Nothing to update")
