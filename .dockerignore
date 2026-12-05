@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!.dockerignore
+!pyproject.toml
+!uv.lock
+!agents/
+!agents/pyproject.toml
+!backend/
+!backend/pyproject.toml
+!backend/alembic.ini
+!backend/src/
+!backend/src/**
+!backend/migrations/
+!backend/migrations/**
+**/.env*
+**/__pycache__
