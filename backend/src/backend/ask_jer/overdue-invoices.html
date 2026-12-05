@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Overdue invoices</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --surface: light-dark(#ffffff, #171a30);
+      --ink: light-dark(#0e1020, #f2f8fc);
+      --muted: light-dark(#5b5f73, #aebad1);
+      --line: light-dark(#e2e8f2, #353c54);
+      --header: light-dark(#f2f8fc, #202640);
+      --late: light-dark(#9e402d, #ffad96);
+      font: 0.875rem/1.45 Inter, system-ui, sans-serif;
+    }
+    :root[data-theme="light"] { color-scheme: light; }
+    :root[data-theme="dark"] { color-scheme: dark; }
+    body { margin: 0; color: var(--ink); }
+    h1, p { margin: 0; }
+    h1 { font: 600 1.2rem/1.3 Manrope, Inter, system-ui, sans-serif; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .heading { padding: 1rem 1.125rem; }
+    .meta { margin-top: 0.375rem; color: var(--muted); }
+    .count { color: var(--late); font-weight: 600; }
+    .status { padding: 0 1.125rem 1rem; color: var(--muted); }
+    table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+    th, td { padding: 0.625rem 0.875rem; text-align: left; overflow-wrap: anywhere; }
+    th { color: var(--muted); background: var(--header); font-size: 0.75rem; }
+    td { border-top: 1px solid var(--line); }
+    th:first-child { width: 40%; }
+    th:nth-child(2) { width: 24%; }
+    th:last-child, td:last-child { text-align: right; }
+    .reference, .source { font-family: ui-monospace, monospace; }
+    .reference { font-weight: 600; }
+    button.reference {
+      padding: 0; border: 0; background: none; color: inherit; font-size: inherit;
+      text-align: left; text-decoration: underline; text-underline-offset: 3px;
+      overflow-wrap: anywhere; cursor: pointer;
+    }
+    button.reference:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+    .detail td { background: var(--header); text-align: left; }
+    .detail dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; }
+    .detail dt { color: var(--muted); }
+    .detail dd { margin: 0; }
+    .customer, .source { display: block; color: var(--muted); font-size: 0.75rem; }
+    .amount, .date { font-variant-numeric: tabular-nums; }
+    .amount { font-weight: 600; }
+    @media (max-width: 400px) {
+      th, td { padding-inline: 0.5rem; }
+      .heading { padding: 0.75rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="card" aria-labelledby="title">
+    <header class="heading">
+      <h1 id="title">Overdue invoices</h1>
+      <p class="meta" id="meta" hidden><span class="count" id="count"></span> · <span id="as-of"></span></p>
+    </header>
+    <p class="status" id="status" role="status">Waiting for invoice results…</p>
+    <table id="invoices" aria-labelledby="title" hidden>
+      <thead>
+        <tr><th scope="col">Invoice</th><th scope="col">Due</th><th scope="col">Amount</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </main>
+  <script type="module">
+    const host = window.parent;
+    const status = document.getElementById("status");
+    const meta = document.getElementById("meta");
+    const table = document.getElementById("invoices");
+    const rows = document.getElementById("rows");
+    const money = new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" });
+    const dates = new Intl.DateTimeFormat("en-MY", {
+      day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+    });
+    let initialized = false;
+    let hostOrigin = "*";
+    let canReadDetails = false;
+    let nextRequestId = 2;
+    let expanded;
+
+    function notify(method, params = {}) {
+      host.postMessage({ jsonrpc: "2.0", method, params }, hostOrigin);
+    }
+
+    function applyTheme(context) {
+      if (context?.theme === "light" || context?.theme === "dark") {
+        document.documentElement.dataset.theme = context.theme;
+      }
+    }
+
+    function text(node, className, value) {
+      const span = document.createElement("span");
+      span.className = className;
+      span.textContent = value;
+      node.append(span);
+    }
+
+    function isDate(value) {
+      return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+        Number.isFinite(Date.parse(value));
+    }
+
+    function isInvoice(row) {
+      return row && typeof row.reference === "string" &&
+        (typeof row.customer === "string" || row.customer === null) &&
+        isDate(row.due_date) && Number.isSafeInteger(row.amount_sen) &&
+        typeof row.source_reference === "string";
+    }
+
+    function closeDetail() {
+      if (!expanded) return;
+      clearTimeout(expanded.timer);
+      expanded.button.setAttribute("aria-expanded", "false");
+      expanded.row.remove();
+      expanded = undefined;
+    }
+
+    function toggleDetail(button, invoice) {
+      const alreadyOpen = expanded?.button === button;
+      closeDetail();
+      if (alreadyOpen) return;
+      const row = document.createElement("tr");
+      row.className = "detail";
+      button.closest("tr").after(row);
+      const cell = row.insertCell();
+      cell.colSpan = 3;
+      cell.setAttribute("aria-live", "polite");
+      cell.textContent = "Loading invoice details…";
+      button.setAttribute("aria-expanded", "true");
+      const id = nextRequestId++;
+      expanded = { id, row, cell, button, source: invoice.source_reference, timer: setTimeout(() => {
+        showDetail({ id, error: true });
+      }, 15000) };
+      host.postMessage({ jsonrpc: "2.0", id, method: "tools/call", params: {
+        name: "get_receivable_invoice", arguments: { source_reference: invoice.source_reference },
+      } }, hostOrigin);
+    }
+
+    function showDetail(message) {
+      if (!expanded || expanded.id !== message.id) return;
+      clearTimeout(expanded.timer);
+      expanded.id = null;
+      const data = message.result?.structuredContent;
+      const payment = { bank_matched: "Bank matched", marked_paid: "Marked paid", overdue: "Overdue", open: "Open" };
+      if (message.error || message.result?.isError || !data || data.source_reference !== expanded.source ||
+          !Object.hasOwn(payment, data.payment_status) || !isDate(data.as_of) ||
+          (data.issue_date != null && !isDate(data.issue_date)) || typeof data.approval_status !== "string") {
+        expanded.cell.textContent = "Couldn’t load invoice details. Close and reopen to retry.";
+        return;
+      }
+      const fields = document.createElement("dl");
+      for (const [label, value] of [
+        ["Source record", data.source_reference],
+        ["Payment", payment[data.payment_status]],
+        ["Approval", data.approval_status.replaceAll("_", " ")],
+        ["Issued", data.issue_date ? dates.format(new Date(data.issue_date)) : "Date not recorded"],
+        ["Checked", dates.format(new Date(data.as_of))],
+      ]) {
+        const term = document.createElement("dt");
+        const definition = document.createElement("dd");
+        term.textContent = label;
+        definition.textContent = value;
+        fields.append(term, definition);
+      }
+      expanded.cell.replaceChildren(fields);
+    }
+
+    function render(result) {
+      const data = result?.structuredContent;
+      closeDetail();
+      rows.replaceChildren();
+      table.hidden = true;
+      meta.hidden = true;
+      status.hidden = false;
+
+      if (result?.isError || !isDate(data?.as_of) ||
+          !Array.isArray(data.invoices) || !data.invoices.every(isInvoice)) {
+        status.textContent = "Couldn’t load invoices. Try asking Ask Jer again.";
+        return;
+      }
+      const count = data.invoices.length;
+      document.getElementById("count").textContent = count + " overdue";
+      document.getElementById("as-of").textContent = "As of " + dates.format(new Date(data.as_of));
+      meta.hidden = false;
+      if (!count) {
+        status.textContent = "No overdue customer invoices.";
+        return;
+      }
+      for (const invoice of data.invoices) {
+        const row = rows.insertRow();
+        const details = row.insertCell();
+        if (canReadDetails) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "reference";
+          button.textContent = invoice.reference;
+          button.setAttribute("aria-label", "Invoice details for " + invoice.reference);
+          button.setAttribute("aria-expanded", "false");
+          button.addEventListener("click", () => toggleDetail(button, invoice));
+          details.append(button);
+        } else {
+          text(details, "reference", invoice.reference);
+        }
+        text(details, "customer", invoice.customer || "Customer not recorded");
+        if (invoice.source_reference !== invoice.reference) {
+          text(details, "source", "Record " + invoice.source_reference);
+        }
+        text(row.insertCell(), "date", dates.format(new Date(invoice.due_date)));
+        text(row.insertCell(), "amount", money.format(invoice.amount_sen / 100));
+      }
+      status.hidden = true;
+      table.hidden = false;
+    }
+
+    window.addEventListener("message", (event) => {
+      if (event.source !== host || event.data?.jsonrpc !== "2.0") return;
+      const message = event.data;
+      if (!initialized && message.id === 1 && message.result?.protocolVersion === "2026-01-26") {
+        initialized = true;
+        canReadDetails = Boolean(message.result.hostCapabilities?.serverTools);
+        hostOrigin = event.origin !== "null" ? event.origin : "*";
+        applyTheme(message.result.hostContext);
+        notify("ui/notifications/initialized");
+        new ResizeObserver(() => {
+          notify("ui/notifications/size-changed", { height: Math.ceil(document.body.getBoundingClientRect().height) });
+        }).observe(document.body);
+      } else if (initialized && (hostOrigin === "*" || event.origin === hostOrigin)) {
+        if (typeof message.id === "number") showDetail(message);
+        if (message.method === "ui/notifications/tool-result") render(message.params);
+        if (message.method === "ui/notifications/host-context-changed") applyTheme(message.params);
+      }
+    });
+
+    host.postMessage({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "ui/initialize",
+      params: {
+        appInfo: { name: "Ask Jer overdue invoices", version: "0.1.0" },
+        appCapabilities: {},
+        protocolVersion: "2026-01-26",
+      },
+    }, "*");
+  </script>
+</body>
+</html>
