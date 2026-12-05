@@ -87,7 +87,7 @@ def _utc(at: datetime) -> datetime:
     return at.astimezone(timezone.utc)
 
 
-async def _ar_invoice(session: AsyncSession, seed: ArSeed, now: datetime) -> Transaction:
+async def seed_customer_invoice(session: AsyncSession, seed: ArSeed, now: datetime) -> Transaction:
     due = (now - timedelta(days=seed.due_days_ago)).date()
     issued = due - timedelta(days=ISSUE_TERMS_DAYS)
     issued_at = datetime.combine(issued, datetime.min.time(), tzinfo=now.tzinfo) + timedelta(hours=10)
@@ -185,7 +185,7 @@ async def seed(session: AsyncSession, now: datetime) -> dict[str, Any]:
 
     # 1 · customer invoices + their loops and history
     for item in AR_SEEDS:
-        txn = await _ar_invoice(session, item, now)
+        txn = await seed_customer_invoice(session, item, now)
         started = datetime.combine(txn.due_date, datetime.min.time(), tzinfo=now.tzinfo) + timedelta(days=1, hours=9)  # type: ignore[arg-type]
         fu, _ = await svc.ensure_follow_up(session, tab="ar_overdue", txn=txn, amount_sen=txn.amount_sen, now=now_utc, at=started, publish=False)
         for h in item.history:

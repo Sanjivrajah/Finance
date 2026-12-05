@@ -13,6 +13,7 @@ The transaction ledger uses FastAPI and Postgres. Receipt extraction requires an
 | Live capture and review | The local API handles files, typed notes and voice notes, as well as approvals, policy settings, original evidence, and the audit trail. |
 | Audit history | Search records or investigation runs by ID in **Audit & History**. Each bank reconciliation shows its version, trigger, new findings and related records or approvals. Export the selected timeline as CSV. Cancelled reminders include the approval and cancellation reason. |
 | Live intake and matching | Import a bank statement CSV from Capture. With the channel enabled, file evidence from Telegram or email through the same capture flow. The import runs matching and returns a reconciliation summary. |
+| Scheduled Tasks Studio | Describe or build a recurring overdue-invoice check, preview its results, activate it and inspect runs and linked reminder approvals. Schedules use the live API and Postgres. |
 | Live Follow-ups and Inbox | Review reminders, approve delivery, and undo sends within eight seconds. Read incoming mail and draft editable replies. |
 | Live Voice CFO | Open **Ask Finance** for a cash forecast, pending approvals, or a reminder draft. Confirm by voice, typing, or clicking the card. Scheduled reminders have an eight-second Undo window. |
 | Live Invoice Design | Save templates and drafts, preview branded PDFs, and send invoices with an eight-second Undo window. Invoice requests in **Ask Finance** require confirmation. |
@@ -33,6 +34,20 @@ Set `VOICE_PROVIDER=fake` on the API for typed Voice CFO sessions without creden
 Open [Finance](http://localhost:5173). Select **Capture** to add evidence or **Ask Finance** to open the assistant.
 
 For the live demo, follow [Local development](docs/local-development.md) to start Postgres, the API, and Vite and try Follow-ups, Inbox, and Invoice Design. Follow [Intake and approvals](docs/intake-and-approvals.md) to try a clean receipt, review an ambiguous total, and repeat a bank import using the [synthetic samples](samples/).
+
+## Try Scheduled Tasks Studio
+
+Start the migrated local API with deterministic providers and the Vite app as described in [Local development](docs/local-development.md). Keep the API running for scheduled work. In a synthetic workspace, run the following against the same database as the API to add a RM1,000 invoice that is 45 days overdue. The fixture is safe to run again.
+
+```bash
+(cd backend && uv run python -m backend.seed_studio)
+```
+
+1. Open **Scheduled Tasks Studio → New task**. Enter “Every Monday at 9 AM Kuala Lumpur time, list invoices overdue by more than 30 days and draft reminders.” You can also choose the operations in the step editor.
+2. Preview the next local runs and check the result for **DEMO-AR-001**. The preview reads the live ledger. Choose **Activate schedule**, then **Run now** to try the first run immediately.
+3. Open the run result and follow its approval link. Running again reuses an outstanding reminder. Use **Pause** to stop future scheduled runs while keeping drafts available for review.
+
+The first available operations check overdue customer invoices and draft reminders. Use fake mail for local trials. The scheduler checks due tasks about every ten seconds while idle. Set `STUDIO_WORKER_ENABLED=false` to exercise only manual runs.
 
 ## Documentation
 
