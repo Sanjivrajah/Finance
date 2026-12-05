@@ -122,11 +122,11 @@ export function TreasuryProjection(props: Props) {
         <header className="screen-header">
           <div>
             <div className="breadcrumb">Kopi &amp; Co · Cash</div>
-            <h1 className="screen-title">Treasury</h1>
+            <h1 className="screen-title">Cashflow</h1>
             <p className="screen-sub muted">Cash forecast weighted by how each customer actually pays, not just due dates.</p>
           </div>
           <div className="header-actions tr-header-controls">
-            <div className="segmented tr-mode-toggle" role="group" aria-label="Treasury view mode">
+            <div className="segmented tr-mode-toggle" role="group" aria-label="Cashflow view">
               <button type="button" aria-pressed="false" onClick={props.onSeeActuals}>Treasury balance</button>
               <button type="button" className="active" aria-pressed="true">Projection</button>
             </div>

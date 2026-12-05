@@ -218,7 +218,7 @@ def explain_variance(
     invoice: Artifact | None,
     bank_total_sen: int | None,
 ) -> str:
-    """Plain-English "Note from Susun AI" (deterministic; the LLM may rewrite it in openai mode)."""
+    """Plain-English "Note from let jer" (deterministic; the LLM may rewrite it in openai mode)."""
     who = counterparty or "The supplier"
     if invoice is None:
         return "I couldn't find the invoice for this payment yet."

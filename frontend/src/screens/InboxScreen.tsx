@@ -1,3 +1,4 @@
+import { SentInvoiceEmails } from './InvoiceActivity.tsx'
 import { useEffect, useState } from 'react'
 import {
   aiDraftNewEmail,
@@ -24,7 +25,8 @@ import {
   type MailStatus,
 } from '../api/client.ts'
 import { Icon } from '../components/Icon.tsx'
-import { InvoiceComposerModal } from '../components/InvoiceComposerModal.tsx'
+import { InvoiceComposerModal } from '../components/LiveInvoiceComposerModal.tsx'
+import { invoiceApiEnabled } from '../api/liveInvoices.ts'
 import type { PendingSend } from '../components/UndoToast.tsx'
 import { pendingFrom } from './followUpSend.ts'
 
@@ -456,6 +458,7 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
               )}
             </div>
           )}
+          {invoiceApiEnabled && (
           <button
             type="button"
             className="btn-secondary"
@@ -467,6 +470,7 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
           >
             <Icon name="plus" size={14} /> New invoice
           </button>
+          )}
           <button
             type="button"
             className="btn-primary"
@@ -481,6 +485,7 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
         </div>
       </header>
 
+      {invoiceApiEnabled && tab === 'sent' && <SentInvoiceEmails />}
       <div className="inbox-layout">
         {/* Left pane: thread list */}
         <section className="inbox-list-pane" aria-label="Email threads">
@@ -582,7 +587,7 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
               <div className="inbox-compose-head">
                 <div>
                   <h2 className="inbox-detail-title">New email</h2>
-                  <p className="muted small">Ask Susun AI to draft it for you, or write and send directly (8s Undo applies).</p>
+                  <p className="muted small">Ask Jer to draft it for you, or write and send directly (8s Undo applies).</p>
                 </div>
                 <button
                   type="button"
@@ -597,7 +602,7 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
               <div className="inbox-ai-bar">
                 <div className="inbox-ai-bar-head">
                   <Icon name="sparkle" size={14} className="inbox-ai-icon" />
-                  <strong>Ask Susun AI to draft</strong>
+                  <strong>Ask Jer to draft</strong>
                 </div>
                 <div className="inbox-ai-input-row">
                   <input
@@ -679,7 +684,7 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
                 <textarea
                   className="fu-draft-body"
                   rows={10}
-                  placeholder="Write your email here, or use Ask Susun AI above…"
+                  placeholder="Write your email here, or use Ask Jer above…"
                   value={composeForm.body}
                   onChange={(e) => {
                     setComposeForm((prev) => ({ ...prev, body: e.target.value }))
@@ -932,7 +937,7 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
                 <div className="inbox-ai-bar">
                   <div className="inbox-ai-bar-head">
                     <Icon name="sparkle" size={14} className="inbox-ai-icon" />
-                    <strong>Reply — ask Susun AI to draft, or type your own below</strong>
+                    <strong>Reply — ask Jer to draft, or type your own below</strong>
                   </div>
                   <div className="inbox-ai-input-row">
                     <input

@@ -172,7 +172,7 @@ def default_from_addr(settings: Settings | None = None) -> str:
         return s.mail_from.strip()
     if s.smtp_user.strip():
         return s.smtp_user.strip()
-    return "SusunAI <noreply@susunai.local>"
+    return "let jer <noreply@susunai.local>"
 
 
 def make_message_id(from_addr: str, tag: str) -> str:
@@ -184,7 +184,7 @@ def make_message_id(from_addr: str, tag: str) -> str:
 
 def _effective_body(email: OutboundEmail) -> str:
     if email.redirected and email.original_to:
-        banner = f"[SusunAI Demo Redirect — originally addressed to {email.original_to}]\n\n"
+        banner = f"[let jer Demo Redirect — originally addressed to {email.original_to}]\n\n"
         return banner + email.body
     return email.body
 
@@ -290,7 +290,7 @@ def render_email_html(
         "</div>"
         '<div style="padding:14px 26px;background:#F7F9FC;border-top:1px solid #ECEFF3;'
         'font-size:11.5px;color:#5B5F73;line-height:1.5;">'
-        f"Sent by {safe_company} via Susun AI · Reply directly to this email if you have any questions."
+        f"Sent by {safe_company} via let jer · Reply directly to this email if you have any questions."
         "</div>"
         "</div></body></html>"
     )
@@ -532,9 +532,11 @@ def get_mail() -> MailClient:
     if _client is not None:
         return _client
     s = get_settings()
-    provider = (s.mail_provider or "fake").strip().lower()
+    provider = (s.mail_provider or "disabled").strip().lower()
     if provider == "fake":
         _client = _fake
+    elif provider == "disabled":
+        _client = DisabledMail("Email delivery is not configured.")
     elif provider == "smtp":
         try:
             _client = SmtpMail(
@@ -569,8 +571,9 @@ def set_mail(client: MailClient | None) -> None:
 
 
 def is_fake_mail() -> bool:
-    return (get_settings().mail_provider or "fake").strip().lower() == "fake"
+    return (get_settings().mail_provider or "disabled").strip().lower() == "fake"
 
 
 def is_fake_inbound() -> bool:
-    return (get_settings().mail_inbound_provider or "fake").strip().lower() == "fake"
+    settings = get_settings()
+    return settings.mail_simulator_enabled and (settings.mail_inbound_provider or "disabled").strip().lower() == "fake"

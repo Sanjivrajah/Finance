@@ -8,7 +8,7 @@ export interface VoiceStatus {
 }
 
 const ACTIVITY_LABEL: Record<VoiceActivity, string> = {
-  idle: 'Ask Susun AI',
+  idle: 'Ask Jer',
   connecting: 'Connecting…',
   listening: 'Listening…',
   thinking: 'Thinking…',

@@ -376,7 +376,10 @@ async def _seed_item(session: AsyncSession, item: SeedItem, now: datetime) -> No
         on_date=on_date,
         window_days=window,
     )
-    facts = PolicyFacts(amount_sen=item.amount_sen, confidence=item.confidence, is_duplicate=dup is not None)
+    facts = PolicyFacts(
+        amount_sen=item.amount_sen, confidence=item.confidence,
+        is_duplicate=dup is not None, requires_owner_input=bool(item.alternatives_sen),
+    )
     decision = evaluate_policy(facts, rules=specs)
     outcome = await record_capture(
         session,
@@ -474,7 +477,7 @@ async def reset_demo(session: AsyncSession) -> dict[str, int]:
 
 async def _seed_brain(session: AsyncSession) -> dict[str, int]:
     """Slice 6a: the real Learner reads the seeded audit trail, exactly as it would live (proves replay works)."""
-    from susunai_agents.learner import Learner  # lazy: backend never imports agents at load
+    from finance_agents.learner import Learner  # lazy: backend never imports agents at load
 
     summary = await Learner().run(session, publish=False, commit=False, replay_times=True)
     return {"memories": len(summary.created) + len(summary.activated)}

@@ -41,7 +41,7 @@ async def import_bank_csv(
         discard_pending(session)
         await session.rollback()
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    summary = await auditor.audit(session)  # matches, compares and commits (publishing live events)
+    summary = await auditor.audit(session, trigger="bank_import")  # matches, compares and commits (publishing live events)
     chaser = await _chase_after_import(session)
     month = result.period_end[:7] if result.period_end else None
     listing = await ledger_view.list_ledger(session, month=month)
@@ -59,7 +59,7 @@ async def import_bank_csv(
 async def _chase_after_import(session: AsyncSession) -> dict[str, Any] | None:
     """Auditor → Chaser: new missing receipts get a follow-up; customer payments close theirs."""
     try:
-        from susunai_agents.orchestrator import Orchestrator  # lazy: backend never imports agents at load
+        from finance_agents.orchestrator import Orchestrator  # lazy: backend never imports agents at load
 
         out = await Orchestrator.from_settings().after_bank_import(session)
     except Exception:  # the import itself already succeeded

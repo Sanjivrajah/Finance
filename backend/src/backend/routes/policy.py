@@ -43,7 +43,7 @@ def settings_view(ws: WorkspaceSettings) -> dict[str, Any]:
 async def _workspace_or_404(session: AsyncSession) -> WorkspaceSettings:
     ws = await policy_store.get_workspace(session)
     if ws is None:
-        raise HTTPException(status_code=404, detail="Workspace not seeded yet — POST /api/demo/reset")
+        raise HTTPException(status_code=404, detail="Workspace unavailable. Run migrations and restart the API.")
     return ws
 
 
@@ -56,14 +56,14 @@ async def get_rules(session: AsyncSession = Depends(get_session)) -> dict[str, A
     return {
         "rules": [rule_view(r, counts.get(r.id, 0)) for r in rules],
         "fallback": {"tier": "amber", "label": "Anything else", "outcome": "Wait for owner"},
-        "simulation": policy_store.simulate(specs),
+        "simulation": await policy_store.simulate_history(session, specs),
         "settings": settings_view(ws),
     }
 
 
 @router.get("/policy/simulation")
 async def get_simulation(session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
-    return policy_store.simulate(await policy_store.load_rule_specs(session))
+    return await policy_store.simulate_history(session, await policy_store.load_rule_specs(session))
 
 
 class RuleUpdate(BaseModel):
@@ -109,7 +109,7 @@ async def update_rule(rule_id: int, body: RuleUpdate, session: AsyncSession = De
     await record_step(
         session,
         actor_type="human",
-        actor_name="Chuan Zhe",
+        actor_name=await policy_store.workspace_owner(session),
         step_title=f"You changed rule #{rule.order_index} {rule.name}",
         summary=("You " + " and ".join(changes) + ".") if changes else "No change.",
         details={"rule_id": rule.id, "before": before, "after": {"enabled": rule.enabled, "params": rule.params_json}},
@@ -119,7 +119,7 @@ async def update_rule(rule_id: int, body: RuleUpdate, session: AsyncSession = De
     counts = await policy_store.rule_counts_this_month(session)
     return {
         "rule": rule_view(rule, counts.get(rule.id, 0)),
-        "simulation": policy_store.simulate(await policy_store.load_rule_specs(session)),
+        "simulation": await policy_store.simulate_history(session, await policy_store.load_rule_specs(session)),
     }
 
 

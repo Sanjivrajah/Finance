@@ -137,7 +137,7 @@ async def test_invoice_pdf_schedule_undo_and_dispatch_closed_loop(client, sessio
 
 @pytest.mark.db
 async def test_voice_invoice_prepare_confirm_and_undo(session, frozen, mail_fake) -> None:
-    from susunai_agents.voice_cfo import VoiceCFO
+    from finance_agents.voice_cfo import VoiceCFO
 
     cfo = VoiceCFO.from_settings()
     sess = await cfo.start_session(session, now=frozen.now())

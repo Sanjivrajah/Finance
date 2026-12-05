@@ -56,10 +56,12 @@ async def _reconcile() -> None:
 
     if settings.chaser_loop_enabled:
         _start_one("chaser-dispatcher", dispatcher.run_forever)
-    if telegram_poll.should_poll():
-        _start_one("telegram-poll", telegram_poll.poll_forever)
+    from backend.telegram_intake import _prepare_polling, poll_telegram
+
+    if telegram_poll.should_poll() and await _prepare_polling():
+        _start_one("telegram-poll", poll_telegram)
     if mail_poll.should_poll():
-        _start_one("mail-poll", mail_poll.poll_forever)
+        _start_one("imap-poll", mail_poll.poll_forever)
 
 
 async def start_all() -> None:
@@ -90,5 +92,5 @@ def status() -> dict[str, bool]:
     return {
         "chaser_dispatcher": "chaser-dispatcher" in _tasks and not _tasks["chaser-dispatcher"].task.done(),
         "telegram_poll": "telegram-poll" in _tasks and not _tasks["telegram-poll"].task.done(),
-        "mail_poll": "mail-poll" in _tasks and not _tasks["mail-poll"].task.done(),
+        "mail_poll": "imap-poll" in _tasks and not _tasks["imap-poll"].task.done(),
     }

@@ -196,7 +196,7 @@ async def _import_and_match(session: AsyncSession, orchestrator: Any, data: byte
 
 
 async def _customer_payment(session: AsyncSession, *, orchestrator: Any, customer: str | None, now: datetime, **_: Any) -> dict[str, Any]:
-    from susunai_agents.voice_cfo import name_matches  # same tolerant name matching the Voice CFO uses
+    from finance_agents.voice_cfo import name_matches  # same tolerant name matching the Voice CFO uses
 
     want = (customer or "Kedai Maju").strip()
     stmt = select(FollowUp).where(

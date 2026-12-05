@@ -32,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models import Approval, FollowUp
 from backend.services import chaser as chaser_svc
-from susunai_agents.graphs import checkpoint, publish_node
+from finance_agents.graphs import checkpoint, publish_node
 
 log = logging.getLogger("susunai.graphs")
 

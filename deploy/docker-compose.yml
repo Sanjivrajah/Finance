@@ -1,26 +1,19 @@
-# Local Postgres 16 + pgvector (Slice 6: memories & knowledge embeddings) for SusunAI2 development.
-#   docker compose -f deploy/docker-compose.yml up -d
-# Switched from postgres:16-alpine: an existing alpine data dir keeps working, but its text indexes were built
-# with musl collation — run `REINDEX DATABASE susunai2;` once after switching (or reset the volume and reseed).
-name: susunai2-dev
-
 services:
   postgres:
     image: pgvector/pgvector:0.8.7-pg16
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: susunai2
-      TZ: UTC
+      POSTGRES_USER: finance
+      POSTGRES_PASSWORD: finance
+      POSTGRES_DB: finance
     ports:
-      - "127.0.0.1:5432:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
+      - "127.0.0.1:${FINANCE_POSTGRES_PORT:-5432}:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d susunai2"]
+      test: ["CMD-SHELL", "pg_isready -U finance -d finance"]
       interval: 2s
       timeout: 3s
-      retries: 30
+      retries: 15
+    volumes:
+      - finance_postgres:/var/lib/postgresql/data
 
 volumes:
-  pgdata:
+  finance_postgres:

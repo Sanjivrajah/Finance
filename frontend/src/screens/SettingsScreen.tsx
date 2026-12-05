@@ -1,3 +1,4 @@
+import { LocalServices } from '../components/LocalServices'
 import { useEffect, useMemo, useState } from 'react'
 import {
   fetchAppSettings,
@@ -14,10 +15,11 @@ import {
   type SettingsPatchPayload,
   type StaffChatEntry,
 } from '../api/client.ts'
+import { TelegramIntake } from './TelegramIntake.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { TabUnderline } from '../components/MotionPrimitives.tsx'
 
-export type SettingsTab = 'ai' | 'telegram' | 'email' | 'workspace'
+export type SettingsTab = 'ai' | 'telegram' | 'email' | 'workspace' | 'local-services'
 
 interface Props {
   tab: SettingsTab
@@ -26,6 +28,7 @@ interface Props {
   onChanged: () => void
   onToast: (message: string) => void
   onGoPolicy: () => void
+  onOpenAudit: (recordCode: string) => void
 }
 
 interface FormState {
@@ -91,6 +94,7 @@ const TABS: { key: SettingsTab; label: string }[] = [
   { key: 'telegram', label: 'Telegram' },
   { key: 'email', label: 'Email' },
   { key: 'workspace', label: 'Workspace & Automation' },
+  { key: 'local-services', label: 'Local services' },
 ]
 
 function formFromServer(data: AppSettingsResponse): FormState {
@@ -332,7 +336,7 @@ function TestFeedback({ result }: { result: ConnectionTestResult | null }) {
   )
 }
 
-export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToast, onGoPolicy }: Props) {
+export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToast, onGoPolicy, onOpenAudit }: Props) {
   const [data, setData] = useState<AppSettingsResponse | null>(null)
   const [form, setForm] = useState<FormState | null>(null)
   const [initial, setInitial] = useState<FormState | null>(null)
@@ -455,12 +459,13 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
         <div className="st-topbar">
           <header className="screen-header">
             <div>
-              <div className="breadcrumb">SusunAI · Configuration</div>
+              <div className="breadcrumb">let jer · Configuration</div>
               <h1 className="screen-title">Settings</h1>
             </div>
           </header>
         </div>
-        <div className="screen-loading muted">{error ? `Error: ${error}` : 'Loading settings…'}</div>
+        <div className="screen-loading muted">{error || 'Loading settings…'}</div>
+        {error && <LocalServices />}
       </div>
     )
   }
@@ -835,6 +840,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
         )}
 
         {/* ============================================================ TAB 2: TELEGRAM */}
+        {tab === 'telegram' && <TelegramIntake refreshKey={refreshKey} onOpenAudit={onOpenAudit} />}
         {tab === 'telegram' && (
           <div className="st-stack">
             <section className="st-card">
@@ -1331,6 +1337,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
         )}
 
         {/* ============================================================ TAB 4: WORKSPACE & AUTOMATION */}
+        {tab === 'local-services' && <LocalServices />}
         {tab === 'workspace' && (
           <div className="st-stack">
             <section className="st-card">
@@ -1440,13 +1447,13 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
                 <div>
                   <h2 className="st-card-title">Orchestrator Engine (Advanced)</h2>
                   <p className="st-card-sub">
-                    Persisted to <code className="mono-id">{data.env_file}</code>. Infrastructure variables like <code className="mono-id">DATABASE_URL</code> stay file-only.
+                    Saved to <code className="mono-id">{data.env_file}</code>. Worker settings take effect immediately.
                   </p>
                 </div>
               </div>
               <div className="st-grid">
                 <div className="st-field st-span-2">
-                  <label className="st-label">Finance Controller Engine</label>
+                  <label className="st-label">Finance controller engine</label>
                   <div className="segmented">
                     <button
                       type="button"

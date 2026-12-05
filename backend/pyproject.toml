@@ -1,33 +1,31 @@
 [project]
-name = "backend"
+name = "finance-backend"
 version = "0.1.0"
-description = "SusunAI2 FastAPI backend, services, policy gate, and SSE stream"
 requires-python = ">=3.12"
 dependencies = [
-    "alembic>=1.20.1",
-    "asyncpg>=0.32.0",
-    "fastapi>=0.165.0",
+    "alembic>=1.14",
+    "asyncpg>=0.30",
+    "fastapi>=0.115",
     "fpdf2>=2.8.0",
-    "httpx>=0.28.0",
     "openai-agents==0.26.0",
     "pgvector==0.5.1",
     "pydantic-settings>=2.16.3",
     "pypdf==7.2.0",
     "python-multipart>=0.0.20",
-    "sqlalchemy[asyncio]>=2.0",
+    "sqlalchemy[asyncio]>=2.0.36",
     "sse-starlette>=3.7.1",
-    "uvicorn[standard]>=0.54.0",
+    "uvicorn>=0.32",
 ]
 
 [build-system]
-requires = ["uv_build>=0.13.0,<0.14.0"]
+requires = ["uv_build>=0.11,<0.14"]
 build-backend = "uv_build"
 
+[tool.uv.build-backend]
+module-name = "backend"
+
 [dependency-groups]
-dev = [
-    "pytest>=9.2.0",
-    "pytest-asyncio>=1.5.0",
-]
+dev = ["httpx>=0.28", "pytest>=8.3", "pytest-asyncio>=1.5.0"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -35,6 +33,7 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 filterwarnings = ["ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning:langsmith"]
-markers = [
-    "db: requires local Postgres 16 (docker compose -f deploy/docker-compose.yml up -d)",
-]
+markers = ["db: requires local Postgres 16"]
+
+[tool.vercel]
+entrypoint = "src.backend.app:app"

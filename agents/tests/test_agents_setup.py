@@ -5,8 +5,8 @@ from __future__ import annotations
 import importlib
 
 from backend.core.policy import PolicyFacts
-from susunai_agents import AGENT_ROSTER
-from susunai_agents.orchestrator import propose_with_policy
+from finance_agents import AGENT_ROSTER
+from finance_agents.orchestrator import propose_with_policy
 
 
 def test_openai_agents_sdk_not_shadowed() -> None:

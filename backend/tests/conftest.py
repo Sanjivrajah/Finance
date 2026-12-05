@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import os
+
 from backend.testing import configure_test_env, prepare_test_database
 
 configure_test_env()  # must run before backend.config settings are first read
+os.environ["TELEGRAM_SIMULATOR_ENABLED"] = "true"
+os.environ["MAIL_SIMULATOR_ENABLED"] = "true"
 
 from collections.abc import AsyncIterator  # noqa: E402
 
@@ -36,10 +40,17 @@ async def seeded(migrated_db: None) -> dict[str, int]:
 
 
 @pytest.fixture
-async def client(seeded: dict[str, int]) -> AsyncIterator[httpx.AsyncClient]:
+async def client(seeded: dict[str, int], request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx.AsyncClient]:
+    if request.node.path.name == "test_invoices.py":
+        monkeypatch.setenv("FINANCE_INVOICE_WORKER", "1")
+    monkeypatch.setenv("FINANCE_LOCAL_ADMIN", "true")
+    from backend.config import get_settings
+    get_settings.cache_clear()
     app = create_app()
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost") as c:
         yield c
+    get_settings.cache_clear()
 
 
 @pytest.fixture

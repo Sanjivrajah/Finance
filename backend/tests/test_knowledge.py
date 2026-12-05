@@ -63,7 +63,7 @@ def test_uploads_read_text_layers_and_refuse_scans() -> None:
 
 
 def test_best_sentence_uses_the_section_heading_and_prefers_figures() -> None:
-    text = "Staff send a photo of the receipt within 48 hours.\nSend it to the Susun AI Telegram bot."
+    text = "Staff send a photo of the receipt within 48 hours.\nSend it to the let jer Telegram bot."
     assert kb.best_sentence(text, "How long do staff have to send a receipt?", heading="SOP › The rule").startswith("Staff send")
     assert kb.best_sentence("Deliveries Monday.\n30-day terms from the invoice date.", "payment terms",
                             heading="Ayam Segar › Payment terms") == "30-day terms from the invoice date."  # fmt: skip

@@ -1,6 +1,6 @@
 # Slice 6 — Company Brain: Knowledge Base, Memory, Learning Loop & Graph Orchestration
 
-**Goal:** Susun AI knows the business it works for and gets better with every owner decision. A company
+**Goal:** let jer knows the business it works for and gets better with every owner decision. A company
 knowledge base and a long-term memory feed the right context into every agent call. A **Learner** turns the
 owner's corrections, edits and rejections into memories you can inspect and that cite the audit events they came
 from. The Finance Controller moves to an explicit **LangGraph** graph with human-in-the-loop interrupts. **A2A is
@@ -98,7 +98,7 @@ before the next starts.
 > - The seeded Econsave receipt is SA-0396 (approvals decided 16 → 17, items 10 → 11). The new sample is
 >   `samples/econsave-receipt-dec.pdf`.
 
-**Goal:** The owner corrects Susun AI twice. The third time, it gets it right on its own, and the Audit trail shows
+**Goal:** The owner corrects let jer twice. The third time, it gets it right on its own, and the Audit trail shows
 which memory it used and where that memory came from.
 
 - [ ] **Infra:**
@@ -151,7 +151,7 @@ which memory it used and where that memory came from.
     or voice decisions, schedule `learner_run()` as a background task in its own session (like `treasury_check`).
     The existing periodic loop also calls it. A Postgres advisory lock prevents concurrent runs.
 - [ ] **Agents:**
-  - **`susunai_agents/learner.py`:**
+  - **`finance_agents/learner.py`:**
     - Reads human audit events after the cursor and runs the deterministic distillers below.
     - Writes memories and evidence, plus an audit step `Learner · "Learned: …"` with `actor_type='agent'`.
     - Advances the cursor.
@@ -167,7 +167,7 @@ which memory it used and where that memory came from.
     | `reject` with reason on a message | `message_rejection` | `person:<recipient> / preference` → the reason |
     | Undo-send, override, plain approve | — | Ignored in 6a (ambiguous). Plain approves feed 6d |
 
-  - **`susunai_agents/context.py`:**
+  - **`finance_agents/context.py`:**
     - `ContextBuilder.build(session, purpose, counterparty=None, person=None, text=None)` returns `AgentContext`:
       - fields: `company_profile`, `memories`, `kb_snippets` (empty until 6b), `similar_records`, `rules_summary`
       - methods: `.to_prompt()` (the delimited reference block, with a token budget) and `.citations`
@@ -178,7 +178,7 @@ which memory it used and where that memory came from.
       - An active `category` memory sets the category.
       - `extracted_json.memory_applied` records both.
     - OpenAI mode also puts the context in the prompt.
-    - If anything was used: audit step *"Used what Susun AI knows"* with `details.memory_ids`.
+    - If anything was used: audit step *"Used what let jer knows"* with `details.memory_ids`.
   - **Chaser:**
     - The drafter payload includes `person:` and `counterparty:` memories.
     - `FakeDrafter` respects a `language` memory: the BM template for that recipient. This is a deterministic,
@@ -192,13 +192,13 @@ which memory it used and where that memory came from.
   - Add a fake extractor profile `econsave-dec` with a new ref and amount, so a second Econsave receipt is not a
     duplicate.
 - [ ] **UI:**
-  - New nav item **Knowledge** (`NavKey` `knowledge`), tab **What Susun AI knows**:
+  - New nav item **Knowledge** (`NavKey` `knowledge`), tab **What let jer knows**:
     - memories grouped by subject
     - status chip (Learning · 1 of 2 / Active / Archived) and an evidence count
     - "Learned from SA-0431, SA-0433" links that open the Audit trail
     - Confirm / Edit / Forget actions
     - "Add a fact" form
-  - Approvals and Follow-up drawers: a small "Used what Susun AI knows" chip listing the memories applied.
+  - Approvals and Follow-up drawers: a small "Used what let jer knows" chip listing the memories applied.
   - Agent activity: "Learned: …" rows. Uses `tokens.css` variables and `screens.css` primitives only.
 - [ ] **E2E check:**
   - Upload `econsave-faded-receipt.pdf`, then `edit_approve` the category to "Kopi ingredients". The Learner
@@ -232,7 +232,7 @@ which memory it used and where that memory came from.
 >   or confidence.
 > - Voice: `search_company_knowledge` also returns owner-told facts ("You also told me: …") and `ui.sources` for the
 >   pill. `remember_fact` refuses statements that would change approvals ("always approve…", "don't need checking").
->   A spoken yes writes "You confirmed it by voice"; a click writes "You taught Susun AI something".
+>   A spoken yes writes "You confirmed it by voice"; a click writes "You taught let jer something".
 > - Seed docs are fixtures (`source='seed'`, no audit rows), seeded before the ledger and follow-ups so the seeded
 >   notes cite them. Kedai Maju's terms don't claim "pays ~12 days late", because the seeded habit says on time.
 > - Samples: `samples/econsave-price-list-dec-2026.pdf` (text layer) and `samples/scanned-supplier-terms.pdf`
@@ -359,7 +359,7 @@ SOPs. Answers cite their source.
 >   dependency); the Mermaid text sits behind "Show the graphs as Mermaid". `GET /api/health` reports
 >   `orchestrator_engine`.
 > - Test totals: backend 373, agents 198 (counting each parity-gated test once per engine). Run the two suites one
->   after the other: they share the local `susunai2_test` DB and deadlock if run in parallel. In CI each job has its
+>   after the other: they share the local `finance_receipt_test` DB and deadlock if run in parallel. In CI each job has its
 >   own Postgres.
 > - **E2E (Dec 4, 2026, fake mode, isolated :8010 / :5174, headless Chrome, 28 checks):**
 >   - The panel renders both lanes.
@@ -380,7 +380,7 @@ human-in-the-loop interrupt that survives restarts. Behaviour matches the curren
     psycopg 3 next to asyncpg, and only the checkpointer uses it.
   - Model calls stay on the OpenAI Agents SDK inside nodes. We do **not** add LangChain model wrappers.
 - [ ] **Setting:** `ORCHESTRATOR_ENGINE=python|langgraph` (default `python` until parity passes).
-- [ ] **Capture graph** (`susunai_agents/graphs/capture.py`, no checkpointer, runs in-request):
+- [ ] **Capture graph** (`finance_agents/graphs/capture.py`, no checkpointer, runs in-request):
   - Nodes: `collect → route → audit → chase → treasury → learn`.
   - `route` sends quotations and refusals to `END` and the rest onward.
   - Each node keeps today's semantics: a failure in audit, chase or treasury is logged and the graph continues;
@@ -401,7 +401,7 @@ human-in-the-loop interrupt that survives restarts. Behaviour matches the curren
   - Checkpointer tables come from `AsyncPostgresSaver.setup()` at lifespan start, and only when the engine is
     `langgraph`. Tests use `InMemorySaver`.
 - [ ] **Backend:** `GET /api/agents/graph` returns Mermaid for both graphs (`get_graph().draw_mermaid()`).
-- [ ] **UI:** Mission Control has a small "How Susun AI works" panel that renders the graph, with the live node
+- [ ] **UI:** Mission Control has a small "How let jer works" panel that renders the graph, with the live node
   highlighted from `agent.step` SSE.
 - [ ] **Parity gate:**
   - The existing orchestrator, Chaser, Telegram, voice and demo-inject tests are parametrised over both engines,
@@ -416,7 +416,7 @@ human-in-the-loop interrupt that survives restarts. Behaviour matches the curren
 
 ### Slice 6d — Policy suggestions from approval patterns (optional, last)
 
-**Goal:** Susun AI notices routine approvals and *proposes* a threshold change. It never applies one itself.
+**Goal:** let jer notices routine approvals and *proposes* a threshold change. It never applies one itself.
 
 - [ ] The Learner's `approval_pattern` distiller looks for ≥ 10 consecutive unedited approvals of Amber items
   that only matched the fail-safe or rule #6's amount cap, within one category, with no rejections. It then queues
@@ -463,7 +463,7 @@ ORCHESTRATOR_ENGINE=langgraph       # langgraph | python (6c; default flipped af
 
 ## 7. Explicitly out of scope
 
-- **A2A between SusunAI's own agents.** They share one process, one database and one `AsyncSession`. A protocol
+- **A2A between let jer's own agents.** They share one process, one database and one `AsyncSession`. A protocol
   hop would add serialization, auth and network failure modes and lose transactional consistency, for no benefit.
   An **external A2A facade** (Agent Card + read-only skills, after auth) lives in `docs/FUTURE-SCALING.md`
   Phase E.

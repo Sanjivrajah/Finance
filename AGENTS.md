@@ -1,54 +1,52 @@
-# Repository Agent Contract — SusunAI2
+# let jer repository guide
 
-This repository is built **feature-by-feature using vertical slices** so every capability is runnable and testable end-to-end (DB → Backend API → AI Agent → React UI) on a laptop before moving to the next slice.
+## Scope and workflow
 
-## 1. Read First
-Before planning or editing code, read:
-- `docs/PLAN.md` — Product goal, 5-agent design, 8-table schema, and Slices 0–5.
-- `docs/DESIGN.md` — Visual tokens, typography, logo rules, and screen reference (`images/`).
-- `specs/00-slice-roadmap.md` — Current slice status and acceptance criteria.
-- `docs/FUTURE-SCALING.md` — What is **intentionally deferred** (do NOT build these in v1 unless explicitly requested).
+- Read the Jira ticket and its acceptance criteria before editing. Start with [Architecture](docs/architecture.md) for package boundaries, [Local development](docs/local-development.md) for setup and checks, and [Intake and approvals](docs/intake-and-approvals.md) for the live capture flow.
+- Build one vertical slice at a time. A slice includes the migration, backend service and API, agent behavior, UI, and tests it needs to run end to end. Add or update a synthetic demo fixture when the flow needs one.
+- Use **let jer** as the product name and **Ask Jer** for the assistant.
+- Keep the initial build local-first. Defer MyInvois, enterprise approval chains, and production infrastructure unless the ticket explicitly includes them.
+- Read [AWS.md](AWS.md) before working on AWS. The Finance repository instructions take precedence.
 
-## 2. Core Engineering Rules
+## Git and Jira
 
-### Vertical Slices, Not Horizontal Waterfalls
-- Build **one slice end-to-end** (schema + service + API + agent + UI + tests) and verify it in the browser before starting the next slice.
-- **Keep v1 lean:** Do NOT add LHDN/MyInvois tax compliance, RBAC multi-step approval chains, PII crypto-shredding vaults, custom `SKIP LOCKED` job queues, plugin registries, or AWS Terraform until the local vertical slices work. Those live in `docs/FUTURE-SCALING.md`.
+Track work in Jira project `OH` on [Jira board 35](https://forge-testing-jt.atlassian.net/jira/software/projects/OH/boards/35). Branch from `main` using `<type>/OH-<number>`. Use a lowercase branch type, uppercase `OH`, and the number from your assigned ticket. The table shows the supported branch types.
 
-### Clean Monorepo Boundaries
-- `backend/` owns: FastAPI routes (`/api/*`), SQLAlchemy models & Alembic migrations, domain services (`ledger`, `matcher`, `chaser`, `treasury`), the `PolicyGate` (Green/Amber/Red), `audit_events`, and SSE streaming.
-- `agents/` (`susunai_agents`) owns: OpenAI Agents SDK prompts, orchestrator, specialist agents (`collector`, `auditor`, `chaser`, `treasury`, `voice_cfo`), and tool wrappers.
-  - `agents` imports `backend` services directly (no plugin registry ceremony).
-  - `backend` never imports `susunai_agents` at module import time except at thin dispatch entrypoints (or dependency injection) to avoid circular imports.
-  - Note: package import name is `susunai_agents` because the OpenAI Agents SDK owns the module name `agents`.
-- `ios/` owns: the SwiftUI companion app (iOS 26+, Liquid Glass) calling `/api/*` only. Design rules: `.agents/skills/susunai-ios/`.
-- `frontend/` owns: React 19 + TypeScript + Vite UI calling `/api/*` only (Vite proxies `/api` → `http://localhost:8000`).
-  - Always use CSS variables from `frontend/src/styles/tokens.css` — never hard-code random hex colors.
-  - Light theme only; RM amounts use Inter with `font-variant-numeric: tabular-nums` (`.mono-num`), record IDs (`SA-0412`) use JetBrains Mono (`.mono-id`).
-  - V2 look (from SusunAI1 `ui/hans-ui-2`): shared primitives in `screens/screens.css`, per-screen overrides in `screens/<screen>.css` (imported after it in `App.tsx`), Hans's `sa-*` classes in `styles/app-shell.css` + `styles/app-views.css`.
+| Branch | Use |
+| --- | --- |
+| `feature/OH-123` | New or expanded product functionality |
+| `bugfix/OH-124` | A defect or regression |
+| `hotfix/OH-125` | An urgent fix to the current release |
+| `docs/OH-126` | Documentation-only changes |
+| `refactor/OH-127` | Code restructuring that preserves behavior |
+| `chore/OH-128` | Setup, tooling, dependencies, or CI |
+| `test/OH-129` | Test-only changes |
 
-### Domain Invariants (Non-Negotiable Even in v1)
-1. **Money in integer sen:** Store MYR amounts as integer `amount_sen` (never float).
-2. **Policy Gate for mutations & external messages:** Agents read freely, but business mutations and external messages pass through `PolicyGate` (`red` = hold & explain, `amber` = wait for owner approval, `green` = auto-post).
-3. **Audit trail on every step:** Every capture, agent step, policy decision, and human/voice approval writes an append-only row to `audit_events` and emits an SSE live event.
-4. **Offline-testable:** Every agent & external integration (OpenAI, Telegram) must have a deterministic fake/mock mode so `pytest` passes offline with no API keys.
+- Keep each branch and pull request focused on its Jira ticket. Use small commits with an imperative summary, for example `OH-123 Add receipt capture endpoint`.
+- Open a pull request into `main` with the Jira link, a short summary, and the checks you ran. Include a screenshot or demo steps for user-facing changes.
+- Commit dependency lockfiles with dependency changes. Keep secrets, local environment files, real financial data, database dumps, and generated build output out of Git.
 
-## 3. Verification Gates (Run Before Reporting Done)
-Run checks for every touched package before finishing a task:
+## Coding conventions
+
+- **Backend** (`backend/`): Own FastAPI routes under `/api/*`, SQLAlchemy models, Alembic migrations, domain services, the Policy Gate, audit events, and SSE. Keep route handlers thin and put business rules in services. Apply new schema changes through Alembic revisions.
+- **Agents** (`agents/`): Keep prompts, orchestration, specialists, and tool wrappers in the agents package. Agents call backend services directly. Wire agents into the backend through dispatch entry points or dependency injection to avoid circular imports.
+- **Web** (`frontend/`): Use React, TypeScript, and Vite. Access business data through `/api/*`. Use shared CSS tokens and primitives. Use tabular figures for RM amounts and monospace for record IDs.
+  - Use the [let jer web skill](.agents/skills/susunai-web/SKILL.md) for visual design, components, navigation, and owner-facing copy.
+  - The web app defaults to the live API. When wiring a slice to the backend, check the route registration and the frontend transport for every request in the flow. Update the [README](README.md) when a screen's data source changes.
+- **iOS** (`ios/`, once added): Keep SwiftUI views and presentation state in the app. Use the same backend API for access and business rules. Follow the repository's iOS design guidance once it is present.
+- **Money**: Store and calculate MYR amounts as integer sen (`amount_sen`). Format amounts as RM at the display boundary.
+- **Financial actions**: Route agent-initiated mutations and external messages through the Policy Gate. Green may auto-post, Amber requires explicit owner approval, and Red holds the action with a reason. External messages require owner approval. Use the same controls across web, Telegram, and voice.
+- **Audit and retries**: Append an `audit_events` row and emit an SSE event for captures, agent steps, policy decisions, and approvals. Preserve idempotency for imports, approvals, and sends.
+- **Offline verification**: Give model calls and external integrations deterministic fakes. Keep default local tests independent of credentials and real recipients.
+
+## Verification
+
+Run the package checks from the repository root after the final edit. Start the Compose Postgres service before running the Python suites so database-backed checks run against their dedicated test database.
 
 ```bash
-# Backend
-cd backend && uv run pytest
-
-# Agents
-cd agents && uv run pytest
-
-# Frontend
-cd frontend && npm run lint && npm run build
-
-# iOS (when ios/ is touched) — load the `susunai-ios` + `liquid-glass` skills first
-cd ios && python3 ../.agents/skills/liquid-glass/scripts/check_glass.py SusunAI --target 26.0 \
-  && xcodebuild -project SusunAI.xcodeproj -scheme SusunAI -destination 'platform=iOS Simulator,name=iPhone 17' test
+(cd backend && uv run pytest)
+(cd agents && uv run pytest)
+(cd frontend && npm run lint && npm run build)
 ```
 
-Never report checks as passing without running them after your final edit.
+For a user-facing slice, exercise one representative flow through the browser with local demo data. For iOS changes, run the glass checks if present and run the app's Xcode test scheme on a supported simulator. Report any skipped tests or checks you could not run in the pull request.

@@ -14,13 +14,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.channels import mail_poll
-from backend.channels.mail import MailError, get_mail
+from backend.channels.mail import MailError, OutboundEmail, get_mail
 from backend.channels.telegram import BotApiTelegram, TelegramError, get_telegram
 from backend.config import get_settings
 from backend.db import get_session
 from backend.routes.agent_deps import treasury_check
 from backend.services import knowledge, policy_store, settings_store
-from backend.services.audit import commit_and_publish, record_step
+from backend.services.audit import commit_and_publish, queue_event, record_step
 
 router = APIRouter(tags=["settings"])
 
@@ -218,6 +218,7 @@ async def update_all_settings(
             summary=f"Saved {len(changed_names)} setting{'s' if len(changed_names) != 1 else ''}: {preview}.",
             details={"changes": all_diff},
         )
+        queue_event(session, "settings.updated", agent="Owner", summary="Updated app settings")
         await commit_and_publish(session)
         if "safety_buffer_sen" in ws_diff:
             background.add_task(treasury_check)
@@ -319,7 +320,7 @@ async def test_telegram_connection(body: TestTelegramRequest | None = None) -> d
                 }
             await client.send_message(
                 owner_chat,
-                f"SusunAI test message: @{username} is connected and ready.",
+                f"let jer test message: @{username} is connected and ready.",
             )
             return {
                 "ok": True,
@@ -363,12 +364,12 @@ async def test_email_connection(body: TestEmailRequest | None = None) -> dict[st
         if not target:
             return {"ok": False, "mode": provider, "message": "Provide a test recipient email (or set Redirect To / SMTP User)."}
         try:
-            res = await get_mail().send_email(
-                to_email=target,
-                subject="SusunAI · Email connection test",
-                body_text="Your SusunAI outbound email configuration is working.",
-                body_html="<p>Your <strong>SusunAI</strong> outbound email configuration is working.</p>",
-            )
+            res = await get_mail().send(OutboundEmail(
+                to=target,
+                subject="let jer · Email connection test",
+                body="Your let jer outbound email configuration is working.",
+                html_body="<p>Your <strong>let jer</strong> outbound email configuration is working.</p>",
+            ))
             return {
                 "ok": True,
                 "mode": provider,

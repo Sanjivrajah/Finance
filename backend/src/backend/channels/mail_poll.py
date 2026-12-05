@@ -4,7 +4,7 @@ Mirrors ``telegram_poll.py``:
 * Started only when ``MAIL_INBOUND_PROVIDER=imap`` and IMAP credentials are configured.
 * Works directly with Hostinger Email (``imap.hostinger.com:993``) or Gmail with zero webhooks/ngrok.
 * Deduplicates via ``email_messages.message_id`` (not just the IMAP ``\\Seen`` flag), so even if you
-  peek at the inbox in webmail, SusunAI still picks up recent replies once and only once.
+  peek at the inbox in webmail, let jer still picks up recent replies once and only once.
 """
 
 from __future__ import annotations

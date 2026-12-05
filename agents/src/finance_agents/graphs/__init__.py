@@ -1,4 +1,4 @@
-"""Finance Controller graphs (Slice 6c): the same pipeline as :class:`~susunai_agents.orchestrator.Orchestrator`, as
+"""Finance Controller graphs (Slice 6c): the same pipeline as :class:`~finance_agents.orchestrator.Orchestrator`, as
 explicit LangGraph graphs you can inspect.
 
 * :mod:`.capture` — ``collect → (route) → audit → chase → treasury``. No checkpointer: it runs inside the request.
@@ -40,7 +40,7 @@ def publish_node(graph: str, node: str, *, agent: str, summary: str, **data: Any
 
 def describe() -> dict[str, Any]:
     """Both graphs for ``GET /api/agents/graph``: Mermaid (``draw_mermaid``) plus nodes / edges for the UI."""
-    from susunai_agents.graphs import capture, checkpoint, follow_up
+    from finance_agents.graphs import capture, checkpoint, follow_up
 
     return {
         "engine": engine(),

@@ -28,7 +28,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.config import Settings, get_settings
-from susunai_agents.models import model_settings
+from finance_agents.models import model_settings
 from backend.core import clock
 from backend.core.events import event_bus
 from backend.models import DEFAULT_WORKSPACE_ID, Approval, Document, FollowUp, Transaction
@@ -36,9 +36,9 @@ from backend.services import chaser as svc
 from backend.services import memory as mem_svc
 from backend.services import policy_store
 from backend.services.audit import commit_and_publish, discard_pending, record_step
-from susunai_agents import graphs
-from susunai_agents.context import ContextBuilder, safe_reference
-from susunai_agents.grounding import ungrounded
+from finance_agents import graphs
+from finance_agents.context import ContextBuilder, safe_reference
+from finance_agents.grounding import ungrounded
 
 log = logging.getLogger("susunai.chaser")
 
@@ -596,7 +596,7 @@ class ChaserAgent:
             return await self._write_draft(session, fu, now=now, at=at, publish=publish, summary=summary, prepared=prepared)
 
         if at is None and graphs.uses_graph():
-            from susunai_agents.graphs import follow_up
+            from finance_agents.graphs import follow_up
 
             approval = await follow_up.open_cycle(session, fu.id, draft=write, publish=publish)
             if approval is None:  # pragma: no cover - the draft node always returns the approval it wrote
@@ -973,7 +973,7 @@ class ChaserAgent:
         )
         await session.flush()
         if graphs.uses_graph():  # Slice 6c: the reply draft waits for the owner in the follow-up graph
-            from susunai_agents.graphs import follow_up
+            from finance_agents.graphs import follow_up
 
             await follow_up.open_cycle(session, fu.id, approval_id=approval.id)
         return {

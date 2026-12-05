@@ -19,7 +19,7 @@ from backend.models import AuditEvent, WorkspaceSettings
 def isolated_env(tmp_path: Path) -> Iterator[Path]:
     """Point settings_store at a temp .env and restore os.environ + cache afterward."""
     env_file = tmp_path / ".env"
-    env_file.write_text("# SusunAI test config\nMODEL_PROVIDER=fake\nOPENAI_MODEL_DEFAULT=gpt-6-luna\n", encoding="utf-8")
+    env_file.write_text("# let jer test config\nMODEL_PROVIDER=fake\nOPENAI_MODEL_DEFAULT=gpt-6-luna\n", encoding="utf-8")
     snapshot = dict(os.environ)
     set_env_file_override(env_file)
     try:
@@ -86,7 +86,7 @@ async def test_put_settings_persists_env_reloads_live_and_redacts_audit(
 
     # .env file preserved comment and wrote keys
     env_text = isolated_env.read_text(encoding="utf-8")
-    assert "# SusunAI test config" in env_text
+    assert "# let jer test config" in env_text
     assert "OPENAI_MODEL_DEFAULT=gpt-6-sol" in env_text
     assert "OPENAI_LIVE_SERVICE_TIER=priority" in env_text
     assert "TELEGRAM_STAFF_CHAT_IDS=111222:Aisyah,333444:Ravi" in env_text
@@ -128,3 +128,19 @@ async def test_connection_tests_and_reindex_offline(client: httpx.AsyncClient, i
     reindex = await client.post("/api/settings/brain/reindex")
     assert reindex.status_code == 200
     assert reindex.json()["ok"] is True
+
+
+@pytest.mark.parametrize("path", ["/api/settings", "/api/demo/reset"])
+async def test_local_controls_require_loopback_without_forwarding(client, path):
+    call = client.get if path.endswith("settings") else client.post
+    for headers in ({"Host": "finance.example.test"}, {"Origin": "https://outside.example.test"},
+                    {"X-Forwarded-For": "192.0.2.1"}):
+        assert (await call(path, headers=headers)).status_code == 404
+
+
+async def test_send_connection_check_uses_mail_adapter(client, monkeypatch, mail_fake):
+    monkeypatch.setattr(get_settings(), "mail_provider", "smtp")
+    monkeypatch.setattr("backend.routes.settings.get_mail", lambda: mail_fake)
+    response = await client.post("/api/settings/test/email", json={"send_test": True, "to_email": "owner@example.test"})
+    assert response.json()["ok"] is True
+    assert mail_fake.outbox[-1].subject == "let jer · Email connection test"

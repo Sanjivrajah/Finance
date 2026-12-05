@@ -1,8 +1,8 @@
-# SusunAI2 — Master Product, Architecture & Slice Plan
+# let jer — Master Product, Architecture & Slice Plan
 
 ## 1. Product Vision & Core Problem
 
-**SusunAI** (*susun* = organize/arrange) is an **autonomous, multi-agent AI Finance Back-Office** built for **Malaysian SMEs** (owners/admins with no finance team).
+**let jer** is an **autonomous, multi-agent AI Finance Back-Office** built for **Malaysian SMEs** (owners/admins with no finance team).
 
 ### The Problem
 1. **Chat-to-Spreadsheet Chaos:** Quotations, supplier invoices, thermal receipts, and DuitNow QR slips arrive scattered across Telegram, Email, and paper — forcing owners to manually re-key everything into fragile spreadsheets.
@@ -13,7 +13,7 @@
 ### The One Goal
 > **Every ringgit that enters or leaves the bank has proof, a match, and a next step before month-end — without the owner chasing anyone.**
 
-Two headline metrics prove SusunAI is working:
+Two headline metrics prove let jer is working:
 1. **Proof Coverage / Handled Rate:** Share of bank transactions & expenses matched to source proof (and % auto-handled without owner intervention).
 2. **Cash Runway vs. Safety Buffer:** 14/30/60-day projected cash against commitments (Payroll, Rent, EPF/SOCSO) with actionable AR chases that close the gap.
 
@@ -48,7 +48,7 @@ Every agent write or external message passes through the **Policy Gate** (`backe
    - `#2 3-way totals disagree`: invoice total differs from bank or quotation by more than `RM 1`.
 2. **Amber — Wait for Owner (`needs_approval`)**
    - `#3 Big amounts`: amount is over `RM 2,000`.
-   - `#4 Talking to outsiders`: SusunAI wants to message a customer or supplier.
+   - `#4 Talking to outsiders`: let jer wants to message a customer or supplier.
    - `#5 Price creep`: unit price is above quotation by `> 10%`.
 3. **Green — Automatic (`auto_posted`)**
    - `#6 Confident & small`: extraction confidence `≥ 92%` and amount `< RM 200`.
@@ -81,18 +81,18 @@ Each slice delivers **Schema → Backend API → Agent → Matching UI Screen �
 
 | Slice | Goal | Screens Lit Up | Agents Active |
 | :--- | :--- | :--- | :--- |
-| **Slice 0** | Monorepo walking skeleton + Postgres + branded React shell + navigation + seed health check | App Shell + Sidebar + `+ Add something` + `Ask Susun AI ⌘J` | — |
-| **Slice 1** | Receipt / Invoice / DuitNow / Text / Voice-note capture → extraction → 6-rule Policy Gate → Approvals drawer + Audit trail + Policy rules | **Approvals**, **Audit & Policy** | **Collector** |
+| **Slice 0** | Monorepo walking skeleton + Postgres + branded React shell + navigation + seed health check | App Shell + Sidebar + `+ Add something` + `Ask Jer ⌘J` | — |
+| **Slice 1** | Receipt / Invoice / DuitNow / Text / Voice-note capture → extraction → 6-rule Policy Gate → Approvals drawer + Audit trail + Policy rules | **Approvals**, **Audit & History** | **Collector** |
 | **Slice 2** | Bank CSV import + 3-way matching (`Quotation ↔ Invoice ↔ Bank slip`), duplicate & price-creep detection, Ledger export | **Ledger & Proof check** | **Auditor** |
-| **Slice 3** | Telegram bot (local long-polling) + AR/missing-receipt/dispute follow-ups + conversation timeline + 8s Undo toast + SSE Live Feed | **Follow-ups**, **Mission Control** (`Overview` + `Agent activity`) | **Chaser** + **Orchestrator** |
-| **Slice 4** | 14/30/60-day Cash Runway forecast + commitment markers + *"With selected fixes"* simulator → *"Send both reminders"* | **Treasury** + Mission Control Hero Card | **Treasury Sentinel** |
+| **Slice 3** | Telegram bot (local long-polling) + AR/missing-receipt/dispute follow-ups + conversation timeline + 8s Undo toast + SSE Live Feed | **Follow-ups**, **Overview** (`Overview` + `Agent activity`) | **Chaser** + **Orchestrator** |
+| **Slice 4** | 14/30/60-day Cash Runway forecast + commitment markers + *"With selected fixes"* simulator → *"Send both reminders"* | **Treasury** + Overview Hero Card | **Treasury Sentinel** |
 | **Slice 5** | OpenAI Realtime Voice CFO (WebRTC) + tool endpoints + inline confirmation card (`or just say "yes, send it"`) + Demo Scenario Injector | **Voice CFO** floating live drawer | **Voice CFO** |
 
 ---
 
 ## 6. Flagship End-to-End Demo Story
 
-1. **Morning Briefing (`Mission Control`):** Owner Chuan Zhe opens SusunAI — sees 89% auto-handled, a red **Heads up** card warning Friday's payroll drops cash RM 5,500 below the RM 30,000 buffer, and 3 items under **Needs you**.
+1. **Morning Briefing (`Overview`):** Owner Chuan Zhe opens let jer — sees 89% auto-handled, a red **Heads up** card warning Friday's payroll drops cash RM 5,500 below the RM 30,000 buffer, and 3 items under **Needs you**.
 2. **Messy Intake (`+ Add something` or Telegram):** Drop a faded Mydin thermal receipt, a DuitNow slip, a duplicate supplier invoice (`INV-204`), and a Manglish voice note. Watch **Collector → Auditor** auto-post small clean items (Green), block the duplicate (Red), flag the +18% Ayam Segar price jump against quotation `PO-118`, and ask about the faded Mydin amount.
-3. **Closed-Loop Chasing (`Follow-ups` + Telegram):** Chaser pings staff on Telegram for a missing receipt → staff replies with a photo → reconciles live. Owner approves Kedai Maju's overdue RM 4,200 reminder → 8s Undo toast → item moves to *Susun AI is handling it*.
-4. **Realtime Voice CFO + Audit Proof:** Owner clicks **`Ask Susun AI ⌘J`** and speaks: *"What's our cash situation before payroll, and approve the reminder to Kedai Maju."* Voice CFO answers from live ledger state, renders the inline confirmation card, sends on verbal *"Yes, send it"*, and reveals the full step-by-step **Audit trail** (`SA-0412`).
+3. **Closed-Loop Chasing (`Follow-ups` + Telegram):** Chaser pings staff on Telegram for a missing receipt → staff replies with a photo → reconciles live. Owner approves Kedai Maju's overdue RM 4,200 reminder → 8s Undo toast → item moves to *let jer is handling it*.
+4. **Realtime Voice CFO + Audit Proof:** Owner clicks **`Ask Jer ⌘J`** and speaks: *"What's our cash situation before payroll, and approve the reminder to Kedai Maju."* Voice CFO answers from live ledger state, renders the inline confirmation card, sends on verbal *"Yes, send it"*, and reveals the full step-by-step **Audit trail** (`SA-0412`).

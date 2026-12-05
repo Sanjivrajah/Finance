@@ -95,9 +95,9 @@ def propose_with_policy(
 @dataclass
 class PipelineResult:
     outcome: Any  # backend.services.intake.CaptureOutcome
-    audit: Any | None = None  # susunai_agents.auditor.AuditSummary
-    chaser: Any | None = None  # susunai_agents.chaser.ChaserSummary
-    treasury: Any | None = None  # susunai_agents.treasury.CheckResult
+    audit: Any | None = None  # finance_agents.auditor.AuditSummary
+    chaser: Any | None = None  # finance_agents.chaser.ChaserSummary
+    treasury: Any | None = None  # finance_agents.treasury.CheckResult
 
     @property
     def resolved(self) -> list[Any]:
@@ -111,7 +111,7 @@ class Orchestrator:
     start (e.g. ``MODEL_PROVIDER=openai`` without a key) the capture is still saved and the rest waits.
 
     Slice 6c: with ``ORCHESTRATOR_ENGINE=langgraph`` (or ``engine="langgraph"``) captures run through the capture
-    graph (:mod:`susunai_agents.graphs.capture`) — same steps, same failure handling, as an inspectable graph."""
+    graph (:mod:`finance_agents.graphs.capture`) — same steps, same failure handling, as an inspectable graph."""
 
     collector: Any
     auditor: Any | None = None
@@ -122,16 +122,16 @@ class Orchestrator:
 
     @property
     def uses_graph(self) -> bool:
-        from susunai_agents import graphs
+        from finance_agents import graphs
 
         return (self.engine or graphs.engine()) == "langgraph"
 
     @classmethod
     def from_settings(cls) -> Orchestrator:
-        from susunai_agents.auditor import AuditorAgent, AuditorError
-        from susunai_agents.chaser import ChaserAgent, ChaserAgentError
-        from susunai_agents.collector import CollectorAgent
-        from susunai_agents.treasury import TreasuryAgentError, TreasurySentinel
+        from finance_agents.auditor import AuditorAgent, AuditorError
+        from finance_agents.chaser import ChaserAgent, ChaserAgentError
+        from finance_agents.collector import CollectorAgent
+        from finance_agents.treasury import TreasuryAgentError, TreasurySentinel
 
         collector = CollectorAgent.from_settings()  # CollectorError propagates: nothing can be captured
         auditor = chaser = treasury = None
@@ -178,7 +178,7 @@ class Orchestrator:
         return await self._after_capture_chain(session, outcome, reply_from=reply_from)
 
     async def _run_graph(self, session: AsyncSession, source: str, **kwargs: Any) -> PipelineResult:
-        from susunai_agents.graphs.capture import run_capture
+        from finance_agents.graphs.capture import run_capture
 
         return await run_capture(self, session, source=source, **kwargs)  # type: ignore[arg-type]
 
@@ -316,7 +316,7 @@ class Orchestrator:
                     first_doc_id = imp.document_id
                 if self.auditor is not None:
                     try:
-                        await self.auditor.audit(session)
+                        await self.auditor.audit(session, trigger="email_import")
                     except Exception as exc:
                         log.warning("Auditor failed after emailed bank CSV %s: %s", att.filename, exc)
                 await self.after_bank_import(session)

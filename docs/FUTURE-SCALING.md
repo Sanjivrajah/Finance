@@ -1,6 +1,6 @@
 # Future Scaling & Production Hardening Plan
 
-> **Purpose:** This document preserves every production-grade, regulatory, and enterprise capability originally envisioned in `SusunAI1` so we can layer them cleanly on top of `SusunAI2` *after* Slices 0–5 work end-to-end locally. **Do not build these during initial vertical slices.**
+> **Purpose:** This document preserves every production-grade, regulatory, and enterprise capability originally envisioned in `the original prototype` so we can layer them cleanly on top of `let jer` *after* Slices 0–5 work end-to-end locally. **Do not build these during initial vertical slices.**
 
 ---
 
@@ -8,7 +8,7 @@
 
 When expanding from general SME finance ops to Malaysian tax compliance (detailed rules preserved in `docs/malaysia-reference.md`):
 
-- **Compliance Guardian Agent (`susunai_agents.compliance`):**
+- **Compliance Guardian Agent (`finance_agents.compliance`):**
   - Validate supplier/customer TIN (`MY-FMT-4/5`), 12-digit SSM BRN (`MY-FMT-1/2`), SST registration (`MY-EINV-8`), MSIC, and IRBM UID / validation QR links.
   - Respect the RM3M LHDN MyInvois exemption (from 1 Sep 2026) and Phase 4 relaxation (until 31 Dec 2027), plus 72-hour e-Invoice rejection/cancellation windows, consolidated e-Invoices, and self-billed e-Invoices for foreign SaaS suppliers.
   - Add SST tax fields (`8%` standard service tax, `6%` F&B/telecoms/logistics/rental, sales tax `0/5/10%`), arithmetic checks (`MY-SST-4`), and income-tax deductibility tagging (`50%` entertainment `MY-TAX-1`, non-deductible `MY-TAX-2`, capital-like `> RM 2,000` `MY-TAX-4`).
@@ -74,8 +74,8 @@ When scaling beyond single-laptop / single-workspace traffic:
 
 ## Phase E — External Agent Interoperability (A2A)
 
-Only after Phase B authentication exists. SusunAI's own agents keep talking in-process (see `specs/06-company-brain.md` §7).
+Only after Phase B authentication exists. let jer's own agents keep talking in-process (see `specs/06-company-brain.md` §7).
 
-- **A2A server facade** (`a2a-sdk`, pinned): publish an Agent Card at `/.well-known/agent-card.json` exposing **read-only** skills — proof coverage, cash runway, ledger export for a month, follow-up status — so an accountant's or bank's agent can query SusunAI.
+- **A2A server facade** (`a2a-sdk`, pinned): publish an Agent Card at `/.well-known/agent-card.json` exposing **read-only** skills — proof coverage, cash runway, ledger export for a month, follow-up status — so an accountant's or bank's agent can query let jer.
 - **Inbound A2A tasks** (e.g. a supplier's agent submitting an invoice) enter through the Collector like any other channel: treated as untrusted external content, never learned from, and every resulting mutation still passes the Policy Gate.
 - Per-client credentials scoped to one workspace, rate limits, and every A2A request written to `audit_events` with `actor_type='channel'`.

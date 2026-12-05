@@ -150,7 +150,7 @@ Mandatory unless marked otherwise:
   - `15` WP Labuan
   - `16` WP Putrajaya
   - `17` Not Applicable
-- **Classification codes** run `001` to `045`. The ones SusunAI will use most:
+- **Classification codes** run `001` to `045`. The ones let jer will use most:
   - `004` Consolidated e-Invoice
   - `006` Disbursement
   - `007` Donation
@@ -226,7 +226,7 @@ Mandatory unless marked otherwise:
   - Production API and identity: `api.myinvois.hasil.gov.my`.
   - Sandbox: `preprod-api.myinvois.hasil.gov.my`. Sandbox portal: `preprod.myinvois.hasil.gov.my`.
   - Sandbox credentials are requested from `sdkmyinvois@hasil.gov.my`.
-- **Intermediary** (for example, an ERP or SusunAI acting for a taxpayer): use the "Login as Intermediary System" API with `onbehalfof` set to the taxpayer's TIN. The taxpayer must grant the intermediary permission in the MyInvois portal. With an intermediary, the document is signed with the intermediary's certificate.
+- **Intermediary** (for example, an ERP or let jer acting for a taxpayer): use the "Login as Intermediary System" API with `onbehalfof` set to the taxpayer's TIN. The taxpayer must grant the intermediary permission in the MyInvois portal. With an intermediary, the document is signed with the intermediary's certificate.
 - **Rate limits** (SDK "Integration Practices"): login APIs allow 12 requests per minute per client ID; Submit Documents allows 100 requests per minute. HTTP 429 means the limit was exceeded.
 - **Formats:** UBL 2.1 in XML or JSON (FAQ Q2). The portal also offers an Excel batch upload.
 
@@ -558,9 +558,9 @@ Primary guideline PDFs on pdp.gov.my were not opened (**UNVERIFIED** at primary 
 
   **Sydney hosting is therefore permitted**, provided a documented basis exists. Australia's Privacy Act 1988 is a plausible "substantially similar law" case; this is a self-assessment, **UNVERIFIED** as accepted. In practice, use (1) plus (5): a TIA plus an AWS DPA with SCC-style clauses. Do the same for OpenAI and Google.
 - **Roles:**
-  - For tenant data (vendors, customers, staff), **the SME tenant is the data controller** and **SusunAI is the data processor**.
+  - For tenant data (vendors, customers, staff), **the SME tenant is the data controller** and **let jer is the data processor**.
   - Processors are now **directly bound by the Security Principle (s9)**.
-  - SusunAI is the **controller** for its own user accounts.
+  - let jer is the **controller** for its own user accounts.
 - **Breach notification** (DBN Guideline, per DLA Piper):
   - notify the **Commissioner within 72 hours** of becoming aware;
   - if notifying late, give written reasons;
@@ -568,7 +568,7 @@ Primary guideline PDFs on pdp.gov.my were not opened (**UNVERIFIED** at primary 
   - also notify the Commissioner if more than **1,000** data subjects are affected;
   - keep a **breach register for at least 2 years**.
 
-  SusunAI as processor must notify the tenant (controller) promptly. Set this in the DPA, for example within 24 hours.
+  let jer as processor must notify the tenant (controller) promptly. Set this in the DPA, for example within 24 hours.
 - **DPO** (s12; DPO Guideline):
   - both controllers and processors must appoint one when processing personal data of **>20,000 data subjects**, **sensitive personal data (including financial information) of >10,000**, or doing **regular and systematic monitoring**;
   - the DPO must be proficient in **BM and English** and resident in Malaysia or easily contactable;
@@ -710,7 +710,7 @@ Primary guideline PDFs on pdp.gov.my were not opened (**UNVERIFIED** at primary 
    - **state-specific weekends** (Kedah, Kelantan, Terengganu) for reminder scheduling;
    - **Consumer Credit Act 2025** harassment rules and the **6-year limitation period** for the AR Chaser;
    - **PDPA DPO and 72-hour breach notification** duties;
-   - the **MyInvois intermediary model** (`onbehalfof` + permission granted in the taxpayer's portal), if SusunAI will ever submit e-invoices for tenants.
+   - the **MyInvois intermediary model** (`onbehalfof` + permission granted in the taxpayer's portal), if let jer will ever submit e-invoices for tenants.
 10. **"DuitNow QR / instant transfer screenshots"** is fine. The useful matching keys are the **Recipient Reference (≤140 characters)** and the bank **reference number**, not only amount and date.
 
 ---
@@ -723,8 +723,8 @@ Primary guideline PDFs on pdp.gov.my were not opened (**UNVERIFIED** at primary 
 
 1. **Target SME size and e-invoice status.** Is the target tenant below RM3m (exempt, receives e-invoices only as a buyer) or RM3m–RM5m (Phase 4, issuing e-invoices; relaxation until 31 Dec 2027)?
    - If exempt, Compliance Guardian is mainly a **buyer-side** checker (validating supplier e-invoices and receipts).
-   - If in scope, SusunAI may need to **issue or submit** e-invoices, including consolidated and self-billed ones, which needs an intermediary integration.
-2. **Will SusunAI submit to MyInvois on a tenant's behalf (intermediary), or only check and export?** Submitting needs digital certificates, sandbox credentials and the tenant granting permission in the MyInvois portal.
+   - If in scope, let jer may need to **issue or submit** e-invoices, including consolidated and self-billed ones, which needs an intermediary integration.
+2. **Will let jer submit to MyInvois on a tenant's behalf (intermediary), or only check and export?** Submitting needs digital certificates, sandbox credentials and the tenant granting permission in the MyInvois portal.
 3. **SST-registered tenants only, or all?** SST checks differ for registered suppliers (charge tax, file SST-02) and non-registered businesses (only check supplier invoices).
 4. **Data residency.** Do we:
    - (a) stay in ap-southeast-2 with a PDPA TIA and contract clauses, and get advice on the SST "records kept in Malaysia" rule (DG approval, or a copy held in Malaysia by the tenant, such as their own Google Drive or local storage); or

@@ -4,23 +4,20 @@ import { AgentWorkforceDock, type AgentPulse, type SpecialistKey } from './compo
 import { CommandPalette, type CommandAction } from './components/CommandPalette.tsx'
 import { EASE_EXPO, SPRING_SNAPPY } from './components/motionCurves.ts'
 import {
-  fetchHealth,
+  fetchCaptureStatus,
   type InjectResult,
+  resetDemo,
   fetchWorkspace,
   GRAPH_PULSE_EVENT,
   type GraphPulse,
-  resetDemo,
-  undoInvoiceSend,
   undoMailSend,
   undoSend,
-  type HealthStatus,
   type NeedsYouItem,
   type WorkspaceSummary,
 } from './api/client.ts'
-import lockupSvg from './assets/logo/susunai-lockup.svg'
-import markSvg from './assets/logo/susunai-mark.svg'
-import { CaptureModal } from './components/CaptureModal.tsx'
+import markSvg from './assets/logo/let-jer-mark.svg'
 import { DemoInjector } from './components/DemoInjector.tsx'
+import { CaptureModal } from './components/CaptureModal.tsx'
 import { Icon, type IconName } from './components/Icon.tsx'
 import { NavIconVisual, type NavIconKind } from './components/NavIconVisual.tsx'
 import { ToastOutcomeEffect, type ToastOutcomeEvent, type ToastOutcomeKind } from './components/ToastOutcomeEffect.tsx'
@@ -29,12 +26,15 @@ import { VoiceCFO, type VoiceHandle, type VoiceStatus } from './components/Voice
 import { ApprovalsScreen, type FocusRequest } from './screens/ApprovalsScreen.tsx'
 import { AuditPolicyScreen, type AuditPolicyTab } from './screens/AuditPolicyScreen.tsx'
 import { FollowUpsScreen } from './screens/FollowUpsScreen.tsx'
-import { InboxScreen } from './screens/InboxScreen.tsx'
 import { InvoiceDesignScreen } from './screens/InvoiceDesignScreen.tsx'
+import { InvoiceDesignScreen as LiveInvoiceDesignScreen } from './screens/LiveInvoiceDesignScreen.tsx'
+import { invoiceApiEnabled, undoInvoiceSend } from './api/liveInvoices.ts'
+import { InboxScreen } from './screens/InboxScreen.tsx'
 import { KnowledgeScreen } from './screens/KnowledgeScreen.tsx'
 import { LedgerScreen } from './screens/LedgerScreen.tsx'
 import { MissionControl, type MissionTab } from './screens/MissionControl.tsx'
 import { SettingsScreen, type SettingsTab } from './screens/SettingsScreen.tsx'
+import { TreasuryProjection } from './screens/TreasuryProjection.tsx'
 import { TreasuryScreen } from './screens/TreasuryScreen.tsx'
 import './styles/app-shell.css'
 import './App.css'
@@ -68,7 +68,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   {
     key: 'mission-control',
-    label: 'Mission Control',
+    label: 'Overview',
     icon: 'navMission',
     slice: 'Slice 3',
     summary: 'Morning briefing, the cash Heads up, Needs you queue, and the live Agent activity feed.',
@@ -86,25 +86,25 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Inbox',
     icon: 'mail',
     slice: 'Slice 3',
-    summary: 'Read all business emails, ask Susun AI to draft or reply, or write and send directly.',
+    summary: 'Read all business emails, ask Jer to draft or reply, or write and send directly.',
   },
   {
     key: 'invoice-design',
     label: 'Invoice Design',
     icon: 'file',
     slice: 'Slice 8',
-    summary: 'Design your branded invoice template, bank & DuitNow QR defaults, and issue new invoices.',
+    summary: 'Design and preview invoice templates and drafts.',
   },
   {
     key: 'ledger',
-    label: 'Ledger',
+    label: 'Records',
     icon: 'navLedger',
     slice: 'Slice 2',
     summary: 'Bank CSV upload, 3-way Proof check (Quotation ↔ Invoice ↔ Bank slip), and accountant export.',
   },
   {
     key: 'treasury',
-    label: 'Treasury',
+    label: 'Cashflow',
     icon: 'navTreasury',
     slice: 'Slice 4',
     summary: '14/30/60-day cash runway, safety buffer line, commitment markers, and the With-fixes simulator.',
@@ -114,20 +114,66 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Knowledge',
     icon: 'navKnowledge',
     slice: 'Slice 6',
-    summary: 'What Susun AI has learned from your decisions — confirm, edit or forget it.',
+    summary: 'What let jer has learned from your decisions — confirm, edit or forget it.',
   },
-  { key: 'audit-policy', label: 'Audit & Policy', icon: 'navAudit', slice: 'Slice 1', summary: '' },
+  { key: 'audit-policy', label: 'Audit & History', icon: 'navAudit', slice: 'Slice 1', summary: '' },
 ]
 
 // Live SSE events that change what the screens show.
+const LIVE_REFRESH_EVENTS = new Set([
+  'settings.updated',
+  'brain.learned',
+  'brain.memory_updated',
+  'brain.knowledge_indexed',
+  'capture.processed',
+  'demo.injected',
+  'demo.reset',
+  'invoice.created',
+  'invoice.template_updated',
+  'invoice.sent',
+  'invoice.scheduled',
+  'invoice.undone',
+  'approval.created',
+  'approval.decided',
+  'audit.step',
+  'chaser.follow_up',
+  'chaser.drafted',
+  'chaser.scheduled',
+  'chaser.undone',
+  'chaser.sent',
+  'chaser.failed',
+  'chaser.paid',
+  'chaser.resolved',
+  'chaser.completed',
+  'mail.received',
+  'mail.intake',
+  'mail.scheduled',
+  'mail.undone',
+  'mail.sent',
+  'mail.failed',
+  'auditor.completed',
+  'proof.updated',
+  'treasury.heads_up',
+  'treasury.all_clear',
+  'treasury.commitments',
+  'treasury.chasing',
+  'treasury.explained',
+])
+
 const LIVE_EVENTS = [
   'capture.processed',
+  'demo.injected',
+  'demo.reset',
+  'invoice.created',
+  'invoice.template_updated',
+  'invoice.sent',
+  'invoice.scheduled',
+  'invoice.undone',
   'approval.decided',
   'approval.created',
   'audit.step',
   'auditor.completed',
   'proof.updated',
-  'demo.reset',
   // Slice 3 · Chaser, Telegram & Email
   'chaser.follow_up',
   'chaser.drafted',
@@ -146,21 +192,15 @@ const LIVE_EVENTS = [
   'mail.scheduled',
   'mail.undone',
   'mail.failed',
-  'invoice.created',
-  'invoice.scheduled',
-  'invoice.sent',
-  'invoice.undone',
-  'invoice.template_updated',
   // Slice 4 · Treasury Sentinel
   'treasury.heads_up',
   'treasury.all_clear',
   'treasury.commitments',
   'treasury.chasing',
   'treasury.explained',
-  // Slice 5 · Voice CFO & Demo Injector (transcript / tool steps stay quiet: the changes they make emit their own events)
+  // Slice 5 · Voice CFO (transcript / tool steps stay quiet: the changes they make emit their own events)
   'voice.decision',
   'voice.session',
-  'demo.injected',
   // Slice 6a · Company Brain (the Learner)
   'brain.learned',
   'brain.memory_updated',
@@ -175,38 +215,48 @@ function initialRoute(): {
   nav: NavKey
   tab: AuditPolicyTab
   mission: MissionTab
+  projection: boolean
   settingsTab: SettingsTab
   approval: number | null
   record: string | null
   txn: number | null
   followUp: number | null
   memory: number | null
+  tool: 'capture' | 'voice-cfo' | null
 } {
-  const [head, arg] = window.location.hash.replace(/^#\/?/, '').split('/')
+  const url = new URL(window.location.href)
+  const [head, segment] = (url.hash.replace(/^#\/?/, '') || url.pathname.slice(1)).split('/')
+  const arg = segment ?? url.searchParams.get('record') ?? undefined
+  const rawTool = url.searchParams.get('tool')?.replace(/^\//, '') ?? head
   const base = {
     tab: 'audit' as AuditPolicyTab,
     mission: 'overview' as MissionTab,
+    projection: false,
     settingsTab: 'ai' as SettingsTab,
     approval: null,
     record: null,
     txn: null,
     followUp: null,
     memory: null,
-  }
-  if (head === 'audit') return { ...base, nav: 'audit-policy', record: arg || null }
+    tool: rawTool === 'capture' || rawTool === 'voice-cfo' ? rawTool : null,
+  } as const
+  if (head === 'audit-policy' && arg === 'policy') return { ...base, nav: 'audit-policy', tab: 'policy' }
+  if (head === 'audit-policy') return { ...base, nav: 'audit-policy', record: arg ? decodeURIComponent(arg) : null }
+  if (head === 'audit') return { ...base, nav: 'audit-policy', record: arg ? decodeURIComponent(arg) : null }
   if (head === 'policy') return { ...base, nav: 'audit-policy', tab: 'policy' }
-  if (head === 'activity') return { ...base, nav: 'mission-control', mission: 'activity' }
+  if (head === 'activity' || (head === 'mission-control' && arg === 'activity')) return { ...base, nav: 'mission-control', mission: 'activity' }
   if (head === 'settings') {
-    const valid: SettingsTab[] = ['ai', 'telegram', 'email', 'workspace']
+    const valid: SettingsTab[] = ['ai', 'telegram', 'email', 'workspace', 'local-services']
     const sTab = valid.includes(arg as SettingsTab) ? (arg as SettingsTab) : 'ai'
     return { ...base, nav: 'settings', settingsTab: sTab }
   }
-  const nav = NAV_ITEMS.find((n) => n.key === head)?.key ?? 'mission-control'
+  const nav = NAV_ITEMS.find((n) => n.key === head)?.key ?? 'ledger'
   const id = arg ? Number(arg) : NaN
   const ok = Number.isFinite(id)
   return {
     ...base,
     nav,
+    projection: nav === 'treasury' && arg === 'projection',
     approval: nav === 'approvals' && ok ? id : null,
     txn: nav === 'ledger' && ok ? id : null,
     followUp: nav === 'follow-ups' && ok ? id : null,
@@ -215,6 +265,7 @@ function initialRoute(): {
 }
 
 const ROUTE = initialRoute()
+const isNarrow = () => window.matchMedia('(max-width: 780px)').matches
 
 const EVENT_PULSE: Record<string, { agent: SpecialistKey; label: string; detail: string }> = {
   'capture.processed': { agent: 'collector', label: 'Collector', detail: 'Extracted new document' },
@@ -231,11 +282,6 @@ const EVENT_PULSE: Record<string, { agent: SpecialistKey; label: string; detail:
   'mail.received': { agent: 'chaser', label: 'Chaser', detail: 'Read incoming email' },
   'mail.intake': { agent: 'collector', label: 'Collector', detail: 'Filed email attachment' },
   'mail.sent': { agent: 'chaser', label: 'Chaser', detail: 'Sent email' },
-  'invoice.created': { agent: 'collector', label: 'Invoicing', detail: 'Created invoice draft' },
-  'invoice.scheduled': { agent: 'chaser', label: 'Invoicing', detail: 'Scheduled invoice email (8s Undo)' },
-  'invoice.sent': { agent: 'chaser', label: 'Invoicing', detail: 'Sent invoice PDF & posted to Ledger' },
-  'invoice.undone': { agent: 'chaser', label: 'Invoicing', detail: 'Undid invoice email' },
-  'invoice.template_updated': { agent: 'collector', label: 'Invoicing', detail: 'Saved invoice design template' },
   'treasury.heads_up': { agent: 'treasury', label: 'Treasury', detail: 'Flagged runway dip' },
   'treasury.all_clear': { agent: 'treasury', label: 'Treasury', detail: 'Buffer healthy' },
   'treasury.explained': { agent: 'treasury', label: 'Treasury', detail: 'Updated cash narrative' },
@@ -250,10 +296,10 @@ export default function App() {
   const [activeNav, setActiveNav] = useState<NavKey>(ROUTE.nav)
   const [auditTab, setAuditTab] = useState<AuditPolicyTab>(ROUTE.tab)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(ROUTE.settingsTab)
-  const [health, setHealth] = useState<HealthStatus | null>(null)
+  const [health, setHealth] = useState<Awaited<ReturnType<typeof fetchCaptureStatus>> | null>(null)
   const [workspace, setWorkspace] = useState<WorkspaceSummary | null>(null)
   const [apiError, setApiError] = useState<string | null>(null)
-  const [showCapture, setShowCapture] = useState(false)
+  const [showCapture, setShowCapture] = useState(ROUTE.tool === 'capture')
   const voiceRef = useRef<VoiceHandle | null>(null)
   const [voice, setVoice] = useState<VoiceStatus>({ open: false, phase: 'idle', activity: 'idle' })
   const [refreshKey, setRefreshKey] = useState(0)
@@ -276,8 +322,9 @@ export default function App() {
   const [pendingSend, setPendingSend] = useState<PendingSend | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [toastOutcome, setToastOutcome] = useState<ToastOutcomeEvent | null>(null)
-  const [live, setLive] = useState(false)
-  const [collapsed, setCollapsed] = useState(false)
+  const [projection, setProjection] = useState(ROUTE.projection)
+  const [eventsConnected, setEventsConnected] = useState(false)
+  const [collapsed, setCollapsed] = useState(isNarrow)
   const [navPulses, setNavPulses] = useState<Partial<Record<NavIconKind, number>>>({})
   const bumpNavPulse = useCallback((kind: NavIconKind) => {
     setNavPulses((prev) => ({ ...prev, [kind]: (prev[kind] ?? 0) + 1 }))
@@ -321,47 +368,48 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([fetchHealth(), fetchWorkspace()])
+    Promise.all([fetchCaptureStatus(), fetchWorkspace()])
       .then(([h, w]) => {
         if (cancelled) return
         setHealth(h)
         setWorkspace(w)
-        setApiError(null)
+        setApiError(h.setup_error)
       })
-      .catch((err: unknown) => !cancelled && setApiError(err instanceof Error ? err.message : 'Backend unreachable'))
+      .catch((err: unknown) => !cancelled && setApiError(err instanceof Error ? err.message : 'Could not load workspace'))
     return () => {
       cancelled = true
     }
   }, [refreshKey])
 
-  // Live updates from agents (SSE) → pulse the Workforce Dock + refresh badges and screens.
+  // Refresh affected screens and the agent dock on live events.
   useEffect(() => {
-    const source = new EventSource('/api/events/stream')
-    const connectedAt = Date.now()
-    source.onopen = () => setLive(true)
-    source.onerror = () => setLive(false)
-    const listeners = LIVE_EVENTS.map((name) => {
-      const fn = (ev: Event) => {
-        // Slice 6a: say out loud when Susun AI starts using something it learned from you.
-        if (name === 'brain.learned' && ev instanceof MessageEvent) {
-          try {
-            const data = JSON.parse(ev.data as string) as { summary?: string; created_at?: string }
-            const fresh = !data.created_at || Date.parse(data.created_at) >= connectedAt - 1000 // not a replayed event
-            if (data.summary && fresh) showToast(data.summary.replace(/^Learned something new: /, 'Susun AI learned: '))
-          } catch {
-            // not JSON — nothing to show
-          }
-        }
-        const meta = EVENT_PULSE[name]
-        if (meta) {
-          setAgentPulse({ ...meta, at: Date.now() })
-          window.clearTimeout(pulseTimer.current)
-          pulseTimer.current = window.setTimeout(() => setAgentPulse(null), 5500)
-        }
+    const stream = new EventSource('/api/events/stream')
+    if (stream) {
+      stream.onopen = () => {
+        setEventsConnected(true)
         bump()
       }
-      source.addEventListener(name, fn)
-      return [name, fn] as const
+      stream.onerror = () => setEventsConnected(false)
+    }
+    const connectedAt = Date.now()
+    const listeners = LIVE_EVENTS.map((name) => {
+      const onEvent = (event: Event) => {
+        if (name === 'brain.learned' && event instanceof MessageEvent) {
+          const data = JSON.parse(event.data as string) as { summary?: string; created_at?: string }
+          if (data.summary && (!data.created_at || Date.parse(data.created_at) >= connectedAt - 1000)) {
+            showToast(data.summary.replace(/^Learned something new: /, 'let jer learned: '))
+          }
+        }
+        if (stream && LIVE_REFRESH_EVENTS.has(name)) bump()
+        const meta = EVENT_PULSE[name]
+        if (!meta) return
+        setAgentPulse({ ...meta, at: Date.now() })
+        window.clearTimeout(pulseTimer.current)
+        pulseTimer.current = window.setTimeout(() => setAgentPulse(null), 5500)
+      }
+      window.addEventListener(name, onEvent)
+      stream?.addEventListener(name, onEvent)
+      return [name, onEvent] as const
     })
     // Slice 6c: which Finance Controller graph node is running (Mission Control highlights it). Live-only — no refresh.
     const onGraphStep = (ev: Event) => {
@@ -375,22 +423,54 @@ export default function App() {
         // not JSON — ignore
       }
     }
-    source.addEventListener('agent.step', onGraphStep)
+    stream?.addEventListener('agent.step', onGraphStep)
     return () => {
-      listeners.forEach(([name, fn]) => source.removeEventListener(name, fn))
-      source.removeEventListener('agent.step', onGraphStep)
+      stream?.removeEventListener('agent.step', onGraphStep)
+      listeners.forEach(([name, listener]) => window.removeEventListener(name, listener))
+      stream?.close()
       window.clearTimeout(pulseTimer.current)
-      source.close()
     }
   }, [bump, showToast])
 
-  // Keep the URL hash in sync with the visible screen.
   useEffect(() => {
-    let hash = `#${activeNav}`
-    if (activeNav === 'audit-policy') hash = auditTab === 'policy' ? '#policy' : '#audit'
-    else if (activeNav === 'mission-control' && missionTab === 'activity') hash = '#activity'
-    if (!window.location.hash.startsWith(hash)) window.history.replaceState(null, '', hash)
-  }, [activeNav, auditTab, missionTab])
+    const initialVoice = ROUTE.tool === 'voice-cfo' ? window.setTimeout(() => voiceRef.current?.open(), 0) : undefined
+    function restoreLocation() {
+      const route = initialRoute()
+      setActiveNav(route.nav)
+      setAuditTab(route.tab)
+      setSettingsTab(route.settingsTab)
+      setMissionTab(route.mission)
+      setProjection(route.projection)
+      setShowCapture(route.tool === 'capture')
+      setFocusApproval(route.approval ? { target: route.approval, nonce: Date.now() } : null)
+      setFocusTxn(route.txn ? { target: route.txn, nonce: Date.now() } : null)
+      setFocusFollowUp(route.followUp ? { target: route.followUp, nonce: Date.now() } : null)
+      setFocusRecord(route.record ? { target: route.record, nonce: Date.now() } : null)
+      setFocusMemory(route.memory ? { target: route.memory, nonce: Date.now() } : null)
+      if (route.tool === 'voice-cfo') voiceRef.current?.open()
+      else voiceRef.current?.close()
+    }
+    window.addEventListener('popstate', restoreLocation)
+    return () => {
+      window.clearTimeout(initialVoice)
+      window.removeEventListener('popstate', restoreLocation)
+    }
+  }, [])
+
+  useEffect(() => {
+    let path: string = activeNav
+    if (activeNav === 'audit-policy') path = auditTab === 'policy' ? 'policy' : 'audit'
+    if (activeNav === 'mission-control' && missionTab === 'activity') path = 'activity'
+    if (activeNav === 'treasury' && projection) path += '/projection'
+    if (activeNav === 'settings' && settingsTab !== 'ai') path += `/${settingsTab}`
+    const current = initialRoute()
+    if (current.nav === activeNav
+      && (activeNav !== 'audit-policy' || current.tab === auditTab)
+      && (activeNav !== 'mission-control' || current.mission === missionTab)
+      && (activeNav !== 'treasury' || current.projection === projection)
+      && (activeNav !== 'settings' || current.settingsTab === settingsTab)) return
+    window.history.pushState(null, '', `/#${path}`)
+  }, [activeNav, auditTab, missionTab, projection, settingsTab])
 
   // ⌘J / Ctrl+J opens Voice CFO; ⌘K / Ctrl+K opens the Spotlight Command Palette.
   useEffect(() => {
@@ -409,22 +489,26 @@ export default function App() {
   }, [])
 
   const openAudit = useCallback((recordCode: string) => {
+    window.history.pushState(null, '', `/#audit/${encodeURIComponent(recordCode)}`)
     setFocusRecord({ target: recordCode, nonce: Date.now() })
     setAuditTab('audit')
     setActiveNav('audit-policy')
   }, [])
 
   const openApproval = useCallback((approvalId: number) => {
+    window.history.pushState(null, '', `/#approvals/${approvalId}`)
     setFocusApproval({ target: approvalId, nonce: Date.now() })
     setActiveNav('approvals')
   }, [])
 
   const openLedger = useCallback((transactionId: number) => {
+    window.history.pushState(null, '', `/#ledger/${transactionId}`)
     setFocusTxn({ target: transactionId, nonce: Date.now() })
     setActiveNav('ledger')
   }, [])
 
   const openFollowUp = useCallback((followUpId: number) => {
+    window.history.pushState(null, '', `/#follow-ups/${followUpId}`)
     setFocusFollowUp({ target: followUpId, nonce: Date.now() })
     setActiveNav('follow-ups')
   }, [])
@@ -476,8 +560,8 @@ export default function App() {
       {
         id: 'act-voice',
         group: 'Actions',
-        label: 'Ask Kira (Realtime Voice CFO)',
-        hint: 'Check cash runway or verbally approve reminders',
+        label: 'Ask Jer',
+        hint: 'Open the finance assistant',
         icon: 'mic',
         shortcut: '⌘J',
         run: () => voiceRef.current?.open(),
@@ -529,8 +613,7 @@ export default function App() {
   const undoPending = useCallback(() => {
     const current = pendingSend
     if (!current) return
-    const undoFn =
-      current.kind === 'invoice' ? undoInvoiceSend : current.kind === 'mail' ? undoMailSend : undoSend
+    const undoFn = current.kind === 'invoice' ? undoInvoiceSend : current.kind === 'mail' ? undoMailSend : undoSend
     Promise.allSettled(current.ids.map((id) => undoFn(id))).then((results) => {
       setPendingSend(null)
       const ok = results.filter((r) => r.status === 'fulfilled').length
@@ -538,10 +621,10 @@ export default function App() {
       showToast(
         ok
           ? current.kind === 'invoice'
-            ? 'Undone. Invoice returned to drafts.'
+            ? 'Undone. The invoice is back in drafts.'
             : current.kind === 'mail'
-              ? 'Undone. The email was not sent.'
-              : `Undone. ${ok === 1 ? 'The draft is' : `${ok} drafts are`} back in Needs your OK.`
+            ? 'Undone. The email was not sent.'
+            : `Undone. ${ok === 1 ? 'The draft is' : `${ok} drafts are`} back in Needs your OK.`
           : failed?.reason instanceof Error
             ? failed.reason.message
             : 'Too late to undo',
@@ -550,20 +633,9 @@ export default function App() {
     })
   }, [pendingSend, showToast, bump])
   const pendingExpired = useCallback(() => {
-    setPendingSend((current) => {
-      if (current) {
-        showToast(
-          current.channel === 'telegram'
-            ? 'Sent on Telegram.'
-            : current.channel === 'email'
-              ? 'Email dispatched.'
-              : 'Messages dispatched.',
-        )
-      }
-      return null
-    })
+    setPendingSend(null)
     window.setTimeout(bump, 1500) // the dispatcher sends within ~1s after the window closes
-  }, [showToast, bump])
+  }, [bump])
 
   // "Undo" said out loud to the Voice CFO: the server already stopped the send, so just clear the toast.
   const voiceUndone = useCallback(
@@ -606,7 +678,10 @@ export default function App() {
     <div className={`app-shell ${collapsed ? 'is-collapsed' : ''}`}>
       <aside className="sidebar" aria-label="Workspace navigation">
         <div className="sidebar-brand">
-          <img src={collapsed ? markSvg : lockupSvg} alt="Susun AI" className="brand-logo" />
+          <div className="finance-brand">
+            <img src={markSvg} alt={collapsed ? 'let jer' : ''} className="brand-logo" />
+            {!collapsed && <span>let jer</span>}
+          </div>
           <button
             type="button"
             className="sidebar-collapse"
@@ -619,9 +694,9 @@ export default function App() {
           </button>
         </div>
 
-        <div className="workspace-pill" title={workspace?.workspace_name ?? 'Kopi & Co Sdn Bhd'}>
-          <span className="workspace-avatar">{workspace?.workspace_initials ?? 'K&'}</span>
-          <span className="workspace-name">{workspace?.workspace_name ?? 'Kopi & Co Sdn Bhd'}</span>
+        <div className="workspace-pill" title={workspace?.workspace_name ?? 'let jer'}>
+          <span className="workspace-avatar">{workspace?.workspace_initials ?? 'LJ'}</span>
+          <span className="workspace-name">{workspace?.workspace_name ?? 'let jer'}</span>
           <Icon name="switcher" size={13} className="muted push-right workspace-chevron" />
         </div>
 
@@ -664,10 +739,12 @@ export default function App() {
                 className={`nav-item ${isActive ? 'active' : ''}`}
                 aria-current={isActive ? 'page' : undefined}
                 title={collapsed ? item.label : undefined}
+                aria-label={item.label}
                 whileTap={{ scale: 0.975 }}
                 onClick={() => {
                   bumpNavPulse(item.key)
                   setActiveNav(item.key)
+                  if (isNarrow()) setCollapsed(true)
                 }}
               >
                 {isActive && (
@@ -707,32 +784,34 @@ export default function App() {
 
         <div className="sidebar-bottom">
           <AgentWorkforceDock
-            live={live}
+            live={eventsConnected}
             provider={health?.model_provider}
             pulse={agentPulse}
             voiceLive={voice.phase === 'live'}
             collapsed={collapsed}
             onOpenActivity={openActivity}
           />
-          <DemoInjector refreshKey={refreshKey} onInjected={injected} onToast={showToast} onReset={doReset} />
           <motion.button
             type="button"
             className={`nav-item nav-item-settings ${activeNav === 'settings' ? 'active' : ''}`}
             aria-current={activeNav === 'settings' ? 'page' : undefined}
             title={collapsed ? 'Settings' : undefined}
+            aria-label="Settings"
             whileTap={{ scale: 0.975 }}
             onClick={() => {
               bumpNavPulse('settings')
               goSettings()
+              if (isNarrow()) setCollapsed(true)
             }}
           >
             <NavIconVisual kind="settings" pulse={navPulses.settings ?? 0} size={15} />
             <span className="nav-label">Settings</span>
           </motion.button>
+          {health?.local_admin && <DemoInjector refreshKey={refreshKey} onInjected={injected} onToast={showToast} onReset={doReset} />}
           <div className="sidebar-footer">
-            <span className="owner-avatar">{workspace?.owner_initials ?? 'CZ'}</span>
+            <span className="owner-avatar">{workspace?.owner_initials ?? '—'}</span>
             <div className="nav-label">
-              <div className="owner-name">{workspace?.owner_name ?? 'Chuan Zhe'}</div>
+              <div className="owner-name">{workspace?.owner_name ?? 'Owner'}</div>
               <div className="owner-role">Owner</div>
             </div>
           </div>
@@ -740,11 +819,10 @@ export default function App() {
       </aside>
 
       <main className={`main-pane ${CANVAS_SCREENS.has(activeNav) ? 'main-canvas' : 'main-flush'}`}>
-        {apiError && (
-          <div className="banner banner-danger">
-            Backend unreachable ({apiError}). Start it with <code>cd backend && uv run uvicorn backend.app:app --reload</code>.
-          </div>
-        )}
+        <div className="finance-preview">
+          <button type="button" className="link-btn" onClick={() => setShowCapture(true)}><Icon name="plus" />Capture</button>
+        </div>
+        {apiError && <div className="banner banner-danger">{apiError}</div>}
 
         {activeNav === 'approvals' && (
           <ApprovalsScreen
@@ -782,6 +860,7 @@ export default function App() {
             onChanged={bump}
             onToast={showToast}
             onGoPolicy={goPolicy}
+            onOpenAudit={openAudit}
           />
         )}
         {activeNav === 'audit-policy' && (
@@ -801,15 +880,18 @@ export default function App() {
             refreshKey={refreshKey}
             tab={missionTab}
             onTabChange={setMissionTab}
-            live={live}
+            live={eventsConnected}
             onAddSomething={() => setShowCapture(true)}
             onNavigate={navigate}
             onOpenAudit={openAudit}
             onSeeApprovals={() => setActiveNav('approvals')}
             onSeeFollowUps={() => setActiveNav('follow-ups')}
-            onSeeForecast={() => setActiveNav('treasury')}
+            onSeeForecast={() => {
+              setProjection(true)
+              setActiveNav('treasury')
+            }}
             onSeeLedger={() => setActiveNav('ledger')}
-            onReset={doReset}
+            onReset={health?.local_admin ? doReset : undefined}
           />
         )}
 
@@ -845,15 +927,21 @@ export default function App() {
             onOpenFollowUp={openFollowUp}
           />
         )}
-        {activeNav === 'invoice-design' && (
-          <InvoiceDesignScreen
+        {activeNav === 'invoice-design' && (invoiceApiEnabled
+          ? <LiveInvoiceDesignScreen refreshKey={refreshKey} onChanged={bump} onToast={showToast} onScheduled={scheduled} />
+          : <InvoiceDesignScreen refreshKey={refreshKey} onToast={showToast} />)}
+        {activeNav === 'treasury' && (projection ? (
+          <TreasuryProjection
             refreshKey={refreshKey}
             onChanged={bump}
             onToast={showToast}
             onScheduled={scheduled}
+            onOpenFollowUp={openFollowUp}
+            onGoPolicy={goPolicy}
+            onAddSomething={() => setShowCapture(true)}
+            onSeeActuals={() => setProjection(false)}
           />
-        )}
-        {activeNav === 'treasury' && (
+        ) : (
           <TreasuryScreen
             refreshKey={refreshKey}
             onChanged={bump}
@@ -862,8 +950,9 @@ export default function App() {
             onOpenFollowUp={openFollowUp}
             onGoPolicy={goPolicy}
             onAddSomething={() => setShowCapture(true)}
+            onSeeProjection={() => setProjection(true)}
           />
-        )}
+        ))}
       </main>
 
       <VoiceCFO
@@ -898,6 +987,10 @@ export default function App() {
             setShowCapture(false)
             openApproval(id)
           }}
+          onOpenAudit={(recordCode) => {
+            setShowCapture(false)
+            openAudit(recordCode)
+          }}
           onOpenLedger={() => {
             setShowCapture(false)
             setActiveNav('ledger')
@@ -929,4 +1022,8 @@ export default function App() {
     </div>
     </MotionConfig>
   )
+}
+
+if (invoiceApiEnabled) {
+  void import('./components/live-invoice-composer.css')
 }

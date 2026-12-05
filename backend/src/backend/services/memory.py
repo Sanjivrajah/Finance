@@ -1,4 +1,4 @@
-"""Company Brain memory service (Slice 6a): what Susun AI has learned about the business.
+"""Company Brain memory service (Slice 6a): what let jer has learned about the business.
 
 A memory is one statement about a subject (a supplier, a staff member, the whole workspace), with a machine
 value and the audit events that support or contradict it (``memory_evidence``).
@@ -264,9 +264,9 @@ async def apply_signal(
     if mem.status == "active" and not was_active:
         change = "activated"
         why = (
-            "You did it yourself, so Susun AI will do the same from now on."
+            "You did it yourself, so let jer will do the same from now on."
             if (need or 0) <= 1
-            else f"You did this {times} ({', '.join(codes)}), so Susun AI will do it from now on."
+            else f"You did this {times} ({', '.join(codes)}), so let jer will do it from now on."
         )
         await _step(session, title="Learned something new", summary=f"{mem.statement} {why}", memory=mem,
                     extra={"evidence": codes}, **common)  # fmt: skip
@@ -277,16 +277,16 @@ async def apply_signal(
     else:
         change = "revived" if revived else ("created" if created else "noted")
         if need is None:
-            tail = "Confirm it under Knowledge if Susun AI should remember it."
+            tail = "Confirm it under Knowledge if let jer should remember it."
         else:
-            tail = f"Seen {mem.evidence_count} of {need} times — Susun AI starts using it after {need}."
+            tail = f"Seen {mem.evidence_count} of {need} times — let jer starts using it after {need}."
         await _step(session, title="Started learning", summary=f"{mem.statement} {tail}", memory=mem,
                     extra={"evidence": codes}, **common)  # fmt: skip
     for rival in unlearned:
         await _step(
             session,
             title="Unlearned something",
-            summary=f"{rival.statement} You chose differently, so Susun AI stopped using it.",
+            summary=f"{rival.statement} You chose differently, so let jer stopped using it.",
             memory=rival,
             extra={"replaced_by": mem.id},
             **common,
@@ -392,7 +392,7 @@ async def mark_used(
     at: datetime | None = None,
     publish: bool = True,
 ) -> None:
-    """Count the use and put it on the record's audit trail ("Used what Susun AI knows")."""
+    """Count the use and put it on the record's audit trail ("Used what let jer knows")."""
     if not memories:
         return
     when = _now(at)
@@ -404,7 +404,7 @@ async def mark_used(
         session,
         actor_type="agent",
         actor_name=actor,
-        step_title="Used what Susun AI knows",
+        step_title="Used what let jer knows",
         summary=" · ".join(m.statement for m in memories)[:600],
         record_code=record_code,
         transaction_id=transaction_id,
@@ -470,7 +470,7 @@ async def add_fact(
     value = value or {"text": statement}
     key, vhash = subject_key(scope, label), value_hash(value)
     if await _find(session, workspace_id, key, kind, vhash) is not None:
-        raise BrainError("Susun AI already knows that.", 409)
+        raise BrainError("let jer already knows that.", 409)
     vector, model = await embed_one(f"{label}: {statement}")
     now = clock.now()
     mem = Memory(
@@ -482,10 +482,10 @@ async def add_fact(
     session.add(mem)
     await session.flush()
     if via == "voice":
-        await _owner_step(session, mem, by=by, title="You confirmed it by voice", summary=f"Susun AI will remember: {statement}",
+        await _owner_step(session, mem, by=by, title="You confirmed it by voice", summary=f"let jer will remember: {statement}",
                           extra={"decided_via": "voice"})  # fmt: skip
     else:
-        await _owner_step(session, mem, by=by, title="You taught Susun AI something", summary=statement,
+        await _owner_step(session, mem, by=by, title="You taught let jer something", summary=statement,
                           extra={"decided_via": via} if via != "ui" else None)  # fmt: skip
     return mem
 
@@ -493,13 +493,13 @@ async def add_fact(
 async def confirm(session: AsyncSession, memory_id: int, *, by: str = "Chuan Zhe") -> Memory:
     mem = await get(session, memory_id)
     if mem.status == "active":
-        raise BrainError("Susun AI already uses this.", 409)
+        raise BrainError("let jer already uses this.", 409)
     mem.status = "active"
     mem.evidence_count = max(mem.evidence_count, 1)
     mem.contradiction_count = 0
     mem.updated_at = clock.now()
     await session.flush()
-    await _owner_step(session, mem, by=by, title="You confirmed what Susun AI learned", summary=mem.statement)
+    await _owner_step(session, mem, by=by, title="You confirmed what let jer learned", summary=mem.statement)
     return mem
 
 
@@ -517,7 +517,7 @@ async def edit(session: AsyncSession, memory_id: int, *, statement: str, by: str
     mem.embedding, mem.embedding_model = await embed_one(f"{mem.subject_label}: {statement}")
     mem.updated_at = clock.now()
     await session.flush()
-    await _owner_step(session, mem, by=by, title="You edited what Susun AI knows", summary=statement,
+    await _owner_step(session, mem, by=by, title="You edited what let jer knows", summary=statement,
                       extra={"changes": {"statement": {"from": before, "to": statement}}})  # fmt: skip
     return mem
 
@@ -529,7 +529,7 @@ async def forget(session: AsyncSession, memory_id: int, *, by: str = "Chuan Zhe"
     mem.status = "archived"
     mem.updated_at = clock.now()
     await session.flush()
-    await _owner_step(session, mem, by=by, title="You told Susun AI to forget", summary=mem.statement)
+    await _owner_step(session, mem, by=by, title="You told let jer to forget", summary=mem.statement)
     return mem
 
 
@@ -540,7 +540,7 @@ def progress(mem: Memory) -> dict[str, Any]:
     need = required_evidence(mem.kind, mem.source)
     net = max(0, mem.evidence_count - mem.contradiction_count)
     if mem.status == "active":
-        label = "Active" if mem.source != "owner" else "You told Susun AI"
+        label = "Active" if mem.source != "owner" else "You told let jer"
     elif mem.status == "archived":
         label = "Forgotten"
     elif need is None:

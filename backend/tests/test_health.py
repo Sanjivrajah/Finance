@@ -1,32 +1,76 @@
-"""Slice 0 smoke tests for FastAPI routes and PolicyGate."""
-
-from __future__ import annotations
+from contextlib import asynccontextmanager
 
 import pytest
+from asyncpg import InvalidPasswordError
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 
-from backend.app import create_app
+from backend.app import app, create_app
 from backend.core.events import EventBus
 from backend.core.policy import PolicyFacts, evaluate_policy
 
 
-def test_health_and_workspace_endpoints() -> None:
-    client = TestClient(create_app())
+@pytest.mark.parametrize(
+    "database_error",
+    [
+        None,
+        OperationalError(None, None, OSError("connection refused")),
+        InvalidPasswordError("password authentication failed"),
+    ],
+    ids=["ready", "connection-refused", "invalid-password"],
+)
+def test_health(monkeypatch, database_error):
+    queries = []
 
-    health = client.get("/api/health")
-    assert health.status_code == 200
-    body = health.json()
-    assert body["status"] == "ok"
-    assert body["app"] == "SusunAI"
-    assert body["model_provider"] == "fake"
+    class Database:
+        @asynccontextmanager
+        async def connect(self):
+            if database_error is not None:
+                raise database_error
+            yield self
 
-    ws = client.get("/api/workspace")
-    assert ws.status_code == 200
-    ws_body = ws.json()
-    assert ws_body["workspace_name"] == "Kopi & Co Sdn Bhd"
-    assert ws_body["currency"] == "MYR"
-    assert ws_body["safety_buffer_sen"] == 3_000_000
-    assert "Voice CFO" in ws_body["active_agents"]
+        async def execute(self, statement):
+            queries.append(str(statement))
+
+        async def dispose(self):
+            pass
+
+    async def initialize_workspace():
+        pass
+
+    monkeypatch.setattr("backend.app.initialize_workspace", initialize_workspace)
+    monkeypatch.setattr("backend.app.create_database_engine", Database)
+    with TestClient(app) as client:
+        response = client.get("/api/health")
+
+    assert response.headers["Cache-Control"] == "no-store"
+    if database_error is None:
+        assert response.status_code == 200
+        assert response.json()["status"] == "ok" and response.json()["database"] == "ready"
+        assert queries == ["SELECT 1"]
+    else:
+        assert response.status_code == 503
+        assert response.json()["status"] == "degraded" and response.json()["database"] == "unavailable"
+        assert queries == []
+
+
+def test_health_and_workspace_endpoints(seeded) -> None:
+    with TestClient(create_app()) as client:
+
+        health = client.get("/api/health")
+        assert health.status_code == 200
+        body = health.json()
+        assert body["status"] == "ok"
+        assert body["app"] == "let jer"
+        assert body["model_provider"] == "fake"
+
+        ws = client.get("/api/workspace")
+        assert ws.status_code == 200
+        ws_body = ws.json()
+        assert ws_body["workspace_name"] == "Kopi & Co Sdn Bhd"
+        assert ws_body["currency"] == "MYR"
+        assert ws_body["safety_buffer_sen"] == 3_000_000
+        assert "Voice CFO" in ws_body["active_agents"]
 
 
 def test_policy_gate_six_rules() -> None:
@@ -76,7 +120,7 @@ def test_event_bus_publishes_and_buffers() -> None:
 
 @pytest.mark.db
 async def test_agents_graph_describes_both_graphs_on_either_engine(engine: str, client) -> None:
-    """Slice 6c: GET /api/agents/graph — Mermaid + nodes / edges for Mission Control's "How Susun AI works"."""
+    """Slice 6c: GET /api/agents/graph — Mermaid + nodes / edges for Mission Control's "How let jer works"."""
     assert (await client.get("/api/health")).json()["orchestrator_engine"] == engine
     body = (await client.get("/api/agents/graph")).json()
     assert body["engine"] == engine

@@ -84,7 +84,7 @@ async def test_smtp_adapter_builds_mime_attachments_and_scrubs_password(monkeypa
     mime_msg, from_addr, to_addrs = sent[0]
     assert from_addr == "finance@kopico.com" and to_addrs == ["owner@gmail.com"]
     assert mime_msg["In-Reply-To"] == "<prev-1@kopico.com>"
-    assert "[SusunAI Demo Redirect — originally addressed to ali@kedaimaju.my]" in mime_msg.get_body("plain").get_content()
+    assert "[let jer Demo Redirect — originally addressed to ali@kedaimaju.my]" in mime_msg.get_body("plain").get_content()
     atts = list(mime_msg.iter_attachments())
     assert len(atts) == 1 and atts[0].get_filename() == "INV-1042.pdf"
 

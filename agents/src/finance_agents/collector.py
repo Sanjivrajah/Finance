@@ -30,8 +30,8 @@ from backend.services.audit import commit_and_publish, discard_pending, record_s
 from backend.services.intake import CaptureOutcome, CaptureSource, Extraction, record_capture
 from backend.services.ledger import DuplicateMatch
 from backend.services.policy_store import load_rule_specs, param_of
-from susunai_agents.context import ContextBuilder
-from susunai_agents.extraction import CollectorError, Extractor, NotAFinancialDocument, get_extractor
+from finance_agents.context import ContextBuilder
+from finance_agents.extraction import CollectorError, Extractor, NotAFinancialDocument, get_extractor
 
 __all__ = ["CollectorAgent", "CollectorError", "CaptureOutcome", "NotAFinancialDocument"]
 
@@ -113,7 +113,7 @@ class CollectorAgent:
             await self._refuse(session, exc, filename=None, channel=channel, sender=sender)
             raise
         extraction.took_ms = int((time.perf_counter() - started) * 1000)
-        source = CaptureSource(channel=channel, kind="text_note", sender=sender)
+        source = CaptureSource(channel=channel, kind="text_note", sender=sender, original_text=text)
         return await self._gate_and_record(session, source, extraction)
 
     async def capture_voice(
@@ -196,6 +196,7 @@ class CollectorAgent:
             amount_sen=extraction.amount_sen,
             confidence=extraction.confidence,
             is_duplicate=duplicate is not None,
+            requires_owner_input=bool(extraction.alternatives_sen),
         )
         decision = evaluate_policy(facts, rules=specs)
         if extraction.tx_type == "quotation" and duplicate is None:

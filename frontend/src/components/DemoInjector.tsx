@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchScenarios, injectScenario, type DemoScenario, type InjectResult } from '../api/client.ts'
 import { Icon } from './Icon.tsx'
-import { SusunMarkLoader } from './SusunVisuals.tsx'
+import { BrandMarkLoader } from './SusunVisuals.tsx'
 
 interface Props {
   refreshKey: number
@@ -84,7 +84,7 @@ export function DemoInjector({ refreshKey, onInjected, onToast, onReset }: Props
                   <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => inject(s)}>
                     {busy === s.key ? (
                       <>
-                        <SusunMarkLoader size={14} /> Injecting…
+                        <BrandMarkLoader size={14} /> Injecting…
                       </>
                     ) : (
                       'Inject'

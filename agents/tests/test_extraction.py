@@ -7,7 +7,7 @@ from datetime import date
 import pytest
 
 from backend.config import Settings
-from susunai_agents.extraction import (
+from finance_agents.extraction import (
     CollectorError,
     CollectorOutput,
     FakeExtractor,
@@ -89,6 +89,7 @@ def _out(**over) -> CollectorOutput:
         tx_type="expense",
         counterparty_name="Mydin",
         date="2026-11-28",
+        currency="MYR",
         amount_sen=14_850,
         alternative_amounts_sen=[19_850],
         direction="out",
@@ -116,6 +117,7 @@ def test_to_extraction_normalises_model_output() -> None:
     ex = to_extraction(_out(), doc_kind_hint=None, model="gpt-test")
     assert ex.alternatives_sen == [14_850, 19_850]  # best reading merged into alternatives
     assert ex.confidence == 0.75  # ambiguous totals are capped below auto-post
+    assert ex.currency == "MYR"
     assert ex.date == date(2026, 11, 28)
     ref = next(f for f in ex.fields if f.key == "reference_no")
     assert (ref.clarity, ref.note) == ("Ambiguous", "smudged")
@@ -194,7 +196,7 @@ async def test_openai_errors_surface_as_collector_error(monkeypatch) -> None:
 
 
 def test_non_financial_images_are_refused() -> None:
-    from susunai_agents.extraction import NotAFinancialDocument, check_financial
+    from finance_agents.extraction import NotAFinancialDocument, check_financial
 
     # what gpt-4.1-mini returned for a screenshot of an AI benchmark chart sent on Telegram
     chart = _out(is_financial_document=False, not_financial_reason="a chart of AI model rankings", counterparty_name=None,
@@ -213,7 +215,7 @@ def test_non_financial_images_are_refused() -> None:
 async def test_openai_extractor_refuses_a_chart(monkeypatch) -> None:
     import agents
 
-    from susunai_agents.extraction import NotAFinancialDocument
+    from finance_agents.extraction import NotAFinancialDocument
 
     class _Result:
         def final_output_as(self, cls, raise_if_incorrect_type=False):
@@ -227,3 +229,10 @@ async def test_openai_extractor_refuses_a_chart(monkeypatch) -> None:
     ex_ = OpenAIExtractor(Settings(model_provider="openai", openai_api_key="sk-test"))
     with pytest.raises(NotAFinancialDocument, match="a selfie"):
         await ex_.extract_file(data=b"\xff\xd8\xff", filename="photo.jpg", media_type="image/jpeg", note=None)
+
+
+def test_foreign_currency_is_retained_without_posting_a_ringgit_amount() -> None:
+    extraction = to_extraction(_out(currency="SGD"), doc_kind_hint=None, model="gpt-test")
+    assert extraction.to_json()["currency"] == "SGD"
+    assert extraction.amount_sen == 0
+    assert extraction.alternatives_sen == []

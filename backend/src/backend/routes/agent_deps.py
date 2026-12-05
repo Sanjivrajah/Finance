@@ -1,4 +1,4 @@
-"""Lazy dispatch into ``susunai_agents`` so ``backend`` never imports agents at module import time."""
+"""Lazy dispatch into ``finance_agents`` so ``backend`` never imports agents at module import time."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ log = logging.getLogger("susunai")
 
 
 def get_auditor() -> Any:
-    from susunai_agents.auditor import AuditorAgent, AuditorError
+    from finance_agents.auditor import AuditorAgent, AuditorError
 
     try:
         return AuditorAgent.from_settings()
@@ -32,8 +32,8 @@ def get_auditor_optional() -> Any | None:
 
 def get_orchestrator() -> Any:
     """The Finance Controller: the one place that runs Collector → Auditor → Chaser."""
-    from susunai_agents.extraction import CollectorError
-    from susunai_agents.orchestrator import Orchestrator
+    from finance_agents.extraction import CollectorError
+    from finance_agents.orchestrator import Orchestrator
 
     try:
         return Orchestrator.from_settings()
@@ -42,7 +42,7 @@ def get_orchestrator() -> Any:
 
 
 def get_chaser() -> Any:
-    from susunai_agents.chaser import ChaserAgent, ChaserAgentError
+    from finance_agents.chaser import ChaserAgent, ChaserAgentError
 
     try:
         return ChaserAgent.from_settings()
@@ -52,13 +52,13 @@ def get_chaser() -> Any:
 
 def get_voice_cfo() -> Any:
     """The Voice CFO (Slice 5): runs the voice model's tools on the same services the screens use."""
-    from susunai_agents.voice_cfo import VoiceCFO
+    from finance_agents.voice_cfo import VoiceCFO
 
     return VoiceCFO.from_settings()
 
 
 def get_treasury() -> Any:
-    from susunai_agents.treasury import TreasuryAgentError, TreasurySentinel
+    from finance_agents.treasury import TreasuryAgentError, TreasurySentinel
 
     try:
         return TreasurySentinel.from_settings()
@@ -71,7 +71,7 @@ async def treasury_check() -> None:
     picture, so the Treasury Sentinel raises a new Heads up — or an All clear — if the dip changed."""
     try:
         from backend.db import get_session_factory
-        from susunai_agents.treasury import TreasurySentinel
+        from finance_agents.treasury import TreasurySentinel
 
         async with get_session_factory()() as session:
             await TreasurySentinel.from_settings().check(session)
@@ -81,7 +81,7 @@ async def treasury_check() -> None:
 
 def get_learner() -> Any:
     """The Learner (Slice 6a): turns owner decisions on the audit trail into memories."""
-    from susunai_agents.learner import Learner
+    from finance_agents.learner import Learner
 
     return Learner.from_settings()
 
@@ -104,7 +104,7 @@ async def open_graph_store() -> str | None:
     settings = get_settings()
     if settings.engine != "langgraph":
         return None
-    from susunai_agents.graphs import checkpoint
+    from finance_agents.graphs import checkpoint
 
     try:
         await checkpoint.open_postgres(settings.database_url)
@@ -114,15 +114,13 @@ async def open_graph_store() -> str | None:
 
 
 async def close_graph_store() -> None:
-    if get_settings().engine != "langgraph":
-        return
-    from susunai_agents.graphs import checkpoint
+    from finance_agents.graphs import checkpoint
 
     await checkpoint.close()
 
 
 def describe_graphs() -> dict[str, Any]:
     """Both Finance Controller graphs (Mermaid + nodes / edges) for Mission Control."""
-    from susunai_agents.graphs import describe
+    from finance_agents.graphs import describe
 
     return describe()

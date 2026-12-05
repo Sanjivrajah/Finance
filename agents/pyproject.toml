@@ -1,27 +1,26 @@
 [project]
-name = "susunai-agents"
+name = "finance-agents"
 version = "0.1.0"
-description = "SusunAI2 multi-agent finance workforce (OpenAI Agents SDK)"
 requires-python = ">=3.12"
 dependencies = [
-    "backend",
+    "finance-backend",
     "langgraph==1.2.25",
     "langgraph-checkpoint-postgres==3.2.1",
     "psycopg[binary,pool]==3.3.9",
 ]
 
-[tool.uv.sources]
-backend = { workspace = true }
+[project.entry-points."finance.voice"]
+invoice = "finance_agents.invoice_voice:InvoiceVoiceCFO"
 
 [build-system]
-requires = ["uv_build>=0.13.0,<0.14.0"]
+requires = ["uv_build>=0.11,<0.14"]
 build-backend = "uv_build"
 
+[tool.uv.build-backend]
+module-name = "finance_agents"
+
 [dependency-groups]
-dev = [
-    "pytest>=9.2.0",
-    "pytest-asyncio>=1.5.0",
-]
+dev = ["pytest>=8.3", "pytest-asyncio>=1.5.0"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -29,3 +28,4 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 filterwarnings = ["ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning:langsmith"]
+markers = ["db: requires local Postgres 16"]

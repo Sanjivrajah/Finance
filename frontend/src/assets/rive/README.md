@@ -1,4 +1,4 @@
-# SusunAI Rive Assets (`src/assets/rive/`)
+# let jer Rive Assets (`src/assets/rive/`)
 
 Drop exported `.riv` files into this folder to automatically replace the built-in vector fallbacks. Vite discovers them at build time via `import.meta.glob`, and `@rive-app/react-canvas` is lazy-loaded only when a `.riv` asset is present.
 

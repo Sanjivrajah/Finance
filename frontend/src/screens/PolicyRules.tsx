@@ -135,7 +135,7 @@ export function PolicyRules({ refreshKey, onToast }: Props) {
           </>
         )
       case 'talking_to_outsiders':
-        return <>When Susun AI wants to {chip('message a customer or supplier')}</>
+        return <>When let jer wants to {chip('message a customer or supplier')}</>
       case 'price_creep':
         return (
           <>
@@ -157,7 +157,7 @@ export function PolicyRules({ refreshKey, onToast }: Props) {
       <div className="policy-main">
         <div className="policy-head">
           <div>
-            <h2 className="section-title">How much Susun AI can do on its own</h2>
+            <h2 className="section-title">How much let jer can do on its own</h2>
             <p className="muted">Rules run top to bottom. The first one that matches decides the tier.</p>
           </div>
           <div className="header-actions">
@@ -241,7 +241,7 @@ export function PolicyRules({ refreshKey, onToast }: Props) {
               blockPct={sim.held_back_pct}
             />
             <div className="side-label-row" style={{ flex: 1, marginBottom: 0 }}>
-              <div className="side-label">If these rules ran last month</div>
+              <div className="side-label">If these rules ran on recorded captures</div>
               <AnimatePresence>
                 {simPulse && (
                   <motion.span

@@ -22,7 +22,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from susunai_agents.graphs import publish_node
+from finance_agents.graphs import publish_node
 
 log = logging.getLogger("susunai.orchestrator")
 
@@ -40,12 +40,12 @@ class CaptureState(TypedDict, total=False):
 
 @dataclass
 class CaptureContext:
-    orchestrator: Any  # susunai_agents.orchestrator.Orchestrator
+    orchestrator: Any  # finance_agents.orchestrator.Orchestrator
     session: AsyncSession
     kwargs: dict[str, Any]
     reply_from: dict[str, Any] | None = None
     outcome: Any = None  # backend.services.intake.CaptureOutcome
-    result: Any = None  # susunai_agents.orchestrator.PipelineResult
+    result: Any = None  # finance_agents.orchestrator.PipelineResult
     error: Exception | None = None
 
 
@@ -60,7 +60,7 @@ async def collect(state: CaptureState, runtime: Runtime[CaptureContext]) -> Capt
             ctx.error = exc
             refused = exc.__class__.__name__ == "NotAFinancialDocument"
             return {"status": "refused" if refused else "failed"}
-    from susunai_agents.orchestrator import PipelineResult
+    from finance_agents.orchestrator import PipelineResult
 
     ctx.result = PipelineResult(outcome=ctx.outcome)
     txn, doc = ctx.outcome.transaction, ctx.outcome.document

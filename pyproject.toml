@@ -1,5 +1,5 @@
-# uv workspace for SusunAI2 (monorepo Python packages)
-#   backend/  FastAPI API, DB models, services, PolicyGate, SSE (import: backend)
-#   agents/   OpenAI Agents SDK agents calling backend services (import: susunai_agents)
 [tool.uv.workspace]
 members = ["backend", "agents"]
+
+[tool.uv.sources]
+finance-backend = { workspace = true }

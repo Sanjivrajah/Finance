@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, timedelta
 
 from sqlalchemy import func, select
@@ -10,8 +11,8 @@ from backend.core.events import event_bus
 from backend.models import Approval, AuditEvent, Document, PolicyRule, Transaction
 from backend.services.intake import Extraction, build_fields, summary_line
 from backend.testing import sample_pdf
-from susunai_agents.collector import CollectorAgent
-from susunai_agents.extraction import FakeExtractor
+from finance_agents.collector import CollectorAgent
+from finance_agents.extraction import FAKE_PROFILES, FakeExtractor
 
 
 def _agent() -> CollectorAgent:
@@ -33,7 +34,7 @@ async def test_capture_file_writes_every_table(session) -> None:
 
     assert out.decision.tier == "green"
     assert out.transaction.approval_status == "auto_posted"
-    assert out.approval.status == "auto_posted" and out.approval.decided_by == "Susun AI"
+    assert out.approval.status == "auto_posted" and out.approval.decided_by == "let jer"
     assert out.transaction.document_id == out.document.id
     assert out.document.sha256 and out.document.extracted_json["counterparty_name"] == "99 Speed Mart"
     assert await _count(session, Document) == docs + 1
@@ -107,3 +108,28 @@ async def test_voice_capture_records_transcript(session) -> None:
         )
     ).scalars().all()
     assert steps[1] == "Transcribed the voice note"
+
+async def test_two_distinct_invoices_with_same_reference_post_once(session, monkeypatch) -> None:
+    # Dates outside the amount-matching window isolate the supplier-reference rule.
+    profiles = tuple(
+        replace(FAKE_PROFILES[0], keys=(name,), doc_kind="invoice", reference_no="OH20-4890",
+                amount_sen=4_890, days_ago=days, confidence=0.99)
+        for name, days in (("first", 60), ("second", 0))
+    )
+    monkeypatch.setattr("finance_agents.extraction.FAKE_PROFILES", profiles)
+    agent = _agent()
+    _, pdf, media = sample_pdf("speedmart")
+    first = await agent.capture_file(session, data=pdf, filename="first.pdf", media_type=media)
+    second = await agent.capture_file(session, data=pdf + b"\n", filename="second.pdf", media_type=media)
+    assert first.transaction.amount_sen == 4_890
+    assert first.document.extracted_json["currency"] == "MYR"
+    assert first.transaction.document_id == first.document.id
+    assert first.transaction.approval_status == "auto_posted"
+    assert second.document.sha256 != first.document.sha256
+    assert second.transaction.approval_status == "blocked"
+    assert second.decision.rule_key == "possible_duplicate"
+    assert second.duplicate.transaction.id == first.transaction.id
+    posted = select(func.count()).select_from(Transaction).where(
+        Transaction.reference_no == "OH20-4890", Transaction.approval_status == "auto_posted"
+    )
+    assert await session.scalar(posted) == 1

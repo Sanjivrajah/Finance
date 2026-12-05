@@ -179,7 +179,7 @@ export function ApprovalDrawer({
   const primaryDisabled = busy || amountInvalid || draftInvalid || (isBlocked && reason.trim().length < 3)
 
   const docSub = docWarning ? null : `via ${a.channel ?? 'web'} · ${formatDay(a.created_at)} ${formatTime(a.created_at)}`
-  const ruleText = a.rule.order_index ? `#${a.rule.order_index} ${a.rule.name}` : 'Anything else → wait for you'
+  const ruleText = a.rule.order_index ? `#${a.rule.order_index} ${a.rule.name}` : a.rule.name
   const showProof = a.agent_name === 'Auditor' && a.transaction_id != null && !!onOpenLedger
   const showFollowUp = a.follow_up_id != null && !!onOpenFollowUp
 
@@ -222,7 +222,7 @@ export function ApprovalDrawer({
         </div>
 
         <section className="apv-callout">
-          <span className="apv-callout-label">Note from Susun AI</span>
+          <span className="apv-callout-label">Note from let jer</span>
           <p>{a.rationale}</p>
           <SourcePills sources={citedSources(a.knowledge_used)} />
         </section>
@@ -342,6 +342,14 @@ export function ApprovalDrawer({
           </section>
         )}
 
+        {a.currency && <p>Source currency · {a.currency}</p>}
+        {a.original_text && (
+          <section className="apv-transcript">
+            <span className="sa-section-label">Original note</span>
+            <p style={{ whiteSpace: 'pre-wrap' }}>{a.original_text}</p>
+          </section>
+        )}
+
         {a.transcript && (
           <section className="apv-transcript">
             <span className="sa-section-label">What you said</span>
@@ -388,7 +396,7 @@ export function ApprovalDrawer({
         {!isMessage && (
           <section className="apv-card">
             <div className="apv-card-head">
-              <span className="sa-section-label">{editing ? 'Fix anything that’s wrong' : 'What Susun AI read'}</span>
+              <span className="sa-section-label">{editing ? 'Fix anything that’s wrong' : 'What let jer read'}</span>
               {open && !isBlocked && (
                 <button type="button" className="link-btn apv-edit-toggle" onClick={() => setEditing((v) => !v)}>
                   <Icon name="pencil" size={12} /> {editing ? 'Stop editing' : 'You can edit this'}
@@ -467,7 +475,7 @@ export function ApprovalDrawer({
         {!open && (
           <section className="apv-decided">
             {a.status === 'auto_posted'
-              ? `Posted automatically by Susun AI${a.decided_at ? ` · ${formatDay(a.decided_at)} ${formatTime(a.decided_at)}` : ''}`
+              ? `Posted automatically by let jer${a.decided_at ? ` · ${formatDay(a.decided_at)} ${formatTime(a.decided_at)}` : ''}`
               : `${a.status === 'approved' ? 'Approved' : 'Rejected'} by ${a.decided_by ?? 'owner'} ${
                   a.decided_via === 'ui' ? 'in the app' : a.decided_via ? `via ${a.decided_via}` : ''
                 } · ${formatDay(a.decided_at)} ${formatTime(a.decided_at)}`}

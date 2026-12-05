@@ -1,4 +1,4 @@
-"""How Susun AI works (Slice 6c): the Finance Controller's graphs, for Mission Control."""
+"""How let jer works (Slice 6c): the finance controller's graphs, for Mission Control."""
 
 from __future__ import annotations
 

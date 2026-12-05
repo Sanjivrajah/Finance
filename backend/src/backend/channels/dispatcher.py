@@ -30,7 +30,7 @@ async def tick() -> list[int]:
 
 
 async def scan() -> None:
-    from susunai_agents.orchestrator import Orchestrator  # lazy: backend never imports agents at load
+    from finance_agents.orchestrator import Orchestrator  # lazy: backend never imports agents at load
 
     async with get_session_factory()() as session:
         orch = Orchestrator.from_settings()

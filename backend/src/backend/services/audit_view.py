@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import csv
+import io
+import json
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import String, cast, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models import DEFAULT_WORKSPACE_ID, Approval, AuditEvent, Transaction
@@ -22,6 +25,9 @@ def record_title(txn: Transaction) -> str:
 
 
 def step_view(ev: AuditEvent) -> dict[str, Any]:
+    details = ev.details_json
+    if ev.investigation_id is not None:
+        details = {**(details or {}), "run_id": f"RUN-{ev.id}", "investigation_id": ev.investigation_id}
     return {
         "id": ev.id,
         "at": ev.created_at.isoformat() if ev.created_at else None,
@@ -30,7 +36,7 @@ def step_view(ev: AuditEvent) -> dict[str, Any]:
         "step_title": ev.step_title,
         "summary": ev.summary,
         "tier": ev.tier,
-        "details": ev.details_json,
+        "details": details,
     }
 
 
@@ -53,7 +59,21 @@ async def list_records(
     if record_code:
         stmt = stmt.where(Transaction.record_code == record_code)
     elif days:
-        stmt = stmt.where(Transaction.created_at >= datetime.now(timezone.utc) - timedelta(days=days))
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+        recent_step = select(AuditEvent.id).where(
+            AuditEvent.workspace_id == workspace_id,
+            AuditEvent.transaction_id == Transaction.id,
+            AuditEvent.created_at >= cutoff,
+        ).exists()
+        stmt = stmt.where(or_(Transaction.created_at >= cutoff, recent_step))
+    if tier and tier != "any":
+        approval_match = select(Approval.id).where(
+            Approval.transaction_id == Transaction.id, Approval.tier == tier,
+        ).correlate(Transaction).exists()
+        event_match = select(AuditEvent.id).where(
+            AuditEvent.workspace_id == workspace_id, AuditEvent.transaction_id == Transaction.id, AuditEvent.tier == tier,
+        ).exists()
+        stmt = stmt.where(or_(approval_match, event_match))
     seen_txn: set[int] = set()
     rows = []
     for txn, approval in (await session.execute(stmt)).all():
@@ -67,7 +87,7 @@ async def list_records(
     txn_ids = [t.id for t, _ in rows]
     ev_stmt = (
         select(AuditEvent)
-        .where(AuditEvent.transaction_id.in_(txn_ids))
+        .where(AuditEvent.workspace_id == workspace_id, AuditEvent.transaction_id.in_(txn_ids))
         .order_by(AuditEvent.created_at, AuditEvent.id)
     )
     steps_by_txn: dict[int, list[AuditEvent]] = defaultdict(list)
@@ -80,15 +100,13 @@ async def list_records(
         steps = steps_by_txn.get(txn.id, [])
         actors = list(dict.fromkeys(s.actor_name for s in steps))
         rec_tier = approval.tier if approval else None
-        if tier and tier != "any" and rec_tier != tier:
-            continue
         if agent and agent != "any" and agent not in actors:
             continue
         title = record_title(txn)
         if needle:
             haystack = " ".join(
                 [txn.record_code, title, txn.counterparty_name or "", txn.reference_no or "", *actors]
-                + [s.summary or "" for s in steps]
+                + [f"{s.step_title} {s.summary or ''}" for s in steps]
             ).lower()
             if needle not in haystack:
                 continue
@@ -110,3 +128,46 @@ async def list_records(
             }
         )
     return out
+
+
+async def list_runs(
+    session: AsyncSession, *, days: int | None = None, agent: str | None = None,
+    q: str | None = None, code: str | None = None, workspace_id: int = DEFAULT_WORKSPACE_ID,
+) -> list[dict[str, Any]]:
+    stmt = select(AuditEvent).where(
+        AuditEvent.workspace_id == workspace_id, AuditEvent.investigation_id.is_not(None),
+    )
+    if code is not None:
+        # Compare as text so malformed or oversized client IDs cannot overflow the database key.
+        stmt = stmt.where("RUN-" + cast(AuditEvent.id, String) == code)
+    if days:
+        stmt = stmt.where(AuditEvent.created_at >= datetime.now(timezone.utc) - timedelta(days=days))
+    if agent and agent != "any":
+        stmt = stmt.where(AuditEvent.actor_name == agent)
+    needle = (q or "").strip()
+    if needle:
+        columns = ("RUN-" + cast(AuditEvent.id, String), AuditEvent.investigation_id, AuditEvent.actor_name,
+                   AuditEvent.step_title, AuditEvent.summary, cast(AuditEvent.details_json, String))
+        stmt = stmt.where(or_(*(column.icontains(needle, autoescape=True) for column in columns)))
+    rows = []
+    for event in await session.scalars(stmt.order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc())):
+        step = step_view(event)
+        rows.append({
+            "record_code": f"RUN-{event.id}", "transaction_id": None, "approval_id": None,
+            "title": event.step_title, "amount_sen": None, "direction": None, "tier": None,
+            "status": step["details"]["outcome"], "step_count": 1, "actors": [event.actor_name],
+            "started_at": step["at"], "last_at": step["at"], "steps": [step],
+        })
+    return rows
+
+
+def export_csv(record: dict[str, Any]) -> str:
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(["record_code", "time", "actor_type", "actor", "step", "summary", "tier", "details"])
+    for step in record["steps"]:
+        values = [record["record_code"], step["at"], step["actor_type"], step["actor_name"],
+                  step["step_title"], step["summary"], step["tier"], json.dumps(step["details"], ensure_ascii=False)]
+        # Spreadsheet programs evaluate formulas even inside quoted cells.
+        writer.writerow("'" + v if isinstance(v, str) and v.lstrip().startswith(("=", "+", "-", "@")) else v for v in values)
+    return output.getvalue()

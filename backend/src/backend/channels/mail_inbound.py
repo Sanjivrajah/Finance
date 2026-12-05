@@ -459,7 +459,7 @@ async def handle_inbound_email(
             email_row.status = "received"
             await session.commit()  # persist dedupe row before Collector/Bank commits run
             try:
-                from susunai_agents.orchestrator import Orchestrator  # lazy: backend never imports agents at load
+                from finance_agents.orchestrator import Orchestrator  # lazy: backend never imports agents at load
 
                 orch = Orchestrator.from_settings()
                 intake = await orch.handle_inbound_email_intake(
@@ -518,7 +518,7 @@ async def handle_inbound_email(
         )
 
         try:
-            from susunai_agents.orchestrator import Orchestrator  # lazy: backend never imports agents at load
+            from finance_agents.orchestrator import Orchestrator  # lazy: backend never imports agents at load
 
             orch = Orchestrator.from_settings()
             handled = await orch.handle_inbound_email_reply(session, fu=fu, inbound=inbound, email_row=email_row)

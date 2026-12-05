@@ -47,11 +47,15 @@ async def day(migrated_db: None):
 
 
 @pytest.fixture
-async def api(day):
+async def api(day, monkeypatch):
+    from backend.config import get_settings
+    monkeypatch.setenv("FINANCE_LOCAL_ADMIN", "true")
+    get_settings.cache_clear()
     from backend.app import create_app
 
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url="http://test") as c:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url="http://localhost") as c:
         yield c
+    get_settings.cache_clear()
 
 
 def _db():
@@ -126,8 +130,8 @@ def _mock_openai(captured: list[httpx.Request], *, value: str = "ek_test_123", s
 async def test_openai_session_returns_only_an_ephemeral_secret(api: httpx.AsyncClient, monkeypatch) -> None:
     sent: list[httpx.Request] = []
     realtime.set_transport(_mock_openai(sent))
-    monkeypatch.setattr("susunai_agents.voice_cfo.get_settings", lambda: _live_settings())
-    from susunai_agents.voice_cfo import VoiceCFO
+    monkeypatch.setattr("finance_agents.voice_cfo.get_settings", lambda: _live_settings())
+    from finance_agents.voice_cfo import VoiceCFO
 
     async with _db() as s:
         out = await VoiceCFO.from_settings().start_session(s, settings=_live_settings())
@@ -151,7 +155,7 @@ async def test_openai_session_returns_only_an_ephemeral_secret(api: httpx.AsyncC
 
 @pytest.mark.db
 async def test_the_route_never_returns_the_api_key_even_when_openai_misbehaves(api: httpx.AsyncClient, monkeypatch) -> None:
-    from susunai_agents import voice_cfo
+    from finance_agents import voice_cfo
 
     live = _live_settings()
     monkeypatch.setattr(voice_cfo, "get_settings", lambda: live)
@@ -583,7 +587,7 @@ async def test_transcripts_are_audited_and_invented_amounts_are_flagged(api: htt
 
 @pytest.mark.db
 async def test_ending_a_session_records_duration_usage_and_cost(api: httpx.AsyncClient) -> None:
-    from susunai_agents.voice_cfo import estimate_cost
+    from finance_agents.voice_cfo import estimate_cost
 
     sid = await new_session(api)
     res = await api.post(f"/api/voice/session/{sid}/end", json={"duration_ms": 125_000, "usage": {"input_audio": 1000, "output_audio": 2000}})

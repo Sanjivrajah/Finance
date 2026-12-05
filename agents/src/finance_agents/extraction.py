@@ -16,7 +16,7 @@ from typing import Literal, Protocol
 from pydantic import BaseModel, Field
 
 from backend.config import Settings, get_settings
-from susunai_agents.models import model_settings
+from finance_agents.models import model_settings
 from backend.services.intake import Extraction, FieldReading, build_fields, summary_line
 
 
@@ -217,6 +217,7 @@ def parse_text_note(text: str, *, doc_kind: str, today: date | None = None, mode
         category=category,
         reference_no=ref,
         description=text.strip()[:500],
+        currency="MYR" if _AMOUNT_RE.search(text) or _RINGGIT_RE.search(text) else None,
         confidence=confidence,
         fields=fields,
         rationale=rationale,
@@ -362,7 +363,7 @@ FAKE_PROFILES: tuple[_Profile, ...] = (
         rationale="Syarikat Maju invoice INV-204 for coffee beans. All fields were clear.",
     ),
     _Profile(
-        # Slice 6a: a clean Econsave receipt — the third one, filed under the category the owner taught Susun AI
+        # Slice 6a: a clean Econsave receipt — the third one, filed under the category the owner taught let jer
         keys=("econsave-receipt-dec", "econsave-dec", "econsave_dec"),
         doc_kind="receipt",
         tx_type="expense",
@@ -548,6 +549,7 @@ class FakeExtractor:
             category=profile.category,
             reference_no=profile.reference_no,
             description=profile.description + (f" · Note: {note}" if note else ""),
+            currency="MYR",
             confidence=profile.confidence,
             fields=fields,
             rationale=profile.rationale,
@@ -584,6 +586,7 @@ class FakeExtractor:
             category="Ingredients",
             reference_no=f"R-{digest[:5].upper()}",
             description="Groceries (fake-mode sample reading)",
+            currency="MYR",
             confidence=0.93,
             fields=fields,
             rationale=(
@@ -638,6 +641,7 @@ class CollectorOutput(BaseModel):
     counterparty_name: str | None = Field(description="Merchant, supplier or customer name (short trading name)")
     date: str | None = Field(description="Document date as YYYY-MM-DD (Malaysian docs are day-first)")
     amount_sen: int | None = Field(description="Grand total in integer sen (RM 12.30 -> 1230); best reading")
+    currency: str | None = Field(description="Printed ISO 4217 currency code (RM or ringgit = MYR), null if unclear")
     alternative_amounts_sen: list[int] = Field(
         description="If the total is faded/ambiguous, every plausible total in sen (incl. amount_sen); else []"
     )
@@ -660,12 +664,12 @@ class CollectorOutput(BaseModel):
 
 
 COLLECTOR_INSTRUCTIONS = """\
-You are Collector, the intake clerk of SusunAI — an AI finance back-office for a Malaysian SME
+You are Collector, the intake clerk of let jer — an AI finance back-office for a Malaysian SME
 (Kopi & Co Sdn Bhd, a café). You read receipts, supplier invoices, quotations, DuitNow / bank transfer
 slips, short text instructions and voice-note transcripts written in English, Bahasa Melayu or Manglish.
 
 Rules:
-- Amounts are Malaysian Ringgit. Return integer sen (RM 1,250.80 -> 125080). Never guess silently.
+- Read the source currency. For non-MYR totals preserve the printed value in fields, leave sen amounts empty and request review. Return integer sen (RM 1,250.80 -> 125080). Never guess silently.
 - Dates are day-first (12/11/2026 = 12 Nov 2026). Return YYYY-MM-DD.
 - If the total is faded, smudged, cut off or the line items don't add up, set the amount field clarity
   to "Ambiguous", list every plausible total in alternative_amounts_sen, lower confidence below 0.8,
@@ -735,7 +739,7 @@ class OpenAIExtractor:
                 self._agent(),
                 [{"role": "user", "content": content}],
                 max_turns=2,
-                run_config=RunConfig(tracing_disabled=True, workflow_name="SusunAI Collector"),
+                run_config=RunConfig(tracing_disabled=True, workflow_name="let jer Collector"),
             )
             out = result.final_output_as(CollectorOutput, raise_if_incorrect_type=True)
         except Exception as exc:  # network / auth / schema errors surface as one clean error
@@ -792,8 +796,12 @@ def to_extraction(out: CollectorOutput, *, doc_kind_hint: str | None, model: str
             on_date = date.fromisoformat(out.date[:10])
         except ValueError:
             on_date = None
+    currency = out.currency.strip().upper() if out.currency else None
     amount = max(int(out.amount_sen or 0), 0)
     alts = sorted({int(a) for a in out.alternative_amounts_sen if a and a > 0})
+    if currency and currency != "MYR":
+        # The ledger only accepts MYR. Keep the source currency for review.
+        amount, alts = 0, []
     if amount and alts and amount not in alts:
         alts = sorted({amount, *alts})
     if len(alts) < 2:
@@ -838,6 +846,7 @@ def to_extraction(out: CollectorOutput, *, doc_kind_hint: str | None, model: str
         category=category,
         reference_no=out.reference_no,
         description=out.description,
+        currency=currency,
         confidence=round(confidence, 3),
         fields=fields,
         rationale=out.rationale,

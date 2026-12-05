@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from backend.services import ledger_edit
-from susunai_agents import ledger_actions
+from finance_agents import ledger_actions
 
 
 @pytest.mark.asyncio

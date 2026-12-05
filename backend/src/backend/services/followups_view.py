@@ -21,7 +21,7 @@ AGING = {
 GROUPS = (
     ("over_month", "Over a month late", "act on this first", "red"),
     ("needs_ok", "Needs your OK", None, "amber"),
-    ("handling", "Susun AI is handling it", None, "green"),
+    ("handling", "let jer is handling it", None, "green"),
 )
 
 
@@ -121,7 +121,7 @@ def status_text(
     title = f"{label} · just now" if fresh else label
     detail = _rel_future(fu.next_nudge_at, now)
     if fresh and fu.next_nudge_at is not None:
-        detail = f"Susun AI checks again on {c.day_label(fu.next_nudge_at)}"
+        detail = f"let jer checks again on {c.day_label(fu.next_nudge_at)}"
     if last_out.get("status") == "recorded" and detail:
         detail = f"Email outbox · {detail}"
     return title, detail, "green"
@@ -232,12 +232,12 @@ async def list_tab(
     if tab == "ar_overdue":
         headline = f"{c.rm_short(total)} owed to you"
         people = f"{n} customer{'s' if n != 1 else ''}"
-        sub = f"Susun AI is following up with {people}."
+        sub = f"let jer is following up with {people}."
         closed_label, closed_title = "Collected this month", "Paid this month"
         closed_sub = f"{len(closed_rows)} customer{'s' if len(closed_rows) != 1 else ''}"
     elif tab == "missing_receipt":
         headline = f"{c.rm_short(total)} without a receipt"
-        sub = f"Susun AI is asking your staff on Telegram for {n} receipt{'s' if n != 1 else ''}."
+        sub = f"let jer is asking your staff on Telegram for {n} receipt{'s' if n != 1 else ''}."
         closed_label, closed_title = "Reconciled this month", "Receipts matched this month"
         closed_sub = f"{len(closed_rows)} receipt{'s' if len(closed_rows) != 1 else ''}"
     else:
@@ -246,7 +246,7 @@ async def list_tab(
         closed_label, closed_title = "Resolved this month", "Resolved this month"
         closed_sub = f"{len(closed_rows)} dispute{'s' if len(closed_rows) != 1 else ''}"
     if not n:
-        sub = "Nothing open here. Susun AI will start a follow-up as soon as one is needed."
+        sub = "Nothing open here. let jer will start a follow-up as soon as one is needed."
     elif over:
         sub += f" {len(over)} {'is' if len(over) == 1 else 'are'} over a month late and need{'s' if len(over) == 1 else ''} you first."
     elif needs:
@@ -296,9 +296,9 @@ def _footnote(fu: FollowUp, now: datetime, *, pending: bool) -> str | None:
     when = c.day_label(nxt)
     if fu.tab == "ar_overdue":
         upcoming = "an overdue statement" if fu.attempts + (1 if pending else 0) >= 2 else "a firmer reminder"
-        return f"If still unpaid on {when}, Susun AI will draft {upcoming} for you to check."
+        return f"If still unpaid on {when}, let jer will draft {upcoming} for you to check."
     if fu.tab == "missing_receipt":
-        return f"If no receipt arrives by {when}, Susun AI will nudge {fu.recipient_name or 'your staff'} again (after you OK it)."
+        return f"If no receipt arrives by {when}, let jer will nudge {fu.recipient_name or 'your staff'} again (after you OK it)."
     return "When the credit note arrives, mark it as received to close this dispute."
 
 
@@ -422,5 +422,5 @@ async def detail(session: AsyncSession, fu: FollowUp, *, now: datetime | None = 
         "inbound_highlight": _inbound_proof_highlight(fu),
         "channel_note": _email_channel_note(fu, draft)
         if fu.channel == "email"
-        else "Sent from your Susun AI Telegram bot.",
+        else "Sent from your let jer Telegram bot.",
     }

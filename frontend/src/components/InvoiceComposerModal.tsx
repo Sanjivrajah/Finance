@@ -1,18 +1,16 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   createInvoice,
   fetchInvoiceCustomers,
   fetchInvoiceTemplate,
   formatRM,
-  invoicePdfUrl,
-  sendInvoice,
   updateInvoice,
   type InvoiceCustomerSuggestion,
   type InvoiceRecord,
   type InvoiceTemplate,
 } from '../api/client.ts'
 import { Icon } from './Icon.tsx'
-import type { PendingSend } from './UndoToast.tsx'
+import { invoiceTotals, rmToSen } from '../api/invoiceAmounts.ts'
 
 interface LineRow {
   key: string
@@ -23,10 +21,8 @@ interface LineRow {
 
 interface Props {
   initialDraft?: InvoiceRecord | null
-  embedded?: boolean
   onClose: () => void
-  onSaved: (invoice: InvoiceRecord) => void
-  onScheduled: (pending: PendingSend) => void
+  onSaved: (invoice: InvoiceRecord, preview: boolean) => void
   onToast: (message: string) => void
 }
 
@@ -47,24 +43,17 @@ function todayIso(): string {
   return `${y}-${m}-${d}`
 }
 
-function rmToSen(raw: string): number {
-  const cleaned = raw.replace(/[^0-9.]/g, '')
-  if (!cleaned) return 0
-  const val = Number.parseFloat(cleaned)
-  if (!Number.isFinite(val) || val < 0) return 0
-  return Math.round(val * 100)
-}
-
 function senToRmInput(sen: number): string {
   return (sen / 100).toFixed(2)
 }
 
-export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, onSaved, onScheduled, onToast }: Props) {
+export function InvoiceComposerModal({ initialDraft, onClose, onSaved, onToast }: Props) {
   const [tpl, setTpl] = useState<InvoiceTemplate | null>(null)
   const [customers, setCustomers] = useState<InvoiceCustomerSuggestion[]>([])
-  const [showSuggestions, setShowSuggestions] = useState(false)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const customerRef = useRef<HTMLInputElement>(null)
 
-  const [draftId, setDraftId] = useState<number | null>(initialDraft?.id ?? null)
+  const draftId = initialDraft?.id
   const [invoiceNumber, setInvoiceNumber] = useState(initialDraft?.invoice_number ?? '')
   const [customerName, setCustomerName] = useState(initialDraft?.customer_name ?? '')
   const [customerEmail, setCustomerEmail] = useState(initialDraft?.customer_email ?? '')
@@ -74,9 +63,6 @@ export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, 
   const [sstPct, setSstPct] = useState(String(initialDraft?.sst_pct ?? 0))
   const [discountRm, setDiscountRm] = useState(initialDraft?.discount_sen ? senToRmInput(initialDraft.discount_sen) : '')
   const [notes, setNotes] = useState(initialDraft?.notes ?? '')
-  const [emailSubject, setEmailSubject] = useState(initialDraft?.email_subject ?? '')
-  const [emailBody, setEmailBody] = useState(initialDraft?.email_body ?? '')
-  const [emailTouched, setEmailTouched] = useState(Boolean(initialDraft?.email_subject || initialDraft?.email_body))
   const [lines, setLines] = useState<LineRow[]>(() =>
     initialDraft?.line_items?.length
       ? initialDraft.line_items.map((item, idx) => ({
@@ -88,8 +74,15 @@ export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, 
       : [{ key: 'row-0', description: '', qty: '1', unitPriceRm: '' }],
   )
 
-  const [busy, setBusy] = useState<'draft' | 'send' | 'pdf' | null>(null)
+  const [busy, setBusy] = useState<'draft' | 'preview' | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    dialog?.showModal()
+    customerRef.current?.focus()
+    return () => dialog?.close()
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -113,49 +106,13 @@ export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, 
   }, [initialDraft])
 
   const totals = useMemo(() => {
-    const computedLines = lines.map((line) => {
-      const qtyNum = Number.parseFloat(line.qty)
-      const q = Number.isFinite(qtyNum) && qtyNum > 0 ? qtyNum : 0
-      const unitSen = rmToSen(line.unitPriceRm)
-      const lineTotal = Math.round(q * unitSen)
-      return { ...line, unitSen, lineTotal }
-    })
-    const subtotal = computedLines.reduce((acc, row) => acc + row.lineTotal, 0)
-    const disc = Math.min(rmToSen(discountRm), subtotal)
-    const taxable = Math.max(0, subtotal - disc)
-    const pct = Math.max(0, Math.min(100, Number.parseInt(sstPct || '0', 10) || 0))
-    const sstSen = Math.round((taxable * pct) / 100)
-    const totalSen = taxable + sstSen
-    return { computedLines, subtotal, disc, pct, sstSen, totalSen }
+    const amounts = invoiceTotals(lines.map((line) => ({
+      qty: line.description.trim() ? Number(line.qty) : 0,
+      unit_price_sen: rmToSen(line.unitPriceRm),
+    })), rmToSen(discountRm), Number(sstPct))
+    const computedLines = lines.map((line, index) => ({ ...line, lineTotal: amounts.lineTotals[index] }))
+    return { ...amounts, computedLines }
   }, [lines, discountRm, sstPct])
-
-  const filteredCustomers = useMemo(() => {
-    const q = customerName.trim().toLowerCase()
-    if (!q) return customers.slice(0, 6)
-    return customers
-      .filter((c) => c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q))
-      .slice(0, 6)
-  }, [customers, customerName])
-
-  const effectiveSubject = useMemo(() => {
-    if (emailTouched && emailSubject.trim()) return emailSubject
-    const company = tpl?.company_name || 'Kopi & Co Sdn Bhd'
-    const num = invoiceNumber || tpl?.next_invoice_number || 'INV'
-    return `Invoice ${num} from ${company} (${formatRM(totals.totalSen)})`
-  }, [emailTouched, emailSubject, tpl, invoiceNumber, totals.totalSen])
-
-  const effectiveBody = useMemo(() => {
-    if (emailTouched && emailBody.trim()) return emailBody
-    const company = tpl?.company_name || 'Kopi & Co Sdn Bhd'
-    const num = invoiceNumber || tpl?.next_invoice_number || 'INV'
-    const who = customerName.trim() || 'there'
-    return (
-      `Hi ${who},\n\n` +
-      `Please find attached invoice ${num} for ${formatRM(totals.totalSen)}, due on ${dueDate}.\n\n` +
-      `You can pay via bank transfer or scan the DuitNow QR code attached in the invoice.\n\n` +
-      `Thank you for your business,\n${company}`
-    )
-  }, [emailTouched, emailBody, tpl, invoiceNumber, customerName, totals.totalSen, dueDate])
 
   function updateLine(key: string, patch: Partial<LineRow>) {
     setLines((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)))
@@ -174,7 +131,7 @@ export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, 
       .filter((l) => l.description.trim().length > 0)
       .map((l) => ({
         description: l.description.trim(),
-        qty: Number.parseFloat(l.qty) || 1,
+        qty: Number(l.qty),
         unit_price_sen: rmToSen(l.unitPriceRm),
       }))
     if (!customerName.trim()) throw new Error('Customer name is required.')
@@ -190,8 +147,6 @@ export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, 
       discount_sen: totals.disc,
       sst_pct: totals.pct,
       notes: notes.trim() || undefined,
-      email_subject: effectiveSubject.trim(),
-      email_body: effectiveBody.trim(),
     }
   }
 
@@ -201,18 +156,19 @@ export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, 
       const res = await updateInvoice(draftId, payload)
       return res.invoice
     }
-    const res = await createInvoice(payload)
-    setDraftId(res.invoice.id)
-    setInvoiceNumber(res.invoice.invoice_number)
-    return res.invoice
+    return (await createInvoice(payload)).invoice
   }
 
-  async function handleSaveDraft() {
-    setBusy('draft')
+  async function handleSaveDraft(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const submitter = event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null
+    const preview = submitter instanceof HTMLButtonElement && submitter.value === 'preview'
+    setBusy(preview ? 'preview' : 'draft')
     setError(null)
     try {
       const inv = await persistDraft()
-      onSaved(inv)
+      onSaved(inv, preview)
       onToast(`Saved draft ${inv.invoice_number} (${formatRM(inv.total_sen)})`)
       onClose()
     } catch (err) {
@@ -222,66 +178,21 @@ export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, 
     }
   }
 
-  async function handlePreviewPdf() {
-    setBusy('pdf')
-    setError(null)
-    try {
-      const inv = await persistDraft()
-      onSaved(inv)
-      window.open(invoicePdfUrl(inv.id), '_blank', 'noopener,noreferrer')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not generate PDF preview')
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  async function handleSend(e: FormEvent) {
-    e.preventDefault()
-    setBusy('send')
-    setError(null)
-    try {
-      const inv = await persistDraft()
-      const res = await sendInvoice(inv.id, {
-        email_subject: effectiveSubject.trim(),
-        email_body: effectiveBody.trim(),
-      })
-      onSaved(res.invoice)
-      onScheduled({
-        ids: [res.invoice.id],
-        kind: 'invoice',
-        message: `Sending ${res.invoice.invoice_number} to ${res.invoice.customer_name} (${formatRM(res.invoice.total_sen)})`,
-        deadline: Date.now() + res.undo_seconds * 1000,
-        channel: 'email',
-      })
-      onClose()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not schedule invoice email')
-    } finally {
-      setBusy(null)
-    }
-  }
-
   const composerContent = (
     <>
-      <div className={embedded ? 'inbox-compose-head' : 'inv-modal-head'}>
+      <div className="inv-modal-head">
         <div>
           <div className="inv-modal-eyebrow">
             <span className="mono-id inv-num-chip">{invoiceNumber || 'INV-…'}</span>
             {tpl && <span className="muted small">{tpl.layout_style} template</span>}
           </div>
-          <h2 className={embedded ? 'inbox-detail-title' : 'inv-modal-title'}>
+          <h2 className="inv-modal-title" id="invoice-composer-title">
             {draftId ? `Edit ${invoiceNumber}` : 'New customer invoice'}
           </h2>
-          {embedded && (
-            <p className="muted small">
-              Pre-filled from your Invoice Design template — preview the PDF or send with 8s Undo.
-            </p>
-          )}
         </div>
         <button
           type="button"
-          className={embedded ? 'fu-drawer-close' : 'icon-btn'}
+          className="icon-btn"
           aria-label="Close invoice composer"
           onClick={onClose}
         >
@@ -289,46 +200,32 @@ export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, 
         </button>
       </div>
 
-      <form className={embedded ? 'inv-embedded-body' : 'inv-modal-body'} onSubmit={(e) => void handleSend(e)}>
+      <form className="inv-modal-body" onSubmit={(event) => void handleSaveDraft(event)}>
           {error && <div className="banner banner-danger">{error}</div>}
 
           <div className="inv-grid-2">
-            <div className="inv-field inv-autocomplete">
+            <div className="inv-field">
               <label htmlFor="inv-cust-name">Customer</label>
               <input
                 id="inv-cust-name"
+                ref={customerRef}
                 className="text-input"
                 placeholder="e.g. Kedai Maju"
                 value={customerName}
-                onFocus={() => setShowSuggestions(true)}
-                onBlur={() => window.setTimeout(() => setShowSuggestions(false), 160)}
+                list="invoice-customer-suggestions"
                 onChange={(e) => {
                   setCustomerName(e.target.value)
-                  setShowSuggestions(true)
+                  const customer = customers.find(({ name }) => name === e.target.value)
+                  if (customer) {
+                    setCustomerEmail(customer.email)
+                    setCustomerAddress(customer.address ?? '')
+                  }
                 }}
                 required
               />
-              {showSuggestions && filteredCustomers.length > 0 && (
-                <div className="inv-suggest-menu">
-                  {filteredCustomers.map((c) => (
-                    <button
-                      key={`${c.name}-${c.email}`}
-                      type="button"
-                      className="inv-suggest-item"
-                      onMouseDown={(ev) => {
-                        ev.preventDefault()
-                        setCustomerName(c.name)
-                        if (c.email) setCustomerEmail(c.email)
-                        if (c.address) setCustomerAddress(c.address)
-                        setShowSuggestions(false)
-                      }}
-                    >
-                      <span>{c.name}</span>
-                      <span className="muted small">{c.email || 'no email on file'}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+              <datalist id="invoice-customer-suggestions">
+                {customers.map(({ name, email }) => <option key={name} value={name} label={email} />)}
+              </datalist>
             </div>
 
             <div className="inv-field">
@@ -397,6 +294,7 @@ export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, 
                 <div key={row.key} className="inv-line-row">
                   <input
                     className="text-input"
+                    aria-label="Item description"
                     placeholder="e.g. House Blend Arabica 1kg"
                     value={row.description}
                     onChange={(e) => updateLine(row.key, { description: e.target.value })}
@@ -405,8 +303,10 @@ export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, 
                   <input
                     className="text-input mono-num inv-num-input"
                     type="number"
+                    aria-label="Quantity"
                     min="0.01"
                     step="any"
+                    required
                     value={row.qty}
                     onChange={(e) => updateLine(row.key, { qty: e.target.value })}
                   />
@@ -414,6 +314,7 @@ export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, 
                     className="text-input mono-num inv-num-input"
                     type="number"
                     min="0"
+                    aria-label="Unit price in RM"
                     step="0.01"
                     placeholder="0.00"
                     value={row.unitPriceRm}
@@ -486,36 +387,9 @@ export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, 
             </div>
           </div>
 
-          <div className="inv-email-box">
+          <div className="inv-notes">
             <div className="inv-field">
-              <label htmlFor="inv-email-subj">Email subject</label>
-              <input
-                id="inv-email-subj"
-                className="text-input"
-                value={effectiveSubject}
-                onChange={(e) => {
-                  setEmailTouched(true)
-                  setEmailSubject(e.target.value)
-                  if (!emailBody) setEmailBody(effectiveBody)
-                }}
-              />
-            </div>
-            <div className="inv-field">
-              <label htmlFor="inv-email-body">Email message (PDF + DuitNow QR attached automatically)</label>
-              <textarea
-                id="inv-email-body"
-                className="text-input inv-textarea"
-                rows={4}
-                value={effectiveBody}
-                onChange={(e) => {
-                  setEmailTouched(true)
-                  if (!emailSubject) setEmailSubject(effectiveSubject)
-                  setEmailBody(e.target.value)
-                }}
-              />
-            </div>
-            <div className="inv-field">
-              <label htmlFor="inv-notes">Invoice notes (shown on PDF, optional)</label>
+              <label htmlFor="inv-notes">Invoice notes (optional)</label>
               <input
                 id="inv-notes"
                 className="text-input"
@@ -527,36 +401,29 @@ export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, 
           </div>
 
           <div className="inv-modal-foot">
-            <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => void handlePreviewPdf()}>
-              <Icon name="eye" size={14} /> {busy === 'pdf' ? 'Rendering…' : 'Preview PDF'}
+            <button type="submit" value="preview" className="btn-secondary" disabled={busy !== null}>
+              <Icon name="eye" size={14} /> {busy === 'preview' ? 'Saving…' : 'Save & preview'}
             </button>
             <div className="spacer" />
-            <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => void handleSaveDraft()}>
-              {busy === 'draft' ? 'Saving…' : 'Save draft'}
-            </button>
             <button type="submit" className="btn-primary" disabled={busy !== null}>
-              <Icon name="send" size={14} /> {busy === 'send' ? 'Scheduling…' : 'Send invoice'}
+              {busy === 'draft' ? 'Saving…' : 'Save draft'}
             </button>
           </div>
       </form>
     </>
   )
 
-  if (embedded) {
-    return <div className="inbox-compose inv-embedded">{composerContent}</div>
-  }
-
   return (
-    <div className="modal-backdrop" role="presentation" onClick={onClose}>
-      <div
-        className="modal-card inv-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="New customer invoice"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {composerContent}
-      </div>
-    </div>
+    <dialog
+      ref={dialogRef}
+      className="modal-card inv-modal"
+      aria-labelledby="invoice-composer-title"
+      onCancel={(event) => {
+        event.preventDefault()
+        if (!busy) onClose()
+      }}
+    >
+      {composerContent}
+    </dialog>
   )
 }

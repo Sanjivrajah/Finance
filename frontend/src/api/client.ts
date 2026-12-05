@@ -1,4 +1,8 @@
-// Typed client for the SusunAI FastAPI backend (/api/* is proxied to :8000 by Vite).
+import type { InvoiceRecord as LiveInvoiceRecord } from './liveInvoices.ts'
+
+export function documentFileUrl(id: string) {
+  return `/api/documents/${id}/file`
+}
 
 export interface HealthStatus {
   status: string
@@ -76,6 +80,8 @@ export interface Approval {
   alternatives_sen: number[]
   duplicate_of: { record_code: string; transaction_id: number; reason: string } | null
   document_warning: string | null
+  original_text?: string | null
+  currency?: string | null
   transcript: string | null
   document: DocumentRef | null
   rule: { id: number | null; name: string; order_index: number | null; tier: Tier }
@@ -138,11 +144,11 @@ export interface AuditStep {
 
 export interface AuditRecord {
   record_code: string
-  transaction_id: number
+  transaction_id: number | null
   approval_id: number | null
   title: string
-  amount_sen: number
-  direction: 'in' | 'out'
+  amount_sen: number | null
+  direction: 'in' | 'out' | null
   tier: Tier | null
   status: string
   step_count: number
@@ -345,6 +351,7 @@ export interface ProofDetail {
 }
 
 export interface AuditSummary {
+  run_id: string | null
   matched: number
   by_method: Record<string, number>
   merged: number
@@ -407,8 +414,69 @@ function jsonInit(method: string, body: unknown): RequestInit {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
 }
 
-export const fetchHealth = () => request<HealthStatus>('/api/health')
+export const fetchCaptureStatus = () => request<{ model_provider: string; local_admin: boolean; setup_error: string | null }>('/api/capture/status')
 export const fetchWorkspace = () => request<WorkspaceSummary>('/api/workspace')
+
+export type InvoiceLayoutStyle = 'classic' | 'minimal' | 'modern'
+
+export interface InvoiceTemplate {
+  layout_style: InvoiceLayoutStyle
+  accent_color: string
+  company_name: string
+  ssm_number: string
+  company_address: string
+  company_email: string
+  company_phone: string
+  logo_url: string | null
+  show_logo: boolean
+  invoice_prefix: string
+  next_number: number
+  next_invoice_number: string
+  default_terms_days: number
+  default_sst_pct: number
+  bank_name: string
+  bank_account_name: string
+  bank_account_no: string
+  show_duitnow_qr: boolean
+  duitnow_id: string
+  footer_notes: string
+  updated_at: string | null
+}
+
+export type InvoiceTemplatePatch = Partial<Omit<InvoiceTemplate, 'next_invoice_number' | 'updated_at'>>
+
+export interface InvoiceCustomerSuggestion {
+  name: string
+  email: string
+  address: string | null
+}
+
+export interface InvoiceDraftInput {
+  customer_name: string
+  customer_email: string
+  customer_address?: string
+  issue_date: string
+  due_date: string
+  line_items: { description: string; qty: number; unit_price_sen: number }[]
+  discount_sen: number
+  sst_pct: number
+  notes?: string
+}
+
+export interface InvoiceRecord extends Omit<InvoiceDraftInput, 'line_items'> {
+  id: number
+  invoice_number: string
+  status: 'draft'
+  line_items: (InvoiceDraftInput['line_items'][number] & { line_total_sen: number })[]
+  subtotal_sen: number
+  sst_sen: number
+  total_sen: number
+}
+
+export {
+  createInvoice, fetchInvoiceCustomers, fetchInvoices, fetchInvoiceTemplate,
+  updateInvoice, updateInvoiceTemplate, uploadInvoiceLogo,
+} from './previewInvoices'
 
 export function fetchApprovals(tab: ApprovalTab, q?: string) {
   const params = new URLSearchParams({ tab })
@@ -450,7 +518,7 @@ export function captureVoice(blob: Blob, filename: string) {
 }
 
 export function fetchAudit(filters: { days: number; agent?: string; tier?: string; q?: string }) {
-  const params = new URLSearchParams({ days: String(filters.days) })
+  const params = new URLSearchParams({ days: String(filters.days), include_runs: 'true' })
   if (filters.agent && filters.agent !== 'any') params.set('agent', filters.agent)
   if (filters.tier && filters.tier !== 'any') params.set('tier', filters.tier)
   if (filters.q) params.set('q', filters.q)
@@ -534,7 +602,6 @@ export function ledgerExportUrl(month: string | null, format: 'csv' | 'zip') {
   return `/api/export/ledger?${params}`
 }
 
-export const resetDemo = () => request<Record<string, number>>('/api/demo/reset', { method: 'POST' })
 
 // ---------------------------------------------------------------- Slice 3 · Follow-ups (Chaser) & Mission Control
 
@@ -666,6 +733,7 @@ export interface FollowUpDetail extends FollowUpRow {
 
 export interface EmailReplySimResult {
   ok: boolean
+  reason?: string
   kind: string
   follow_up_id: number | null
   classification: string | null
@@ -1228,7 +1296,7 @@ export const deleteCommitment = (id: number) =>
 export const fetchDashboard = () => request<DashboardSummary>('/api/dashboard/summary')
 export const fetchActivity = (limit = 60) => request<{ items: ActivityItem[] }>(`/api/dashboard/activity?limit=${limit}`)
 
-// ---------------------------------------------------------------- Slice 6c · Finance Controller graphs
+// ---------------------------------------------------------------- Slice 6c · Finance controller graphs
 
 export interface GraphNode {
   id: string // '__start__' | '__end__' | node name
@@ -1318,7 +1386,7 @@ export interface VoiceCard {
   id: string
   state: VoiceCardState
   expires_at: string
-  kind: 'message' | 'gap' | 'expense' | 'approval' | 'memory'
+  kind: 'message' | 'gap' | 'expense' | 'approval' | 'memory' | 'invoice'
   badge: string
   tone: 'amber'
   title: string
@@ -1349,10 +1417,10 @@ export interface VoiceToolResult {
   card: VoiceCard | null
   ui: {
     pending_send?: FollowUpDetail[]
-    pending_invoice_send?: InvoiceRecord
-    undone?: number[]
+    pending_invoice_send?: LiveInvoiceRecord
     undone_invoices?: number[]
-    open?: { screen: 'approvals' | 'follow-ups' | 'inbox' | 'ledger' | 'knowledge'; id: number | null }
+    undone?: number[]
+    open?: { screen: 'approvals' | 'follow-ups' | 'ledger' | 'knowledge' | 'inbox'; id: number | null }
     record_code?: string
     /** Slice 6b: where a company-knowledge answer came from ("Supplier terms · Ayam Segar"). */
     sources?: KnowledgeSource[]
@@ -1401,28 +1469,6 @@ export const endVoiceSession = (sessionId: string, durationMs: number, usage: Re
     `/api/voice/session/${encodeURIComponent(sessionId)}/end`,
     jsonInit('POST', { duration_ms: Math.max(0, Math.round(durationMs)), usage }),
   )
-
-export interface DemoScenario {
-  key: 'faded_receipt' | 'duplicate_invoice' | 'customer_payment' | 'bank_statement'
-  label: string
-  blurb: string
-  effect: string
-  injected: boolean
-  record_code: string | null
-}
-
-export interface InjectResult {
-  scenario: DemoScenario['key']
-  label: string
-  status: 'injected' | 'already_injected'
-  summary: string
-  record_code: string | null
-  open: { screen: 'approvals' | 'follow-ups' | 'ledger'; id: number | null } | null
-  scenarios: DemoScenario[]
-}
-
-export const fetchScenarios = () => request<{ items: DemoScenario[] }>('/api/demo/scenarios')
-export const injectScenario = (key: DemoScenario['key']) => request<InjectResult>(`/api/demo/inject/${key}`, { method: 'POST' })
 
 /** Fake mode only: pretend staff replied on Telegram with the Lim Chong Hardware receipt. */
 export function simulateTelegramReceipt() {
@@ -1909,160 +1955,26 @@ export const testImapSettings = () =>
 export const reindexBrainKnowledge = () =>
   request<ReindexResult>('/api/settings/brain/reindex', { method: 'POST' })
 
-// ---------------------------------------------------------------------------
-// Invoice Design Template & Outbound Invoices
-// ---------------------------------------------------------------------------
-
-export type InvoiceLayoutStyle = 'classic' | 'minimal' | 'modern'
-export type InvoiceStatus = 'draft' | 'pending_approval' | 'scheduled' | 'sent' | 'paid' | 'void'
-
-export interface InvoiceTemplate {
-  id: number
-  workspace_id: number
-  layout_style: InvoiceLayoutStyle
-  accent_color: string
-  company_name: string
-  ssm_number: string
-  company_address: string
-  company_email: string
-  company_phone: string
-  logo_url: string | null
-  show_logo: boolean
-  invoice_prefix: string
-  next_number: number
-  next_invoice_number: string
-  default_terms_days: number
-  default_sst_pct: number
-  bank_name: string
-  bank_account_name: string
-  bank_account_no: string
-  show_duitnow_qr: boolean
-  duitnow_id: string
-  footer_notes: string
-  updated_at: string | null
+export interface DemoScenario {
+  key: 'faded_receipt' | 'duplicate_invoice' | 'customer_payment' | 'bank_statement'
+  label: string
+  blurb: string
+  effect: string
+  injected: boolean
+  record_code: string | null
 }
 
-export interface InvoiceTemplatePatch {
-  layout_style?: InvoiceLayoutStyle
-  accent_color?: string
-  company_name?: string
-  ssm_number?: string
-  company_address?: string
-  company_email?: string
-  company_phone?: string
-  show_logo?: boolean
-  invoice_prefix?: string
-  next_number?: number
-  default_terms_days?: number
-  default_sst_pct?: number
-  bank_name?: string
-  bank_account_name?: string
-  bank_account_no?: string
-  show_duitnow_qr?: boolean
-  duitnow_id?: string
-  footer_notes?: string
+export interface InjectResult {
+  scenario: DemoScenario['key']
+  label: string
+  status: 'injected' | 'already_injected'
+  summary: string
+  record_code: string | null
+  open: { screen: 'approvals' | 'follow-ups' | 'ledger'; id: number | null } | null
+  scenarios: DemoScenario[]
 }
 
-export interface InvoiceCustomerSuggestion {
-  name: string
-  email: string
-  address: string | null
-  source: string
-}
+export const fetchScenarios = () => request<{ items: DemoScenario[] }>('/api/demo/scenarios')
+export const injectScenario = (key: DemoScenario['key']) => request<InjectResult>(`/api/demo/inject/${key}`, { method: 'POST' })
 
-export interface InvoiceLineItem {
-  description: string
-  qty: number | string
-  unit_price_sen: number
-  line_total_sen?: number
-}
-
-export interface InvoiceRecord {
-  id: number
-  workspace_id: number
-  invoice_number: string
-  status: InvoiceStatus
-  customer_name: string
-  customer_email: string
-  customer_address: string
-  issue_date: string
-  due_date: string
-  line_items: InvoiceLineItem[]
-  subtotal_sen: number
-  discount_sen: number
-  sst_pct: number
-  sst_sen: number
-  total_sen: number
-  notes: string
-  email_subject: string
-  email_body: string
-  document_id: number | null
-  pdf_url: string
-  transaction_id: number | null
-  email_message_id: number | null
-  approval_id: number | null
-  send_after: string | null
-  undo_ms_left: number
-  sent_at: string | null
-  created_at: string | null
-  updated_at: string | null
-}
-
-export interface InvoiceCreatePayload {
-  customer_name: string
-  customer_email: string
-  customer_address?: string
-  invoice_number?: string
-  issue_date?: string
-  due_date?: string
-  terms_days?: number
-  line_items: { description: string; qty: number | string; unit_price_sen: number }[]
-  discount_sen?: number
-  sst_pct?: number
-  notes?: string
-  email_subject?: string
-  email_body?: string
-}
-
-export const fetchInvoiceTemplate = () => request<InvoiceTemplate>('/api/invoices/template')
-
-export const updateInvoiceTemplate = (body: InvoiceTemplatePatch) =>
-  request<InvoiceTemplate>('/api/invoices/template', jsonInit('PUT', body))
-
-export async function uploadInvoiceLogo(file: File): Promise<InvoiceTemplate> {
-  const form = new FormData()
-  form.append('file', file)
-  return request<InvoiceTemplate>('/api/invoices/template/logo', { method: 'POST', body: form })
-}
-
-export const fetchInvoiceCustomers = (q = '') => {
-  const params = new URLSearchParams()
-  if (q.trim()) params.set('q', q.trim())
-  const qs = params.toString()
-  return request<{ customers: InvoiceCustomerSuggestion[] }>(`/api/invoices/customers${qs ? `?${qs}` : ''}`)
-}
-
-export const fetchInvoices = (opts?: { status?: string; q?: string }) => {
-  const params = new URLSearchParams()
-  if (opts?.status) params.set('status', opts.status)
-  if (opts?.q?.trim()) params.set('q', opts.q.trim())
-  const qs = params.toString()
-  return request<{ invoices: InvoiceRecord[] }>(`/api/invoices${qs ? `?${qs}` : ''}`)
-}
-
-export const createInvoice = (body: InvoiceCreatePayload) =>
-  request<{ invoice: InvoiceRecord }>('/api/invoices', jsonInit('POST', body))
-
-export const updateInvoice = (id: number, body: Partial<InvoiceCreatePayload>) =>
-  request<{ invoice: InvoiceRecord }>(`/api/invoices/${id}`, jsonInit('PUT', body))
-
-export const sendInvoice = (id: number, body?: { email_subject?: string; email_body?: string }) =>
-  request<{ invoice: InvoiceRecord; undo_seconds: number; send_after: string }>(
-    `/api/invoices/${id}/send`,
-    jsonInit('POST', body ?? {}),
-  )
-
-export const undoInvoiceSend = (id: number) =>
-  request<{ undone: boolean; invoice: InvoiceRecord }>(`/api/invoices/${id}/undo-send`, { method: 'POST' })
-
-export const invoicePdfUrl = (id: number) => `/api/invoices/${id}/pdf`
+export const resetDemo = () => request<Record<string, number>>('/api/demo/reset', { method: 'POST' })
