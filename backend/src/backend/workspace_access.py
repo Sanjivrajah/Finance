@@ -39,12 +39,15 @@ class WorkspaceAccess:
         if cfg.finance_auth_local_preview:
             if not is_loopback_request(request):
                 return await reject(404, "Local preview is unavailable.")
-            if path.startswith("/api/auth/"):
+            if path.startswith(("/api/auth/", "/api/oauth/")):
                 return await reject(503, "Account service is disabled in local preview.")
             async with get_database_engine().connect() as conn:
                 registered = await conn.scalar(text("SELECT EXISTS (SELECT FROM finance_auth.accounts)"))
             if registered:
                 return await reject(403, "Use a dedicated local demo database.")
+            return await self.app(scope, receive, private_send)
+        # The OAuth back channel authenticates the client and never accepts an app session as a credential.
+        if path in {"/api/oauth/authorize", "/api/oauth/token"}:
             return await self.app(scope, receive, private_send)
         if request.method not in {"GET", "HEAD"}:
             origin = request.headers.get("origin")

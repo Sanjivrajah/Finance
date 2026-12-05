@@ -64,6 +64,12 @@
 }
 
 .auth-actions { gap: 10px; }
+.auth-permission {
+  margin-top: 24px;
+  padding: 16px 0;
+  border-block: 1px solid var(--color-line);
+}
+.auth-permission p { margin-top: 6px; line-height: 1.5; color: var(--color-muted); }
 
 .auth-button {
   display: inline-flex;

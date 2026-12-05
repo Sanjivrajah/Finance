@@ -3,6 +3,8 @@ import { defineConfig } from 'vite'
 
 const apiOrigin = process.env.FINANCE_API_ORIGIN ?? 'http://127.0.0.1:8000'
 
+const proxy = { '/api': apiOrigin, '/.well-known/oauth-authorization-server': apiOrigin }
+
 export default defineConfig({
   plugins: [react()],
   build: {
@@ -19,6 +21,6 @@ export default defineConfig({
       },
     },
   },
-  server: { proxy: { '/api': apiOrigin } },
-  preview: { proxy: { '/api': apiOrigin } },
+  server: { proxy },
+  preview: { proxy },
 })

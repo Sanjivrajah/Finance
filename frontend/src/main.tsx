@@ -13,7 +13,7 @@ import '@fontsource/plus-jakarta-sans/800.css'
 import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import { enterWorkspace, goToSignIn, hasSession, liveAuthEnabled } from './api/auth.ts'
+import { consentPath, enterWorkspace, goToSignIn, hasSession, liveAuthEnabled } from './api/auth.ts'
 
 const root = createRoot(document.getElementById('root')!)
 
@@ -24,6 +24,7 @@ async function mountApp() {
     window.location.replace('/auth/sign-in')
     return
   }
+  const connectPage = url.pathname.replace(/\/$/, '') === consentPath
   const authPage = /^\/auth(?:\/|$)/.test(url.pathname)
   if (liveAuthEnabled) {
     root.render(<p role="status">Checking your session…</p>)
@@ -34,7 +35,8 @@ async function mountApp() {
       root.render(<main role="alert"><p>Couldn’t check your session.</p><button onClick={() => location.reload()}>Try again</button></main>)
       return
     }
-    if (authPage && signedIn) return enterWorkspace()
+    if (connectPage && !signedIn) return goToSignIn()
+    if (authPage && !connectPage && signedIn) return enterWorkspace()
     if (!authPage && !signedIn) {
       if (url.hash || url.search) return goToSignIn()
       return window.location.replace('/auth')

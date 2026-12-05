@@ -36,12 +36,32 @@ export async function hasSession() {
   return true
 }
 
+export const consentPath = '/auth/connect'
+
+export function consentRequest() {
+  const ids = new URLSearchParams(window.location.search).getAll('request')
+  return ids.length === 1 && /^[A-Za-z0-9_-]{43}$/.test(ids[0]) ? ids[0] : null
+}
+
+export function authPath(path: '/auth' | '/auth/sign-in' | '/auth/sign-up' | typeof consentPath) {
+  const id = consentRequest()
+  return id ? path + '?request=' + id : path
+}
+
 export function goToSignIn() {
+  if (window.location.pathname.replace(/\/$/, '') === consentPath) {
+    window.location.replace(authPath('/auth/sign-in'))
+    return
+  }
   const next = encodeURIComponent(window.location.search + window.location.hash)
   window.location.replace('/auth/sign-in' + (next ? '?next=' + next : ''))
 }
 
 export function enterWorkspace() {
+  if (consentRequest()) {
+    window.location.replace(authPath(consentPath))
+    return
+  }
   const next = new URLSearchParams(window.location.search).get('next') || ''
   window.location.replace('/' + (/^[?#]/.test(next) ? next : '#mission-control'))
 }
