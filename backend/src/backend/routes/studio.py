@@ -10,7 +10,8 @@ from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StringConstraints, model_validator
+from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.clock import now
@@ -19,6 +20,7 @@ from backend.models import DEFAULT_WORKSPACE_ID
 from backend.services import studio, studio_operations, studio_views
 from backend.services.audit import commit_and_publish, discard_pending
 from backend.services.chaser import ChaserError
+from backend.services.studio_skill import Definition
 
 router = APIRouter(prefix="/studio", tags=["scheduled tasks studio"])
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -29,30 +31,6 @@ _PREVIEW_KEY = secrets.token_bytes(32)
 
 class Input(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
-
-class ListOverdue(Input):
-    op: Literal["list_overdue_invoices"]
-    days: Annotated[StrictInt, Field(ge=0, le=3650)]
-
-
-class DraftReminders(Input):
-    op: Literal["draft_reminders"]
-    when: Literal["has_findings"]
-
-
-class Definition(Input):
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
-    cron: str = Field(min_length=1, max_length=100)
-    timezone: str = Field(min_length=1, max_length=100)
-    catch_up: Literal["latest", "each"]
-    steps: list[Annotated[ListOverdue | DraftReminders, Field(discriminator="op")]] = Field(min_length=1, max_length=2)
-
-    @model_validator(mode="after")
-    def validate_chain(self):
-        if not isinstance(self.steps[0], ListOverdue) or any(isinstance(s, ListOverdue) for s in self.steps[1:]):
-            raise ValueError("Start with an overdue invoice check, then optionally draft reminders.")
-        return self
 
 
 class Instruction(Input):
@@ -77,14 +55,23 @@ class Hold(Input):
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)] | None
 
 
-def preview_token(definition: dict, task_id: int | None) -> str:
-    snapshot = json.dumps([WORKSPACE, task_id, definition], sort_keys=True, separators=(",", ":")).encode()
+def preview_token(definition: dict, task_id: int | None, *, draft_only: bool = False) -> str:
+    signed = [WORKSPACE, task_id, definition]
+    if draft_only:
+        signed.append("draft-only")
+    snapshot = json.dumps(signed, sort_keys=True, separators=(",", ":")).encode()
     return hmac.new(_PREVIEW_KEY, snapshot, hashlib.sha256).hexdigest()
 
 
-def verify_preview(token: str, definition: dict, task_id: int | None) -> None:
-    if not hmac.compare_digest(token.encode(), preview_token(definition, task_id).encode()):
-        raise HTTPException(409, "The preview has changed or expired. Preview this version again.")
+def verify_preview(token: str, definition: dict, task_ids: tuple[int | None, ...], *, activate: bool = False) -> None:
+    for task_id in task_ids:
+        if hmac.compare_digest(token.encode(), preview_token(definition, task_id).encode()):
+            return
+        if hmac.compare_digest(token.encode(), preview_token(definition, task_id, draft_only=True).encode()):
+            if activate:
+                raise HTTPException(409, "Edit the skill and run a successful tool preview before activating it.")
+            return
+    raise HTTPException(409, "The preview has changed or expired. Preview this version again.")
 
 
 def task_view(task: dict) -> dict:
@@ -114,7 +101,7 @@ async def interpret_task(body: Instruction) -> dict:
         try:
             Definition.model_validate(answer["definition"])
         except ValueError:
-            return {"clarification": "The instruction needs an edit. Choose supported steps and a schedule in the editor."}
+            return {"clarification": "The instruction needs an edit. Review the skill instructions, tools and schedule."}
     return answer
 
 
@@ -123,8 +110,10 @@ async def preview(body: Preview, session: Session) -> dict:
     definition = body.definition.model_dump()
     async with operation(session):
         proposal = await studio.preview(session, WORKSPACE, definition, task_id=body.task_id)
-    return {"definition": definition, "occurrences": proposal["next_occurrences"], "result": proposal["example"],
-            "preview_token": preview_token(definition, body.task_id)}
+    result = proposal["example"]
+    can_activate = result["outcome"] == "completed" or any(step["status"] == "completed" for step in result["steps"])
+    return {"definition": definition, "occurrences": proposal["next_occurrences"], "result": result,
+            "preview_token": preview_token(definition, body.task_id, draft_only=not can_activate), "can_activate": can_activate}
 
 
 @router.get("/tasks")
@@ -135,7 +124,7 @@ async def tasks(session: Session) -> dict:
 @router.post("/tasks")
 async def save(body: Save, session: Session) -> dict:
     definition = body.definition.model_dump()
-    verify_preview(body.preview_token, definition, body.task_id)
+    verify_preview(body.preview_token, definition, (body.task_id,))
     async with operation(session, write=True):
         saved = await studio.save_version(session, WORKSPACE, definition, task_id=body.task_id)
     return task_view(saved)
@@ -147,12 +136,20 @@ async def activate(task_id: int, body: Activate, session: Session) -> dict:
         task = await studio.get_task(session, WORKSPACE, task_id)
         if body.version != task["latest_version"]:
             raise HTTPException(409, "A newer draft is available. Preview the latest version.")
-        key_id = task_id
-        if body.version == 1 and hmac.compare_digest(body.preview_token.encode(), preview_token(task["definition"], None).encode()):
-            key_id = None
-        verify_preview(body.preview_token, task["definition"], key_id)
+        # A first preview can precede allocation of the new task's id.
+        previewed_ids = (task_id, None) if body.version == 1 else (task_id,)
+        verify_preview(body.preview_token, task["definition"], previewed_ids, activate=True)
         saved = await studio.activate(session, WORKSPACE, task_id, body.version)
     return task_view(saved)
+
+
+@router.get("/tasks/{task_id}/versions/{version}/skill", response_class=PlainTextResponse)
+async def skill_file(task_id: int, version: int, session: Session) -> PlainTextResponse:
+    async with operation(session):
+        body = await studio.get_skill_file(session, WORKSPACE, task_id, version)
+    return PlainTextResponse(body, media_type="text/markdown", headers={
+        "Content-Disposition": 'attachment; filename="SKILL.md"',
+    })
 
 
 @router.get("/tasks/{task_id}/counts")

@@ -1,4 +1,9 @@
 async def test_live_studio_owner_flow(client):
+    from backend.seed_studio import main as add_demo_invoice
+
+    # The standard workspace already has pending reminders. Include the Studio
+    # walkthrough invoice so this run also chooses to draft a fresh reminder.
+    await add_demo_invoice()
     base = "/api/studio"
     result = await client.post(f"{base}/interpret", json={"instruction":
         "Every Monday at 9 AM Kuala Lumpur time, list invoices overdue by more than 30 days and draft reminders"})
@@ -7,7 +12,9 @@ async def test_live_studio_owner_flow(client):
     preview = await client.post(f"{base}/preview", json={"definition": definition})
     assert preview.status_code == 200, preview.text
     token = preview.json()["preview_token"]
-    assert preview.json()["occurrences"]
+    assert preview.json()["occurrences"] and preview.json()["can_activate"]
+    assert definition["allowed_tools"] == ["list_overdue_invoices", "inspect_invoice", "draft_reminder"]
+    assert definition["overdue_days"] == 30
     refused = await client.post(f"{base}/tasks", json={"preview_token": token, "definition": {**definition, "name": "Changed"}})
     assert refused.status_code == 409
     saved = await client.post(f"{base}/tasks", json={"preview_token": token, "definition": definition})
@@ -21,6 +28,7 @@ async def test_live_studio_owner_flow(client):
     run = await client.post(f"{url}/run", headers=headers)
     assert run.status_code == 200, run.text
     assert run.json()["outcome"] == "completed", run.json()
+    assert {trace["op"] for trace in run.json()["result"]["steps"]} == set(definition["allowed_tools"])
     again = await client.post(f"{url}/run", headers=headers)
     assert again.json()["id"] == run.json()["id"]
     assert len((await client.get(f"{url}/runs")).json()["runs"]) == 1
@@ -37,3 +45,70 @@ async def test_live_studio_owner_flow(client):
     released = await client.post(hold_url, json={"reason": None})
     assert released.status_code == 200, released.text
     assert (await client.post(f"{url}/pause")).json()["status"] == "paused"
+
+
+async def test_skill_file_revision_download_preserves_exact_markdown(client, monkeypatch):
+    from backend.services import studio
+
+    async def successful_preview(session, workspace_id, definition, *, dry_run, now):
+        return {"outcome": "completed", "steps": [
+            {"op": "list_overdue_invoices", "status": "completed", "reason": "Checked invoices."}
+        ], "findings": [], "approval_ids": []}
+
+    monkeypatch.setattr(studio, "run_skill", successful_preview)
+    api = "/api/studio"
+    first = {"name": "Owner's invoice review", "cron": "30 7 * * 1", "timezone": "Asia/Kuala_Lumpur",
+             "catch_up": "latest", "overdue_days": 30, "allowed_tools": ["list_overdue_invoices", "inspect_invoice"],
+             "skill_file": "# Weekly review\r\n\r\n  Show overdue café invoices.  \r\n"}
+    revised = {**first, "skill_file": "# Weekly review\n\nCheck balances.\n"}
+    preview = await client.post(f"{api}/preview", json={"definition": first})
+    assert preview.status_code == 200, preview.text
+    token = preview.json()["preview_token"]
+    altered = await client.post(f"{api}/tasks", json={"definition": revised, "preview_token": token})
+    assert altered.status_code == 409
+    saved = await client.post(f"{api}/tasks", json={"definition": first, "preview_token": token})
+    assert saved.status_code == 200, saved.text
+    task_id = saved.json()["id"]
+    newer = await client.post(f"{api}/preview", json={"task_id": task_id, "definition": revised})
+    assert newer.status_code == 200, newer.text
+    saved = await client.post(f"{api}/tasks", json={"task_id": task_id, "definition": revised,
+                                                    "preview_token": newer.json()["preview_token"]})
+    assert saved.json()["version"] == 2
+
+    for number, definition in enumerate((first, revised), 1):
+        file = await client.get(f"{api}/tasks/{task_id}/versions/{number}/skill")
+        assert file.status_code == 200
+        assert file.headers["content-type"].startswith("text/markdown")
+        assert file.headers["content-disposition"] == 'attachment; filename="SKILL.md"'
+        assert file.content == definition["skill_file"].encode("utf-8")
+    assert (await client.get(f"{api}/tasks/{task_id}/versions/3/skill")).status_code == 404
+
+
+async def test_tool_envelope_must_contain_both_read_tools_and_only_supported_tools(client):
+    definition = {"name": "Invoice review", "cron": "30 7 * * 1", "timezone": "Asia/Kuala_Lumpur",
+                  "catch_up": "latest", "overdue_days": 30, "skill_file": "Review balances."}
+    for tools in (["list_overdue_invoices"], ["draft_reminder", "draft_reminder"],
+                  ["list_overdue_invoices", "inspect_invoice", "send_email"]):
+        rejected = await client.post("/api/studio/preview", json={"definition": {**definition, "allowed_tools": tools}})
+        assert rejected.status_code == 422
+
+
+async def test_unsupported_skill_can_be_previewed_but_cannot_be_activated(client):
+    proposal = {"name": "Unsupported offline skill", "cron": "0 9 * * 1", "timezone": "Asia/Kuala_Lumpur",
+                "catch_up": "latest", "overdue_days": 30, "allowed_tools": ["list_overdue_invoices", "inspect_invoice"],
+                "skill_file": "Design and manufacture porcelain cups."}
+    seen = await client.post("/api/studio/preview", json={"definition": proposal})
+    assert seen.status_code == 200, seen.text
+    assert seen.json()["result"]["outcome"] == "incomplete"
+    assert seen.json()["can_activate"] is False
+    token = seen.json()["preview_token"]
+    draft = await client.post("/api/studio/tasks", json={"definition": proposal, "preview_token": token})
+    assert draft.status_code == 200, draft.text
+    saved = draft.json()
+    denied = await client.post(f"/api/studio/tasks/{saved['id']}/activate", json={
+        "version": saved["version"], "preview_token": token,
+    })
+    assert denied.status_code == 409
+    assert "successful tool preview" in denied.json()["detail"]
+    denied = await client.post("/api/studio/tasks", json={"definition": proposal, "preview_token": "unsigned"})
+    assert denied.status_code == 409

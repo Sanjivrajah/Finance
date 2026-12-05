@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core import clock
 from backend.models import Approval, StudioRun, StudioTask, StudioTaskVersion
 from backend.services import audit
-from backend.services.studio_operations import execute_steps
+from backend.services.studio_skill import Definition, stored_definition
 
 log = logging.getLogger(__name__)
 MAX_ATTEMPTS = 3
@@ -46,14 +46,7 @@ def occurrences(definition: dict, after: datetime, count: int = 3) -> list[datet
 
 
 def _validate(definition: dict) -> list[datetime]:
-    name = definition.get("name")
-    if not isinstance(name, str) or not name.strip() or len(name) > 160:
-        raise ValueError("Give the task a name of up to 160 characters.")
-    if definition.get("catch_up") not in {"latest", "each"}:
-        raise ValueError("Choose how to catch up on missed runs.")
-    steps = definition.get("steps")
-    if not isinstance(steps, list) or not steps:
-        raise ValueError("Choose at least one operation.")
+    Definition.model_validate(definition)
     return occurrences(definition, clock.now())
 
 
@@ -74,10 +67,23 @@ async def _version(session: AsyncSession, task_id: int, number: int) -> StudioTa
     return version
 
 
+async def get_skill_file(session: AsyncSession, workspace_id: int, task_id: int, version: int) -> str:
+    await _task(session, workspace_id, task_id)
+    selected = await _version(session, task_id, version)
+    return stored_definition(selected.definition)["skill_file"]
+
+
+async def run_skill(session: AsyncSession, workspace_id: int, definition: dict, *, dry_run: bool, now: datetime) -> dict:
+    # The agents package imports backend services. Load its entry point after initialization.
+    from finance_agents.studio_runner import run_skill as run_agent
+
+    return await run_agent(session, workspace_id, definition, dry_run=dry_run, now=now)
+
+
 async def preview(session: AsyncSession, workspace_id: int, definition: dict, *, task_id: int | None = None) -> dict:
     upcoming = _validate(definition)
     task = await _task(session, workspace_id, task_id) if task_id is not None else None
-    result = await execute_steps(session, workspace_id, definition["steps"], dry_run=True, now=clock.now())
+    result = await run_skill(session, workspace_id, definition, dry_run=True, now=clock.now())
     return {"task_id": task_id, "version": task.latest_version + 1 if task else 1, "definition": definition,
             "next_occurrences": [at.isoformat() for at in upcoming], "example": result}
 
@@ -95,8 +101,8 @@ def _run_view(run: StudioRun) -> dict:
 
 
 async def _task_view(session: AsyncSession, task: StudioTask) -> dict:
-    latest = (await _version(session, task.id, task.latest_version)).definition
-    active = (await _version(session, task.id, task.active_version)).definition if task.active_version else None
+    latest = stored_definition((await _version(session, task.id, task.latest_version)).definition)
+    active = stored_definition((await _version(session, task.id, task.active_version)).definition) if task.active_version else None
     last = await session.scalar(select(StudioRun).where(StudioRun.task_id == task.id).order_by(StudioRun.id.desc()).limit(1))
     # Reused drafts can appear on many runs. Count the underlying approval once.
     ids = select(func.jsonb_array_elements_text(StudioRun.result["approval_ids"]).cast(Integer)).where(
@@ -209,8 +215,8 @@ async def _execute(session: AsyncSession, task: StudioTask, key: str, trigger: s
     previous_events = list(session.info.get(audit.PENDING_EVENTS_KEY, []))
     try:
         async with session.begin_nested():
-            result = await execute_steps(session, task.workspace_id, version.definition["steps"],
-                                         dry_run=False, now=evaluated_at)
+            result = await run_skill(session, task.workspace_id, stored_definition(version.definition),
+                                     dry_run=False, now=evaluated_at)
             run.result = {**result, "timezone": version.definition["timezone"], "evaluated_at": evaluated_at.isoformat()}
             run.outcome = result.get("outcome", "completed")
     except Exception as exc:
