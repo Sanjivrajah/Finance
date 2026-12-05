@@ -760,7 +760,7 @@ export default function App() {
 
       <main className={`main-pane ${CANVAS_SCREENS.has(activeNav) ? 'main-canvas' : 'main-flush'}`}>
         <div className="finance-preview">
-          {receiptApiEnabled && (showCapture || activeNav === 'approvals' || activeNav === 'audit-policy') ? (
+          {receiptApiEnabled && (showCapture || activeNav === 'approvals' || activeNav === 'audit-policy' || (activeNav === 'settings' && settingsTab === 'telegram')) ? (
             <span><strong>Local capture</strong> <span className="preview-explanation">· Saved to Postgres</span></span>
           ) : (
             <span><strong>Preview</strong> <span className="preview-explanation">· Sample data and simulated actions</span><span className="preview-short"> · Simulated</span></span>
@@ -805,6 +805,7 @@ export default function App() {
             onChanged={bump}
             onToast={showToast}
             onGoPolicy={goPolicy}
+            onOpenAudit={openAudit}
           />
         )}
         {activeNav === 'audit-policy' && (

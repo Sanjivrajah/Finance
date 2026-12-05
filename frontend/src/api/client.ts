@@ -1,6 +1,6 @@
 import { previewLedgerExport, previewRequest } from './preview'
 
-import { usesReceiptApi } from './receiptTransport'
+import { receiptApiEnabled, usesReceiptApi } from './receiptTransport'
 
 // Capture and its review screens can use the local API. Other screens use preview fixtures.
 
@@ -391,8 +391,8 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  if (usesReceiptApi(path)) {
+async function request<T>(path: string, init?: RequestInit, live = usesReceiptApi(path)): Promise<T> {
+  if (live) {
     const res = await fetch(path, init)
     if (!res.ok) {
       let message = `${res.status} ${res.statusText}`
@@ -1256,7 +1256,7 @@ export interface TelegramStatus {
   simulator: boolean
 }
 
-export const fetchTelegramStatus = () => request<TelegramStatus>('/api/telegram/status')
+export const fetchTelegramStatus = () => request<TelegramStatus>('/api/telegram/status', undefined, receiptApiEnabled)
 
 // ---------------------------------------------------------------- Slice 5 · Voice CFO & Demo Injector
 
@@ -1398,13 +1398,14 @@ export const fetchScenarios = () => request<{ items: DemoScenario[] }>('/api/dem
 export const injectScenario = (key: DemoScenario['key']) => request<InjectResult>(`/api/demo/inject/${key}`, { method: 'POST' })
 
 /** Fake mode only: pretend staff replied on Telegram with the Lim Chong Hardware receipt. */
-export function simulateTelegramReceipt() {
+export function simulateTelegramReceipt(live = false) {
   const form = new FormData()
   form.append('role', 'staff')
   form.append('sample', 'lim_chong_receipt')
   return request<{ result: { ok: boolean; record_code: string | null; resolved: number[] }; bot_replies: { text: string }[] }>(
     '/api/telegram/simulate/message',
     { method: 'POST', body: form },
+    live,
   )
 }
 

@@ -78,6 +78,7 @@ class Settings(BaseSettings):
     #   fake     → deterministic in-memory outbox/inbox (tests, offline demos)
     #   telegram → real Bot API via getUpdates long-polling (needs TELEGRAM_BOT_TOKEN)
     telegram_provider: str = "fake"
+    telegram_simulator_enabled: bool = False
     telegram_bot_token: str = ""
     # Owner chat (also written into workspace_settings.telegram_chat_id on seed/startup).
     telegram_owner_chat_id: str = ""

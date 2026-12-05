@@ -15,6 +15,8 @@ import {
   type SettingsPatchPayload,
   type StaffChatEntry,
 } from '../api/client.ts'
+import { receiptApiEnabled } from '../api/receiptTransport'
+import { TelegramIntake } from './TelegramIntake.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { TabUnderline } from '../components/MotionPrimitives.tsx'
 
@@ -27,6 +29,7 @@ interface Props {
   onChanged: () => void
   onToast: (message: string) => void
   onGoPolicy: () => void
+  onOpenAudit: (recordCode: string) => void
 }
 
 interface FormState {
@@ -334,7 +337,7 @@ function TestFeedback({ result }: { result: ConnectionTestResult | null }) {
   )
 }
 
-export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToast, onGoPolicy }: Props) {
+export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToast, onGoPolicy, onOpenAudit }: Props) {
   const [data, setData] = useState<AppSettingsResponse | null>(null)
   const [form, setForm] = useState<FormState | null>(null)
   const [initial, setInitial] = useState<FormState | null>(null)
@@ -468,6 +471,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
   }
 
   const companyLabel = data.workspace.company_name || 'Kopi & Co'
+  const localTelegram = receiptApiEnabled && tab === 'telegram'
 
   return (
     <div className="screen settings-screen">
@@ -477,7 +481,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
             <div className="breadcrumb">{companyLabel} · Configuration</div>
             <h1 className="screen-title">Settings</h1>
           </div>
-          <div className="header-actions">
+          {!localTelegram && <div className="header-actions">
             {dirtyCount > 0 && (
               <>
                 <span className="sa-pill sa-pill--ask">
@@ -496,7 +500,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
             >
               <Icon name="check" size={14} /> {saving ? 'Saving…' : 'Save settings'}
             </button>
-          </div>
+          </div>}
         </header>
         <nav className="tabs tabs-flush" aria-label="Settings sections">
           {TABS.map((t) => (
@@ -519,7 +523,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
           {error && <div className="banner banner-danger">{error}</div>}
 
         {/* Status strip */}
-        <div className="st-status-strip">
+        {!localTelegram && <div className="st-status-strip">
           <div className="st-status-chip">
             <span className={`st-dot ${data.ai.model_provider === 'openai' ? 'on' : 'idle'}`} />
             <span>AI: <strong>{data.ai.model_provider === 'openai' ? data.ai.openai_model_default : 'Offline fake'}</strong></span>
@@ -536,7 +540,7 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
             <span className={`st-dot ${data.email.mail_provider !== 'fake' ? 'on' : 'idle'}`} />
             <span>Email: <strong>{data.email.mail_provider}</strong> / <strong>{data.workers.mail_poll ? 'IMAP live' : data.email.mail_inbound_provider}</strong></span>
           </div>
-        </div>
+        </div>}
 
         {/* ============================================================ TAB 1: AI & SPEED */}
         {tab === 'ai' && (
@@ -837,7 +841,8 @@ export function SettingsScreen({ tab, onTabChange, refreshKey, onChanged, onToas
         )}
 
         {/* ============================================================ TAB 2: TELEGRAM */}
-        {tab === 'telegram' && (
+        {localTelegram && <TelegramIntake onOpenAudit={onOpenAudit} />}
+        {tab === 'telegram' && !localTelegram && (
           <div className="st-stack">
             <section className="st-card">
               <div className="st-card-head">

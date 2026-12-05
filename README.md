@@ -65,6 +65,12 @@ Use **Capture** to upload the PDFs in [`samples/`](samples/). The 99 Speed Mart 
 
 The default database is the local Compose service. To use another database, export `DATABASE_URL` before running the API and Alembic. Use `backend/.env.example` as a reference for the connection format.
 
+### Telegram capture
+
+For a local demo, add `TELEGRAM_SIMULATOR_ENABLED=true` to the API startup command and keep `TELEGRAM_PROVIDER=fake`. In the live web app, open **Settings → Telegram → Simulate Telegram receipt**. The synthetic Lim Chong receipt goes through capture, and **Open audit trail** opens the saved record and its source.
+
+For a local Bot API connection, set `TELEGRAM_PROVIDER=telegram`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID`, and `TELEGRAM_STAFF_CHAT_IDS` (comma-separated `chat_id:Name` entries) before starting the API. One API process polls for the bot. The allow-listed chats can send photos, supported documents, and voice notes. Keep the fake simulator on localhost.
+
 ### Verification
 
 ```bash

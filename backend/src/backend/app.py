@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from backend.db import close_database, create_database_engine, set_database_engine
 from backend.receipt_capture import register_capture_routes, seed_capture_demo
+from backend.telegram_intake import register_telegram_routes, telegram_lifespan
 
 
 class Health(BaseModel):
@@ -25,7 +26,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     set_database_engine(engine)
     try:
         await seed_capture_demo()
-        yield
+        async with telegram_lifespan():
+            yield
     finally:
         await close_database()
 
@@ -52,6 +54,7 @@ def create_app() -> FastAPI:
         responses={503: {"model": Health, "description": "Database unavailable"}},
     )
     register_capture_routes(application)
+    register_telegram_routes(application)
     return application
 
 

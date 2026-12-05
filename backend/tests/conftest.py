@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import os
+
 from backend.testing import configure_test_env, prepare_test_database
 
 configure_test_env()  # must run before backend.config settings are first read
+os.environ["TELEGRAM_SIMULATOR_ENABLED"] = "true"
 
 from collections.abc import AsyncIterator  # noqa: E402
 
@@ -16,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession  # noqa: E402
 from backend.app import create_app  # noqa: E402
 from backend.db import get_session, get_session_factory  # noqa: E402
 from backend.seed import reset_demo  # noqa: E402
+from telegram_reference_views import router as telegram_reference_router  # noqa: E402
 
 _SKIP_REASON: str | None = None
 _PREPARED = False
@@ -40,6 +44,7 @@ async def seeded(migrated_db: None) -> dict[str, int]:
 @pytest.fixture
 async def client(seeded: dict[str, int]) -> AsyncIterator[httpx.AsyncClient]:
     app = create_app()
+    app.include_router(telegram_reference_router, prefix="/api")
 
     # The copied seed-idempotence test exercises reset over HTTP.
     @app.post("/api/demo/reset")
