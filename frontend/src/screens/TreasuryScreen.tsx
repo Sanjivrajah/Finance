@@ -21,6 +21,7 @@ interface Props {
   onOpenFollowUp: (followUpId: number) => void
   onGoPolicy: () => void
   onAddSomething: () => void
+  onSeeProjection: () => void
 }
 
 const HORIZONS = [14, 30, 60] as const
@@ -103,18 +104,8 @@ export function TreasuryScreen(props: Props) {
               <button type="button" className="active" aria-pressed="true">
                 Treasury balance
               </button>
-              <button
-                type="button"
-                className="tr-mode-disabled"
-                aria-disabled="true"
-                title="Future updates"
-                aria-label="Projection (Future updates)"
-                onClick={(e) => e.preventDefault()}
-              >
+              <button type="button" aria-pressed="false" onClick={props.onSeeProjection}>
                 Projection
-                <span className="tr-tooltip" role="tooltip">
-                  Future updates
-                </span>
               </button>
             </div>
 

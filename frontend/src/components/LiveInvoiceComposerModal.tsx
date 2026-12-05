@@ -59,6 +59,17 @@ function senToRmInput(sen: number): string {
   return (sen / 100).toFixed(2)
 }
 
+function emailCopy(company: string, num: string, customer: string, totalSen: number, due: string) {
+  const amount = formatRM(totalSen)
+  return {
+    subject: `Invoice ${num} from ${company} (${amount})`,
+    body: `Hi ${customer},\n\n` +
+      `Please find attached invoice ${num} for ${amount}, due on ${due}.\n\n` +
+      `You can pay via bank transfer or scan the DuitNow QR code attached in the invoice.\n\n` +
+      `Thank you for your business,\n${company}`,
+  }
+}
+
 export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, onSaved, onScheduled, onToast }: Props) {
   const [tpl, setTpl] = useState<InvoiceTemplate | null>(null)
   const [customers, setCustomers] = useState<InvoiceCustomerSuggestion[]>([])
@@ -74,9 +85,8 @@ export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, 
   const [sstPct, setSstPct] = useState(String(initialDraft?.sst_pct ?? 0))
   const [discountRm, setDiscountRm] = useState(initialDraft?.discount_sen ? senToRmInput(initialDraft.discount_sen) : '')
   const [notes, setNotes] = useState(initialDraft?.notes ?? '')
-  const [emailSubject, setEmailSubject] = useState(initialDraft?.email_subject ?? '')
-  const [emailBody, setEmailBody] = useState(initialDraft?.email_body ?? '')
-  const [emailTouched, setEmailTouched] = useState(Boolean(initialDraft?.email_subject || initialDraft?.email_body))
+  const [emailSubject, setEmailSubject] = useState<string>()
+  const [emailBody, setEmailBody] = useState<string>()
   const [lines, setLines] = useState<LineRow[]>(() =>
     initialDraft?.line_items?.length
       ? initialDraft.line_items.map((item, idx) => ({
@@ -137,25 +147,22 @@ export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, 
       .slice(0, 6)
   }, [customers, customerName])
 
-  const effectiveSubject = useMemo(() => {
-    if (emailTouched && emailSubject.trim()) return emailSubject
-    const company = tpl?.company_name || 'Kopi & Co Sdn Bhd'
-    const num = invoiceNumber || tpl?.next_invoice_number || 'INV'
-    return `Invoice ${num} from ${company} (${formatRM(totals.totalSen)})`
-  }, [emailTouched, emailSubject, tpl, invoiceNumber, totals.totalSen])
-
-  const effectiveBody = useMemo(() => {
-    if (emailTouched && emailBody.trim()) return emailBody
-    const company = tpl?.company_name || 'Kopi & Co Sdn Bhd'
-    const num = invoiceNumber || tpl?.next_invoice_number || 'INV'
-    const who = customerName.trim() || 'there'
-    return (
-      `Hi ${who},\n\n` +
-      `Please find attached invoice ${num} for ${formatRM(totals.totalSen)}, due on ${dueDate}.\n\n` +
-      `You can pay via bank transfer or scan the DuitNow QR code attached in the invoice.\n\n` +
-      `Thank you for your business,\n${company}`
-    )
-  }, [emailTouched, emailBody, tpl, invoiceNumber, customerName, totals.totalSen, dueDate])
+  const company = tpl?.company_name || 'Kopi & Co Sdn Bhd'
+  const generated = emailCopy(company, invoiceNumber || tpl?.next_invoice_number || 'INV',
+    customerName.trim() || 'there', totals.totalSen, dueDate)
+  // Only regenerate saved copy that exactly matches the original invoice defaults.
+  const original = initialDraft && emailCopy(company, initialDraft.invoice_number, initialDraft.customer_name,
+    initialDraft.total_sen, initialDraft.due_date)
+  const savedSubject = initialDraft?.email_subject
+  const savedBody = initialDraft?.email_body
+  // Drafts prepared by Voice CFO use the PDF's human-readable date in the same email.
+  const formattedDue = initialDraft && new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+  }).format(new Date(initialDraft.due_date + 'T00:00:00Z'))
+  const serverBody = initialDraft && formattedDue && emailCopy(company, initialDraft.invoice_number,
+    initialDraft.customer_name, initialDraft.total_sen, formattedDue).body
+  const effectiveSubject = emailSubject ?? (savedSubject && savedSubject !== original?.subject ? savedSubject : generated.subject)
+  const effectiveBody = emailBody ?? (savedBody && savedBody !== original?.body && savedBody !== serverBody ? savedBody : generated.body)
 
   function updateLine(key: string, patch: Partial<LineRow>) {
     setLines((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)))
@@ -493,11 +500,7 @@ export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, 
                 id="inv-email-subj"
                 className="text-input"
                 value={effectiveSubject}
-                onChange={(e) => {
-                  setEmailTouched(true)
-                  setEmailSubject(e.target.value)
-                  if (!emailBody) setEmailBody(effectiveBody)
-                }}
+                onChange={(e) => setEmailSubject(e.target.value)}
               />
             </div>
             <div className="inv-field">
@@ -507,11 +510,7 @@ export function InvoiceComposerModal({ initialDraft, embedded = false, onClose, 
                 className="text-input inv-textarea"
                 rows={4}
                 value={effectiveBody}
-                onChange={(e) => {
-                  setEmailTouched(true)
-                  if (!emailSubject) setEmailSubject(effectiveSubject)
-                  setEmailBody(e.target.value)
-                }}
+                onChange={(e) => setEmailBody(e.target.value)}
               />
             </div>
             <div className="inv-field">

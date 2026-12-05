@@ -183,7 +183,10 @@ export const undoInvoiceSend = (id: number) =>
 export const invoicePdfUrl = (id: number) => `/api/invoices/${id}/pdf`
 
 export const startInvoiceVoice = () =>
-  invoiceRequest<{ session_id: string }>('/voice/session', { method: 'POST' })
+  invoiceRequest<{ session_id: string; provider: 'fake'; model: string }>('/voice/session', { method: 'POST' })
+
+export const endInvoiceVoice = (sessionId: string, durationMs: number) =>
+  invoiceRequest(`/voice/session/${sessionId}/end`, jsonInit('POST', { duration_ms: Math.max(0, Math.round(durationMs)) }))
 
 export const turnInvoiceVoice = (sessionId: string, text: string) =>
   invoiceRequest<VoiceTurnResult>(`/voice/session/${sessionId}/turn`, jsonInit('POST', { text }))

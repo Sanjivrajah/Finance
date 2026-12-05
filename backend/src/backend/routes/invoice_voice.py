@@ -8,9 +8,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.db import get_session
-from backend.services.voice import VoiceError
+from backend.services.audit import commit_and_publish
+from backend.services.voice import VoiceError, end
 
 router = APIRouter(prefix="/invoices/voice", tags=["invoices"])
+
+
+class EndSession(BaseModel):
+    duration_ms: int = Field(ge=0)
 
 
 class Transcript(BaseModel):
@@ -31,6 +36,16 @@ def invoice_voice():
 @router.post("/session")
 async def open_session(session: AsyncSession = Depends(get_session)):
     return await invoice_voice().start_session(session)
+
+
+@router.post("/session/{session_id}/end")
+async def close_session(session_id: str, body: EndSession, session: AsyncSession = Depends(get_session)):
+    try:
+        await end(session, session_id, duration_ms=body.duration_ms, usage=None, cost_usd=None)
+        await commit_and_publish(session)
+    except VoiceError as exc:
+        raise HTTPException(exc.status_code, detail=str(exc)) from exc
+    return {"session_id": session_id}
 
 
 @router.post("/session/{session_id}/turn")

@@ -25,18 +25,6 @@ _SKIP_REASON: str | None = None
 _PREPARED = False
 
 
-def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    # Keep the reference suite intact. These cases require other Finance slices' HTTP routes.
-    deferred_views = {
-        "test_dashboard_summary_numbers": "Mission Control summary route",
-    }
-    for item in items:
-        if item.path.name != "test_follow_ups_api.py":
-            continue
-        name = item.name.partition("[")[0]
-        if name in deferred_views:
-            item.add_marker(pytest.mark.skip(reason=f"Finance has not wired {deferred_views[name]}."))
-
 @pytest.fixture(scope="session")
 def migrated_db() -> None:
     global _SKIP_REASON, _PREPARED

@@ -187,7 +187,7 @@ export function CaptureModal({ onClose, onCaptured, onOpenApproval, onOpenLedger
   function submitText() {
     const value = text.trim()
     if (value.length < 2 || busy) return
-    void run(value.length > 40 ? `${value.slice(0, 40)}…` : value, () => captureText(value))
+    void run(value.length > 40 ? `${value.slice(0, 40)}…` : value, () => captureText(text))
     setText('')
   }
 

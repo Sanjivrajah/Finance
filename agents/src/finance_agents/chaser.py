@@ -687,6 +687,13 @@ class ChaserAgent:
                     continue
                 if await svc.approval_in_state(session, fu, "failed", "sending") is not None:
                     continue
+                fu = await svc.get_follow_up(session, fu.id, self.workspace_id, lock=True)
+                if fu.status in svc.CLOSED_STATUSES or fu.send_after is not None or not self._due(fu, now):
+                    continue
+                if await svc.pending_approval(session, fu) is not None:
+                    continue
+                if await svc.approval_in_state(session, fu, "failed", "sending") is not None:
+                    continue
                 await self._draft(session, fu, now=now, at=at, publish=publish, summary=summary)
             if commit:
                 await commit_and_publish(session)
@@ -734,8 +741,8 @@ class ChaserAgent:
         fu = await svc.get_follow_up(session, fu_id, self.workspace_id, lock=True)
         if fu.status in svc.CLOSED_STATUSES:
             raise svc.ChaserError(f"This follow-up is already {fu.status}.", 409)
-        if fu.send_after is not None:
-            raise svc.ChaserError("A message is going out in a few seconds already.", 409)
+        if fu.send_after is not None or await svc.approval_in_state(session, fu, "sending") is not None:
+            raise svc.ChaserError("A message is already scheduled or sending.", 409)
         if await svc.pending_approval(session, fu) is not None:
             raise svc.ChaserError("A draft is already waiting for your approval.", 409)
         if fu.tab == "supplier_dispute" and fu.attempts == 0:

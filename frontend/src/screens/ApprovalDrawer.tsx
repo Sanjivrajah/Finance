@@ -342,6 +342,14 @@ export function ApprovalDrawer({
           </section>
         )}
 
+        {a.currency && <p>Source currency · {a.currency}</p>}
+        {a.original_text && (
+          <section className="apv-transcript">
+            <span className="sa-section-label">Original note</span>
+            <p style={{ whiteSpace: 'pre-wrap' }}>{a.original_text}</p>
+          </section>
+        )}
+
         {a.transcript && (
           <section className="apv-transcript">
             <span className="sa-section-label">What you said</span>

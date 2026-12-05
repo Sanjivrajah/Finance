@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from backend.config import Settings
 from backend.models import Approval, Document, FollowUp, PolicyRule, Transaction
 from backend.services import chaser as svc
-from susunai_agents.chaser import (
+from finance_agents.chaser import (
     ChaserAgent,
     DraftContext,
     FakeDrafter,
@@ -292,7 +292,7 @@ def test_verifier_requires_the_due_date_on_customer_reminders() -> None:
 
 
 def test_extract_promised_date_handles_en_and_bm() -> None:
-    from susunai_agents.chaser import extract_promised_date
+    from finance_agents.chaser import extract_promised_date
 
     thu = date(2026, 12, 3)  # Thursday
     assert extract_promised_date("We will pay tomorrow morning", thu) == date(2026, 12, 4)
@@ -305,7 +305,7 @@ def test_extract_promised_date_handles_en_and_bm() -> None:
 
 async def test_triage_inbound_email_classifies_intents_offline() -> None:
     from backend.channels.mail import InboundEmail
-    from susunai_agents.chaser import triage_inbound_email
+    from finance_agents.chaser import triage_inbound_email
 
     fu = FollowUp(
         id=1, workspace_id=1, tab="ar_overdue", counterparty_name="Kedai Maju", invoice_ref="INV-1042",

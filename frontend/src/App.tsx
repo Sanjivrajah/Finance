@@ -6,7 +6,8 @@ import { EASE_EXPO, SPRING_SNAPPY } from './components/motionCurves.ts'
 import {
   fetchCaptureStatus,
   fetchWorkspace,
-  sendGapReminders,
+  GRAPH_PULSE_EVENT,
+  type GraphPulse,
   undoMailSend,
   undoSend,
   type NeedsYouItem,
@@ -28,9 +29,9 @@ import { invoiceApiEnabled, undoInvoiceSend } from './api/liveInvoices.ts'
 import { InboxScreen } from './screens/InboxScreen.tsx'
 import { KnowledgeScreen } from './screens/KnowledgeScreen.tsx'
 import { LedgerScreen } from './screens/LedgerScreen.tsx'
-import { pendingFromGap } from './screens/followUpSend.ts'
 import { MissionControl, type MissionTab } from './screens/MissionControl.tsx'
 import { SettingsScreen, type SettingsTab } from './screens/SettingsScreen.tsx'
+import { TreasuryProjection } from './screens/TreasuryProjection.tsx'
 import { TreasuryScreen } from './screens/TreasuryScreen.tsx'
 import './styles/app-shell.css'
 import './App.css'
@@ -136,6 +137,13 @@ const LIVE_REFRESH_EVENTS = new Set([
   'mail.undone',
   'mail.sent',
   'mail.failed',
+  'auditor.completed',
+  'proof.updated',
+  'treasury.heads_up',
+  'treasury.all_clear',
+  'treasury.commitments',
+  'treasury.chasing',
+  'treasury.explained',
 ])
 
 const LIVE_EVENTS = [
@@ -186,6 +194,7 @@ function initialRoute(): {
   nav: NavKey
   tab: AuditPolicyTab
   mission: MissionTab
+  projection: boolean
   settingsTab: SettingsTab
   approval: number | null
   record: string | null
@@ -201,6 +210,7 @@ function initialRoute(): {
   const base = {
     tab: 'audit' as AuditPolicyTab,
     mission: 'overview' as MissionTab,
+    projection: false,
     settingsTab: 'ai' as SettingsTab,
     approval: null,
     record: null,
@@ -225,6 +235,7 @@ function initialRoute(): {
   return {
     ...base,
     nav,
+    projection: nav === 'treasury' && arg === 'projection',
     approval: nav === 'approvals' && ok ? id : null,
     txn: nav === 'ledger' && ok ? id : null,
     followUp: nav === 'follow-ups' && ok ? id : null,
@@ -290,7 +301,7 @@ export default function App() {
   const [pendingSend, setPendingSend] = useState<PendingSend | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [toastOutcome, setToastOutcome] = useState<ToastOutcomeEvent | null>(null)
-  const [sendingGap, setSendingGap] = useState(false)
+  const [projection, setProjection] = useState(ROUTE.projection)
   const [eventsConnected, setEventsConnected] = useState(false)
   const [collapsed, setCollapsed] = useState(isNarrow)
   const [navPulses, setNavPulses] = useState<Partial<Record<NavIconKind, number>>>({})
@@ -353,7 +364,10 @@ export default function App() {
   useEffect(() => {
     const stream = new EventSource('/api/events/stream')
     if (stream) {
-      stream.onopen = () => setEventsConnected(true)
+      stream.onopen = () => {
+        setEventsConnected(true)
+        bump()
+      }
       stream.onerror = () => setEventsConnected(false)
     }
     const listeners = LIVE_EVENTS.map((name) => {
@@ -369,7 +383,21 @@ export default function App() {
       stream?.addEventListener(name, onEvent)
       return [name, onEvent] as const
     })
+    // Slice 6c: which Finance Controller graph node is running (Mission Control highlights it). Live-only — no refresh.
+    const onGraphStep = (ev: Event) => {
+      if (!(ev instanceof MessageEvent)) return
+      try {
+        const e = JSON.parse(ev.data as string) as { summary?: string; data?: { graph?: string; node?: string } }
+        if (!e.data?.graph || !e.data.node) return
+        const pulse: GraphPulse = { graph: e.data.graph as GraphPulse['graph'], node: e.data.node, summary: e.summary ?? '', at: Date.now() }
+        window.dispatchEvent(new CustomEvent<GraphPulse>(GRAPH_PULSE_EVENT, { detail: pulse }))
+      } catch {
+        // not JSON — ignore
+      }
+    }
+    stream?.addEventListener('agent.step', onGraphStep)
     return () => {
+      stream?.removeEventListener('agent.step', onGraphStep)
       listeners.forEach(([name, listener]) => window.removeEventListener(name, listener))
       stream?.close()
       window.clearTimeout(pulseTimer.current)
@@ -384,6 +412,7 @@ export default function App() {
       setAuditTab(route.tab)
       setSettingsTab(route.settingsTab)
       setMissionTab(route.mission)
+      setProjection(route.projection)
       setShowCapture(route.tool === 'capture')
       setFocusApproval(route.approval ? { target: route.approval, nonce: Date.now() } : null)
       setFocusTxn(route.txn ? { target: route.txn, nonce: Date.now() } : null)
@@ -404,14 +433,16 @@ export default function App() {
     let path: string = activeNav
     if (activeNav === 'audit-policy') path = auditTab === 'policy' ? 'policy' : 'audit'
     if (activeNav === 'mission-control' && missionTab === 'activity') path = 'activity'
+    if (activeNav === 'treasury' && projection) path += '/projection'
     if (activeNav === 'settings' && settingsTab !== 'ai') path += `/${settingsTab}`
     const current = initialRoute()
     if (current.nav === activeNav
       && (activeNav !== 'audit-policy' || current.tab === auditTab)
       && (activeNav !== 'mission-control' || current.mission === missionTab)
+      && (activeNav !== 'treasury' || current.projection === projection)
       && (activeNav !== 'settings' || current.settingsTab === settingsTab)) return
     window.history.pushState(null, '', `/#${path}`)
-  }, [activeNav, auditTab, missionTab, settingsTab])
+  }, [activeNav, auditTab, missionTab, projection, settingsTab])
 
   // ⌘J / Ctrl+J opens Voice CFO; ⌘K / Ctrl+K opens the Spotlight Command Palette.
   useEffect(() => {
@@ -586,25 +617,6 @@ export default function App() {
       bump()
     },
     [showToast, bump],
-  )
-
-  // Mission Control's "Send both reminders": the Chaser path (Amber approval → 8s Undo), same toast as Follow-ups.
-  const sendGap = useCallback(
-    (ids: number[]) => {
-      setSendingGap(true)
-      sendGapReminders(ids)
-        .then((res) => {
-          const pending = pendingFromGap(res)
-          if (pending) scheduled(pending)
-          else showToast(res.skipped[0]?.reason ?? 'Nothing to send')
-        })
-        .catch((err: unknown) => showToast(err instanceof Error ? err.message : 'Could not send the reminders'))
-        .finally(() => {
-          setSendingGap(false)
-          bump()
-        })
-    },
-    [scheduled, showToast, bump],
   )
 
   const openCount = workspace?.open_approvals ?? 0
@@ -815,15 +827,17 @@ export default function App() {
             refreshKey={refreshKey}
             tab={missionTab}
             onTabChange={setMissionTab}
-            live={false}
+            live={eventsConnected}
             onAddSomething={() => setShowCapture(true)}
             onNavigate={navigate}
             onOpenAudit={openAudit}
             onSeeApprovals={() => setActiveNav('approvals')}
             onSeeFollowUps={() => setActiveNav('follow-ups')}
-            onSeeForecast={() => setActiveNav('treasury')}
-            onSendGap={sendGap}
-            sendingGap={sendingGap}
+            onSeeForecast={() => {
+              setProjection(true)
+              setActiveNav('treasury')
+            }}
+            onSeeLedger={() => setActiveNav('ledger')}
           />
         )}
 
@@ -862,7 +876,18 @@ export default function App() {
         {activeNav === 'invoice-design' && (invoiceApiEnabled
           ? <LiveInvoiceDesignScreen refreshKey={refreshKey} onChanged={bump} onToast={showToast} onScheduled={scheduled} />
           : <InvoiceDesignScreen refreshKey={refreshKey} onToast={showToast} />)}
-        {activeNav === 'treasury' && (
+        {activeNav === 'treasury' && (projection ? (
+          <TreasuryProjection
+            refreshKey={refreshKey}
+            onChanged={bump}
+            onToast={showToast}
+            onScheduled={scheduled}
+            onOpenFollowUp={openFollowUp}
+            onGoPolicy={goPolicy}
+            onAddSomething={() => setShowCapture(true)}
+            onSeeActuals={() => setProjection(false)}
+          />
+        ) : (
           <TreasuryScreen
             refreshKey={refreshKey}
             onChanged={bump}
@@ -871,8 +896,9 @@ export default function App() {
             onOpenFollowUp={openFollowUp}
             onGoPolicy={goPolicy}
             onAddSomething={() => setShowCapture(true)}
+            onSeeProjection={() => setProjection(true)}
           />
-        )}
+        ))}
       </main>
 
       <VoiceCFO

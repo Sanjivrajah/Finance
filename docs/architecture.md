@@ -35,7 +35,7 @@ flowchart LR
 | [FastAPI application](../backend/src/backend/app.py) and [routes](../backend/src/backend/routes/) | Request validation, response shapes and API registration. The application lifespan manages the database engine, optional demo seed, configured Telegram and IMAP pollers, and the [follow-up delivery runtime](../backend/src/backend/follow_up_runtime.py). |
 | [Channel adapters](../backend/src/backend/channels/) | Telegram updates and inbound email parsing. Adapters hand financial evidence to shared capture and send bank statement attachments through CSV import. |
 | [Backend services](../backend/src/backend/services/) | Capture persistence, approvals, matching, audit, and domain rules. [`core/policy.py`](../backend/src/backend/core/policy.py) evaluates facts against ordered rules without database access. |
-| [Agents](../agents/src/susunai_agents/) | Extraction, orchestration, and specialist work. The finance controller runs Collector, Auditor, Chaser, and Treasury steps when applicable. Agents call backend services directly, and [`agent_deps.py`](../backend/src/backend/routes/agent_deps.py) imports agents lazily. |
+| [Finance agents](../agents/src/finance_agents/) and [shared agents](../agents/src/susunai_agents/) | Extraction, orchestration, and specialist work. The finance controller runs Collector, Auditor, Chaser, and Treasury steps when applicable. Agents call backend services directly, and [`agent_deps.py`](../backend/src/backend/routes/agent_deps.py) imports agents lazily. |
 | [Persistence](../backend/src/backend/models.py) | Async SQLAlchemy models and [Alembic revisions](../backend/migrations/versions/). The Compose database is PostgreSQL 16 with pgvector. |
 
 ## Live and preview boundaries

@@ -66,6 +66,7 @@ class Extraction:
     alternatives_sen: list[int] = field(default_factory=list)
     title_hint: str | None = None
     document_warning: str | None = None
+    currency: str | None = None
     transcript: str | None = None
     # Slice 2: [{description, quantity, unit, unit_price_sen, total_sen}] and the PO / quotation number
     line_items: list[dict[str, Any]] = field(default_factory=list)
@@ -93,6 +94,7 @@ class Extraction:
             "summary_line": self.summary_line,
             "title_hint": self.title_hint,
             "document_warning": self.document_warning,
+            "currency": self.currency,
             "transcript": self.transcript,
             "line_items": self.line_items,
             "po_reference": self.po_reference,
@@ -158,6 +160,7 @@ class CaptureSource:
     media_type: str | None = None
     file_path: str | None = None
     sha256: str | None = None
+    original_text: str | None = None
 
 
 @dataclass
@@ -251,7 +254,7 @@ async def record_capture(
         media_type=source.media_type,
         file_path=source.file_path,
         sha256=source.sha256,
-        extracted_json=extraction.to_json(),
+        extracted_json={**extraction.to_json(), "original_text": source.original_text},
         confidence=extraction.confidence,
     )
     if not live:

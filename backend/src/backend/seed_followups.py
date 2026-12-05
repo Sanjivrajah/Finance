@@ -162,7 +162,7 @@ async def _ar_invoice(session: AsyncSession, seed: ArSeed, now: datetime) -> Tra
 
 async def _seed_reminder(session: AsyncSession, chaser: Any, fu: FollowUp, at: datetime) -> None:
     """One historical message: drafted → approved by you → sent / recorded, exactly like a live run."""
-    from susunai_agents.chaser import ChaserSummary
+    from finance_agents.chaser import ChaserSummary
 
     await chaser._draft(session, fu, now=at, at=at, publish=False, summary=ChaserSummary())
     approval = await svc.pending_approval(session, fu)
@@ -178,7 +178,7 @@ async def _seed_reminder(session: AsyncSession, chaser: Any, fu: FollowUp, at: d
 
 
 async def seed(session: AsyncSession, now: datetime) -> dict[str, Any]:
-    from susunai_agents.chaser import ChaserAgent, FakeDrafter  # lazy: backend never imports agents at load
+    from finance_agents.chaser import ChaserAgent, FakeDrafter  # lazy: backend never imports agents at load
 
     chaser = ChaserAgent(drafter=FakeDrafter())
     now_utc = _utc(now)

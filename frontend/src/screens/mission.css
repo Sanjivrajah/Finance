@@ -10,12 +10,154 @@
   border-bottom: none;
 }
 
-/* ---------- Overview grid ---------- */
-.sa-mc-overview-grid {
+/* ---------- Core Finances & Agentic Impact bands ---------- */
+.mc-band-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.mc-band-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted-2);
+}
+
+.mc-finances-section {
+  margin-bottom: 20px;
+}
+.mc-finances-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(296px, 0.85fr);
-  gap: 18px;
-  margin-bottom: 24px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.mc-finance-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  min-width: 0;
+  padding: 18px 20px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+.mc-finance-card:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 36%, var(--color-line));
+  box-shadow: var(--shadow-subtle);
+  transform: translateY(-1px);
+}
+.mc-finance-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.mc-finance-value {
+  margin-top: 8px;
+  font-family: var(--font-body);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+.mc-finance-value--accent {
+  color: var(--color-accent-dark);
+}
+.mc-finance-sub {
+  margin-top: 5px;
+  font-size: 12.5px;
+  color: var(--color-muted-2);
+}
+
+.mc-impact-section {
+  margin-bottom: 26px;
+}
+.mc-impact-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.mc-impact-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  min-width: 0;
+  padding: 18px 20px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+.mc-impact-card:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-line));
+  box-shadow: var(--shadow-subtle);
+  transform: translateY(-1px);
+}
+.mc-impact-card--accent {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--color-accent-soft) 72%, var(--color-bg)) 0%,
+    var(--color-bg) 100%
+  );
+  border-color: color-mix(in srgb, var(--color-accent) 28%, var(--color-line));
+}
+.mc-impact-card--accent:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 52%, var(--color-line));
+}
+.mc-impact-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.mc-impact-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-ink-2);
+}
+.mc-impact-pill {
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-bg));
+  color: var(--color-accent-dark);
+}
+.mc-impact-pill--muted {
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+}
+.mc-impact-metric {
+  margin-top: 12px;
+  font-family: var(--font-body);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.022em;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+.mc-impact-sub {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-muted);
 }
 
 /* ---------- Heads-up hero ---------- */
@@ -646,7 +788,10 @@
 }
 
 @media (max-width: 1120px) {
-  .sa-mc-overview-grid,
+  .mc-finances-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mc-impact-grid,
   .sa-activity-grid {
     grid-template-columns: 1fr;
   }
@@ -655,6 +800,12 @@
   }
   .mc-activity-side {
     position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .mc-finances-grid {
+    grid-template-columns: 1fr;
   }
 }
 

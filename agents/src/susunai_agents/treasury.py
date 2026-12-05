@@ -234,7 +234,7 @@ class GapSendResult:
 class TreasurySentinel:
     explainer: Explainer
     workspace_id: int = DEFAULT_WORKSPACE_ID
-    chaser: Any | None = None  # susunai_agents.chaser.ChaserAgent (created on demand)
+    chaser: Any | None = None  # finance_agents.chaser.ChaserAgent (created on demand)
 
     @classmethod
     def from_settings(cls) -> TreasurySentinel:
@@ -370,7 +370,7 @@ class TreasurySentinel:
 
     def _chaser(self) -> Any:
         if self.chaser is None:
-            from susunai_agents.chaser import ChaserAgent
+            from finance_agents.chaser import ChaserAgent
 
             self.chaser = ChaserAgent.from_settings()
         return self.chaser

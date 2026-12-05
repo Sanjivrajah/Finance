@@ -6,6 +6,7 @@
 - Build one vertical slice at a time. A slice includes the migration, backend service and API, agent behavior, UI, and tests it needs to run end to end. Add or update a synthetic demo fixture when the flow needs one.
 - Use **let jer** as the product name and **Ask Jer** for the assistant.
 - Keep the initial build local-first. Defer MyInvois, enterprise approval chains, and production infrastructure unless the ticket explicitly includes them.
+- Read [AWS.md](AWS.md) before working on AWS. The Finance repository instructions take precedence.
 
 ## Git and Jira
 

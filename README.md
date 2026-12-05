@@ -10,16 +10,16 @@ The transaction ledger uses FastAPI and Postgres. Receipt extraction requires an
 
 | Mode or feature | Available behavior |
 | --- | --- |
-| Web preview | Explore the workspace with synthetic data and no backend. Preview edits reset on reload. |
 | Live capture and review | The local API handles files, typed notes and voice notes, as well as approvals, policy settings, original evidence, and the audit trail. |
 | Live intake and matching | Import a bank statement CSV from Capture. With the channel enabled, file evidence from Telegram or email through the same capture flow. The import runs matching and returns a reconciliation summary. |
 | Live Follow-ups and Inbox | Review reminders, approve delivery, and undo sends within eight seconds. Read incoming mail and draft editable replies. |
 | Live Invoice Design | Save templates and drafts, preview branded PDFs, and send invoices with an eight-second Undo window. Invoice requests in **Ask Jer** require confirmation. |
-| Remaining workspace screens | Ledger, Treasury, Company Knowledge, and general Voice CFO queries use preview data. Voice CFO accepts typed turns. |
+| Live Mission Control and Treasury | See the briefing, Needs you, and live agent activity. In Cashflow, view bank actuals or open **Projection** to forecast cash, edit commitments, and simulate collections. |
+| Live Ledger | Browse posted records, inspect reconciliation and supporting evidence, and edit eligible records. |
 
 ## Quick start
 
-For the preview, use Node.js 22.12 or newer and run this from the repo root.
+Start the API and Postgres using [Local development](docs/local-development.md). With Node.js 22.12 or newer, start the web app from the repo root.
 
 ```bash
 (cd frontend && npm ci && npm run dev)
@@ -41,7 +41,7 @@ For the live demo, follow [Local development](docs/local-development.md) to star
 
 ## Roadmap
 
-Upcoming slices cover the live Ledger and reconciliation UI, 14-, 30-, and 60-day treasury scenarios, Voice CFO confirmations, and Company Knowledge. The iOS companion is planned. Track implementation scope on the [Jira board](https://forge-testing-jt.atlassian.net/jira/software/projects/OH/boards/35).
+Upcoming slices cover Voice CFO confirmations and Company Knowledge. The iOS companion is planned. Track implementation scope on the [Jira board](https://forge-testing-jt.atlassian.net/jira/software/projects/OH/boards/35).
 
 ## Deployment entry points
 
