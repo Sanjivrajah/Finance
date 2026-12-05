@@ -330,7 +330,7 @@ def demo_documents() -> dict[str, DocSpec]:
             "RM 23.40",
         ),
         "econsave_faded": econsave,
-        # Slice 6a: a clean Econsave receipt — after two corrections Susun AI files it under "Kopi ingredients"
+        # Slice 6a: a clean Econsave receipt — after two corrections let jer files it under "Kopi ingredients"
         "econsave_dec": _receipt(
             "econsave-receipt-dec.pdf",
             "ECONSAVE KLANG",

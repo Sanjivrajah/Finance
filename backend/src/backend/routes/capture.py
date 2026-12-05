@@ -65,7 +65,7 @@ async def _capture_response(session: AsyncSession, run: Any) -> dict[str, Any]:
 
 
 async def _run(coro: Any) -> Any:
-    from susunai_agents.extraction import CollectorError, NotAFinancialDocument
+    from finance_agents.extraction import CollectorError, NotAFinancialDocument
 
     try:
         return await coro

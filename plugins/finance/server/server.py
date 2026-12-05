@@ -15,7 +15,7 @@ def say_hi() -> dict[str, str]:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Run the Finance MCP greeting demo.")
+    parser = argparse.ArgumentParser(description="Run the let jer MCP greeting demo.")
     parser.add_argument("--http", action="store_true", help="Serve Streamable HTTP at /mcp.")
     args = parser.parse_args()
     if args.http:

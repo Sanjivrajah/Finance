@@ -29,7 +29,9 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "Finance"
+    finance_local_admin: bool = False
+    auto_seed_demo: bool = False
+    app_name: str = "let jer"
     database_url: str = "postgresql+asyncpg://finance:finance@127.0.0.1:5432/finance"
     upload_dir: Path = Path("uploads")
     cors_origins: str = "http://localhost:5173"
@@ -143,6 +145,8 @@ class Settings(BaseSettings):
 
     @property
     def capture_setup_error(self) -> str | None:
+        if self.model_provider == "fake" and self.finance_local_admin:
+            return None
         if self.model_provider != "openai":
             return "Set MODEL_PROVIDER=openai in backend/.env and restart the API."
         if not self.openai_api_key.strip():

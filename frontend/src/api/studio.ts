@@ -62,7 +62,7 @@ export type AttentionFinding = StudioFinding & { task_id: number; task_name: str
 
 export function studioError(error: unknown) {
   if (error instanceof ApiError && error.status < 500) return error.message
-  return 'Could not reach Scheduled Tasks Studio. Check that the local Finance API is running and try again.'
+  return 'Could not reach Scheduled Tasks Studio. Check that the local API is running and try again.'
 }
 
 const base = '/api/studio'

@@ -331,7 +331,7 @@ async def test_send_both_reminders_stays_amber_with_undo(api: httpx.AsyncClient,
     steps = [s["step_title"] for s in (await api.get("/api/audit/SA-0391")).json()["steps"]]
     tail = steps[steps.index("Asked Chaser to collect it before payroll"):]
     assert tail == [
-        "Asked Chaser to collect it before payroll", "You asked Susun AI to nudge Mr Tan", "Drafted a firmer second reminder",
+        "Asked Chaser to collect it before payroll", "You asked let jer to nudge Mr Tan", "Drafted a firmer second reminder",
         "Waited for your approval", "You approved it in the app",
     ]  # fmt: skip
     kedai_steps = [s["step_title"] for s in (await api.get("/api/audit/SA-0387")).json()["steps"]]
@@ -441,7 +441,7 @@ async def test_heads_up_is_raised_once_per_dip_and_cleared(api: httpx.AsyncClien
     mark = event_bus.recent(1)[0].id
     back = {k: payroll[k] for k in ("name", "amount_sen", "due_day", "category", "note")}
     assert (await api.post("/api/commitments", json=back)).status_code == 201  # the dip comes back → one new Heads up
-    from susunai_agents.treasury import FakeExplainer, TreasurySentinel
+    from finance_agents.treasury import FakeExplainer, TreasurySentinel
 
     async with _session() as s:
         for _ in range(3):  # re-running is idempotent

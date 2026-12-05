@@ -14,10 +14,10 @@ from backend.services import bank as bank_svc
 from backend.services import policy_store
 from backend.services.matcher import LineView, Match, TxnView
 from backend.testing import ledger_pdf, sample_pdf
-from susunai_agents import auditor as auditor_mod
-from susunai_agents.auditor import AuditorAgent, AuditorError, FakeReasoner, OpenAIReasoner, get_reasoner
-from susunai_agents.collector import CollectorAgent
-from susunai_agents.extraction import FakeExtractor
+from finance_agents import auditor as auditor_mod
+from finance_agents.auditor import AuditorAgent, AuditorError, FakeReasoner, OpenAIReasoner, get_reasoner
+from finance_agents.collector import CollectorAgent
+from finance_agents.extraction import FakeExtractor
 
 
 def _auditor(reasoner=None) -> AuditorAgent:

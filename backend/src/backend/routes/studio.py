@@ -107,7 +107,7 @@ async def operation(session: AsyncSession, *, write: bool = False) -> AsyncItera
 
 @router.post("/interpret")
 async def interpret_task(body: Instruction) -> dict:
-    from susunai_agents.studio_authoring import interpret
+    from finance_agents.studio_authoring import interpret
 
     answer = await interpret(body.instruction)
     if "definition" in answer:

@@ -5,24 +5,12 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from backend.config import get_settings
-from backend.db import check_db_connection, get_session_factory
+from backend.db import get_session_factory
 from backend.services import approvals as approvals_svc
 from backend.services import chaser as chaser_svc
 from backend.services import policy_store
 
 router = APIRouter(tags=["system"])
-
-
-class HealthResponse(BaseModel):
-    status: str
-    app: str
-    model_provider: str
-    telegram_provider: str
-    mail_provider: str = "fake"
-    mail_inbound_provider: str = "fake"
-    orchestrator_engine: str = "python"
-    database_connected: bool
 
 
 class WorkspaceSummaryResponse(BaseModel):
@@ -45,28 +33,12 @@ def _initials(name: str, *, ampersand: bool = False) -> str:
     return "".join(w[0] for w in words[:2] if w != "&").upper()
 
 
-@router.get("/health", response_model=HealthResponse)
-async def health() -> HealthResponse:
-    settings = get_settings()
-    db_ok = await check_db_connection()
-    return HealthResponse(
-        status="ok",
-        app=settings.app_name,
-        model_provider=settings.model_provider,
-        telegram_provider=settings.telegram_provider,
-        mail_provider=settings.mail_provider,
-        mail_inbound_provider=settings.mail_inbound_provider,
-        orchestrator_engine=settings.engine,
-        database_connected=db_ok,
-    )
-
-
 @router.get("/workspace", response_model=WorkspaceSummaryResponse)
 async def workspace_summary() -> WorkspaceSummaryResponse:
     async with get_session_factory()() as session:
         ws = await policy_store.get_workspace(session)
         if ws is None:
-            raise HTTPException(503, "Workspace unavailable. Run the Finance database migrations and restart the API.")
+            raise HTTPException(503, "Workspace unavailable. Run the database migrations and restart the API.")
         company, owner, buffer = ws.company_name, ws.owner_name, ws.safety_buffer_sen
         open_count = (await approvals_svc.counts(session))["open"]
         fu_count = await chaser_svc.needs_you_count(session)

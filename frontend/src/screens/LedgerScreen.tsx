@@ -178,7 +178,7 @@ export function LedgerScreen({ refreshKey, focus, search = null, onChanged, onTo
             <div className="ledger-heading">
               <div className="breadcrumb">Books</div>
               <div className="ledger-title-line">
-                <h1 className="screen-title">Ledger</h1>
+                <h1 className="screen-title">Records</h1>
                 {data && (
                   <span className="screen-title-sub">
                     {monthLabel} · <span className="mono-num">{data.counts.all}</span> entr{data.counts.all === 1 ? 'y' : 'ies'}
@@ -252,7 +252,7 @@ export function LedgerScreen({ refreshKey, focus, search = null, onChanged, onTo
           {error && <div className="banner banner-danger">{error}</div>}
 
           <div className="ledger-toolbar">
-            <div className="tabs tabs-flush ledger-tabs" role="tablist" aria-label="Ledger filter">
+            <div className="tabs tabs-flush ledger-tabs" role="tablist" aria-label="Records filter">
               <button type="button" role="tab" aria-selected={filter === 'all'} className={`tab ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>
                 All <span className="tab-count mono-num">{data?.counts.all ?? 0}</span>
                 {filter === 'all' && <TabUnderline layoutId="ledger-tabs" />}
@@ -289,7 +289,7 @@ export function LedgerScreen({ refreshKey, focus, search = null, onChanged, onTo
         </div>
 
         <div className="split-scroll">
-          <div className="table ledger-table" role="table" aria-label="Ledger">
+          <div className="table ledger-table" role="table" aria-label="Records">
         <div className="table-head ledger-row ledger-head" role="row">
           <span role="columnheader">Date &amp; time</span>
           <span role="columnheader">Description</span>
@@ -321,7 +321,7 @@ export function LedgerScreen({ refreshKey, focus, search = null, onChanged, onTo
             <div className="ledger-empty-import">
               <h3>Start with your bank statement</h3>
               <p>
-                Drop a CSV from Maybank, CIMB, Public Bank, RHB or Hong Leong. Finance matches every line to a quotation, bill or
+                Drop a CSV from Maybank, CIMB, Public Bank, RHB or Hong Leong. let jer matches every line to a quotation, bill or
                 receipt and shows what’s missing.
               </p>
               <button type="button" className="btn-primary" onClick={() => fileInput.current?.click()}>

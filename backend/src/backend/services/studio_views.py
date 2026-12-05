@@ -1,6 +1,6 @@
 """Resolve Studio run findings against current invoice and approval state for Mission Control."""
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models import Approval, FollowUp, StudioRun, StudioTask, StudioTaskVersion, Transaction
@@ -18,13 +18,19 @@ async def invoice_holds(session: AsyncSession, workspace_id: int, invoice_ids: s
 
 async def attention(session: AsyncSession, workspace_id: int) -> list[dict]:
     # The newest execution supersedes previous findings, including when it found nothing.
+    latest_ids = (
+        select(func.max(StudioRun.id))
+        .join(StudioTask, StudioTask.id == StudioRun.task_id)
+        .where(StudioTask.workspace_id == workspace_id, StudioRun.outcome.in_(("completed", "incomplete")))
+        .group_by(StudioRun.task_id)
+    )
     query = (
         select(StudioRun, StudioTaskVersion.definition["name"].astext)
-        .join(StudioTask, StudioTask.id == StudioRun.task_id)
-        .join(StudioTaskVersion, and_(StudioTaskVersion.task_id == StudioRun.task_id, StudioTaskVersion.version == StudioRun.version))
-        .where(StudioTask.workspace_id == workspace_id, StudioRun.outcome.in_(("completed", "incomplete")))
-        .distinct(StudioRun.task_id)
-        .order_by(StudioRun.task_id, StudioRun.id.desc())
+        .join(StudioTaskVersion, and_(
+            StudioTaskVersion.task_id == StudioRun.task_id, StudioTaskVersion.version == StudioRun.version,
+        ))
+        .where(StudioRun.id.in_(latest_ids))
+        .order_by(StudioRun.id.desc())
     )
     items = []
     for run, task_name in (await session.execute(query)).all():

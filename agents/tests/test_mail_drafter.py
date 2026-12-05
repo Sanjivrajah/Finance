@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from backend.config import Settings
-from susunai_agents import mail_drafter
+from finance_agents import mail_drafter
 
 
 async def test_draft_reply_respects_instruction_and_language() -> None:

@@ -121,8 +121,8 @@ async def ai_draft_reply(
     session: AsyncSession = Depends(get_session),
     clk: Clock = Depends(get_clock),
 ) -> dict[str, Any]:
-    """Ask Susun AI to draft a contextual reply for this thread."""
-    from susunai_agents import mail_drafter  # lazy: backend never imports agents at load
+    """Ask let jer to draft a contextual reply for this thread."""
+    from finance_agents import mail_drafter  # lazy: backend never imports agents at load
 
     try:
         thread = await inbox_svc.get_thread(session, thread_id, now=clk.now())
@@ -151,8 +151,8 @@ async def ai_draft_new(
     body: ComposeDraftBody,
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
-    """Ask Susun AI to draft a new outbound business email from a short prompt."""
-    from susunai_agents import mail_drafter  # lazy: backend never imports agents at load
+    """Ask let jer to draft a new outbound business email from a short prompt."""
+    from finance_agents import mail_drafter  # lazy: backend never imports agents at load
 
     company = await chaser_svc._company(session, DEFAULT_WORKSPACE_ID)
     owner = await chaser_svc._owner(session, DEFAULT_WORKSPACE_ID)

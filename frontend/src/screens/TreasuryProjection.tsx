@@ -54,7 +54,7 @@ const CATEGORY_LABEL: Record<CommitmentCategory, string> = {
 export function TreasuryProjection(props: Props) {
   const { refreshKey, onChanged, onToast, onScheduled } = props
   const [days, setDays] = useState<Horizon>(30)
-  const [selected, setSelected] = useState<number[] | null>(null) // null = Susun AI's suggested fixes
+  const [selected, setSelected] = useState<number[] | null>(null) // null = let jer's suggested fixes
   const [data, setData] = useState<Runway | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
@@ -122,11 +122,11 @@ export function TreasuryProjection(props: Props) {
         <header className="screen-header">
           <div>
             <div className="breadcrumb">Kopi &amp; Co · Cash</div>
-            <h1 className="screen-title">Treasury</h1>
+            <h1 className="screen-title">Cashflow</h1>
             <p className="screen-sub muted">Cash forecast weighted by how each customer actually pays, not just due dates.</p>
           </div>
           <div className="header-actions tr-header-controls">
-            <div className="segmented tr-mode-toggle" role="group" aria-label="Treasury view mode">
+            <div className="segmented tr-mode-toggle" role="group" aria-label="Cashflow view">
               <button type="button" aria-pressed="false" onClick={props.onSeeActuals}>Treasury balance</button>
               <button type="button" className="active" aria-pressed="true">Projection</button>
             </div>
@@ -147,7 +147,7 @@ export function TreasuryProjection(props: Props) {
           {error && <div className="banner banner-danger">{error}</div>}
       {data && !data.cash_known && (
         <div className="banner banner-warning">
-          Import a bank statement with balances (Add something → Bank statement) so Susun AI knows your cash today.
+          Import a bank statement with balances (Add something → Bank statement) so let jer knows your cash today.
           <button type="button" className="link-btn" onClick={props.onAddSomething}>
             Import a statement
           </button>
@@ -255,11 +255,11 @@ export function TreasuryProjection(props: Props) {
               </p>
               <p className="tr-note-by muted small">
                 {data.explanation.by.startsWith('openai:')
-                  ? `Written by Susun AI (${data.explanation.by.slice(7)}) and checked against the numbers above.`
+                  ? `Written by let jer (${data.explanation.by.slice(7)}) and checked against the numbers above.`
                   : data.explanation.by === 'template (pending)'
-                    ? 'Worked out from your bank lines, invoices and commitments · Susun AI is writing a plain-English note…'
+                    ? 'Worked out from your bank lines, invoices and commitments · let jer is writing a plain-English note…'
                     : data.explanation.by === 'template'
-                    ? 'Worked out by Susun AI from your bank lines, invoices and commitments.'
+                    ? 'Worked out by let jer from your bank lines, invoices and commitments.'
                     : `Worked out from your bank lines, invoices and commitments (${data.explanation.by.replace('template ', '')}).`}
               </p>
               {data.fixes.candidates.length === 0 ? (
@@ -294,7 +294,7 @@ export function TreasuryProjection(props: Props) {
           </div>
 
           <details className="tr-assumptions">
-            <summary>How Susun AI worked this out</summary>
+            <summary>How let jer worked this out</summary>
             <ul>
               {data.assumptions.map((a) => (
                 <li key={a}>{a}</li>

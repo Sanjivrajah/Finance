@@ -250,7 +250,8 @@ def _conv_entry_to_msg(
     )
     if is_out:
         subject, body = _split_conv_email(str(entry.get("text") or ""), fallback_subj)
-        from_name = company if entry.get("who") == "Susun AI" else str(entry.get("who") or company)
+        sender = followups_view.conversation_sender(entry)
+        from_name = company if sender == "let jer" else sender or company
         from_addr = our_addr
         to_addr = str(entry.get("to") or fu.recipient_contact or "")
     else:

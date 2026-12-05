@@ -14,7 +14,7 @@ Finance base `8777bfe` includes OH-14. The source is SusunAI2 at `42699f7660e351
 ## Integration differences
 
 - Finance registers the original brain router in its own FastAPI application. The existing Knowledge screen already uses native fetch and the Vite proxy for every brain request, including multipart uploads and profile updates. Its two screen components already use Finance branding.
-- Finance keeps its Chaser in `finance_agents.chaser`, with existing send-state and locking checks. The pinned agent suites failed collection at their original import path. A small re-export in `susunai_agents/chaser.py` points them at the same implementation Finance calls.
+- Finance keeps its Chaser in `finance_agents.chaser`, with existing send-state and locking checks. The pinned agent suites failed collection at their original import path. A small re-export in `finance_agents/chaser.py` points them at the same implementation Finance calls.
 - Finance initializes an empty workspace. Chrome showed no profile action when the API returned a null profile. The Company knowledge tab now offers **Add company profile** in that state and uses the existing profile editor and PUT endpoint. This is the only new behavior in a source-derived screen.
 - The README and architecture guide identify Knowledge as live. Finance retains its existing provider configuration and test harness. Set `MODEL_PROVIDER=fake`, `EMBEDDING_PROVIDER=fake` and `VOICE_PROVIDER=fake` for a deterministic local run.
 

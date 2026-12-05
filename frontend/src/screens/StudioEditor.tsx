@@ -87,12 +87,12 @@ export function StudioEditor({ task, onApproval, onDone, onCancel }: {
       e.preventDefault()
       void action('Reading instructions…', async () => {
         const result = await interpretTask(instruction)
-        if (!result.definition) { setQuestion(result.clarification ?? 'Add the timing and the work you want Finance to do.'); return }
+        if (!result.definition) { setQuestion(result.clarification ?? 'Add the timing and the work you want Jer to do.'); return }
         change(result.definition)
         setMode('build')
       })
     }}>
-      <label>What should Finance do?<textarea rows={3} value={instruction} placeholder={example} onChange={e => { setInstruction(e.target.value); setQuestion('') }}/></label>
+      <label>What should Jer do?<textarea rows={3} value={instruction} placeholder={example} onChange={e => { setInstruction(e.target.value); setQuestion('') }}/></label>
       <div className="studio-actions"><button type="submit" className="sa-btn sa-btn--primary" disabled={!instruction.trim()}>Review steps <Icon name="arrowRight" size={15}/></button><button type="button" className="link-btn" onClick={() => { setInstruction(example); setQuestion('') }}>Use Monday reminder example</button></div>
       {question && <p className="banner banner-warning" role="status">{question}</p>}
     </form> : <>

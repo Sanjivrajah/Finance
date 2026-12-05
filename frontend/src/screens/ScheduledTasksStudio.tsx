@@ -25,7 +25,6 @@ function TaskDetail({ task, focusRun, refreshKey, navigate, onEdit, onRefresh, o
   const [revision, setRevision] = useState(0)
   const [notice, setNotice] = useState('')
   const key = useRef<string | null>(null)
-  const [expanded, setExpanded] = useState<number | null>(focusRun)
   const history = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let active = true
@@ -35,7 +34,6 @@ function TaskDetail({ task, focusRun, refreshKey, navigate, onEdit, onRefresh, o
     return () => { active = false }
   }, [task.id, refreshKey, revision])
   useEffect(() => {
-    setExpanded(focusRun)
     if (focusRun && runs?.some(r => r.id === focusRun)) {
       history.current?.querySelector('#studio-run-' + focusRun)?.scrollIntoView({ block: 'nearest' })
     }
@@ -105,12 +103,12 @@ function TaskDetail({ task, focusRun, refreshKey, navigate, onEdit, onRefresh, o
       {runs?.length === 0 && <p className="studio-secondary">Each run will appear here with its results and approvals.</p>}
       {runs && focusRun && !runs.some(r => r.id === focusRun) && <p className="studio-secondary">This run is unavailable in the current history.</p>}
       {runs?.map(run => <div className="studio-run" id={'studio-run-' + run.id} key={run.id}>
-        <button type="button" className="studio-run-title" aria-expanded={expanded === run.id} onClick={() => {
-          const next = expanded === run.id ? null : run.id
-          setExpanded(next); navigate(task.id, next)
-        }}><Icon name={expanded === run.id ? 'chevronDown' : 'chevronRight'} size={16}/><span><strong>{localDate(run.scheduled_at, run.timezone)}</strong>
+        <button type="button" className="studio-run-title" aria-expanded={focusRun === run.id} onClick={() => {
+          const next = focusRun === run.id ? null : run.id
+          navigate(task.id, next)
+        }}><Icon name={focusRun === run.id ? 'chevronDown' : 'chevronRight'} size={16}/><span><strong>{localDate(run.scheduled_at, run.timezone)}</strong>
           <small>{run.timezone} · {run.trigger.replaceAll('_', ' ')} · v{run.version} · <span className="mono-id">Run {run.id}</span></small></span><span className="studio-chip">{run.outcome}</span></button>
-        {expanded === run.id && <div className="studio-run-body">
+        {focusRun === run.id && <div className="studio-run-body">
           {(run.error || run.result?.error) && <p role="alert" className="banner banner-danger">{run.error || run.result?.error}</p>}
           {(run.reason || run.result?.reason) && <p>{run.reason || run.result?.reason}</p>}
           {run.result?.steps && <StudioResults result={run.result} onApproval={onApproval} holds={run.id === runs.find(r => r.result?.findings?.length)?.id ? {

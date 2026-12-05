@@ -45,7 +45,7 @@ async def check_http(url: str) -> None:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Check the Finance MCP greeting.")
+    parser = argparse.ArgumentParser(description="Check the let jer MCP greeting.")
     parser.add_argument("--url", help="Test a Streamable HTTP endpoint instead of the local plugin.")
     args = parser.parse_args()
     if args.url:
@@ -56,4 +56,4 @@ if __name__ == "__main__":
             plugin = Path(directory) / "finance"
             copytree(source, plugin, ignore=ignore_patterns(".venv", "__pycache__"))
             asyncio.run(smoke_test(plugin))
-    print("Finance MCP returned: Hi Chuan Zhe!")
+    print("let jer MCP returned: Hi Chuan Zhe!")

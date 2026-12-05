@@ -34,6 +34,7 @@ interface Props {
   onSeeForecast: () => void
   onSeeLedger: () => void
   onOpenStudio: (taskId: number, runId: number) => void
+  onReset?: () => void
 }
 
 const KIND_ICON: Record<NeedsYouItem['kind'], IconName> = {
@@ -93,7 +94,7 @@ export function MissionControl(props: Props) {
         setData(d)
         setError(null)
       })
-      .catch((err: unknown) => !cancelled && setError(err instanceof Error ? err.message : 'Could not load Mission Control'))
+      .catch((err: unknown) => !cancelled && setError(err instanceof Error ? err.message : 'Could not load Overview'))
     return () => {
       cancelled = true
     }
@@ -158,7 +159,7 @@ export function MissionControl(props: Props) {
           </div>
         </header>
 
-        <nav className="tabs tabs-flush" role="tablist" aria-label="Mission Control views">
+        <nav className="tabs tabs-flush" role="tablist" aria-label="Overview views">
           <button
             type="button"
             role="tab"
@@ -345,6 +346,12 @@ export function MissionControl(props: Props) {
 
           <HowItWorks refreshKey={refreshKey} />
 
+          {props.onReset && <section className="mc-reset">
+            <span>Demo data: reset Kopi &amp; Co to the seeded state (removes anything you captured).</span>
+            <button type="button" className="link-btn muted-link" onClick={props.onReset}>
+              <Icon name="refresh" size={12} /> Reset demo data
+            </button>
+          </section>}
         </>
       )}
 

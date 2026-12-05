@@ -1,6 +1,6 @@
 import pytest
 
-from susunai_agents.studio_authoring import interpret
+from finance_agents.studio_authoring import interpret
 
 
 @pytest.mark.parametrize("instruction", [

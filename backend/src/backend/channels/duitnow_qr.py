@@ -416,7 +416,7 @@ def encode_qr_matrix(text: str) -> list[list[bool]]:
 
 
 # --------------------------------------------------------------------------------------
-# Pure-Python PNG writer (RGB 8-bit, SusunAI Ink on Paper)
+# Pure-Python PNG writer (RGB 8-bit, let jer Ink on Paper)
 # --------------------------------------------------------------------------------------
 
 
@@ -429,7 +429,7 @@ def render_qr_png(matrix: list[list[bool]], *, scale: int = 6, border: int = 4) 
     """Render a boolean QR matrix to a valid, compact RGB PNG."""
     n = len(matrix)
     dim = (n + 2 * border) * scale
-    dark_px = bytes((14, 16, 32))  # SusunAI Ink (#0E1020) — high contrast for every QR scanner
+    dark_px = bytes((14, 16, 32))  # let jer Ink (#0E1020) — high contrast for every QR scanner
     light_px = bytes((255, 255, 255))
 
     white_row = b"\x00" + light_px * dim

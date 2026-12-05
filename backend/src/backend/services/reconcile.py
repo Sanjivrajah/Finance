@@ -1,6 +1,6 @@
 """Database side of reconciliation: views for the matcher, linking, 3-way artifacts and ``proof_links``.
 
-The Auditor agent (``susunai_agents.auditor``) decides *what* to do and writes the audit steps; this
+The Auditor agent (``finance_agents.auditor``) decides *what* to do and writes the audit steps; this
 module owns *how* rows are read and linked so the Ledger API, seed and tests share one implementation.
 """
 

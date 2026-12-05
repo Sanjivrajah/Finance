@@ -10,7 +10,7 @@ async function liveInvoiceRequest<T>(path: string, init?: RequestInit): Promise<
   try {
     const response = await fetch(path, init)
     if (!response.headers.get('content-type')?.includes('application/json')) {
-      throw new ApiError(503, 'Start the local Finance API to use invoices.')
+      throw new ApiError(503, 'Start the local let jer API to use invoices.')
     }
     const data = await response.json()
     if (!response.ok) {
@@ -20,7 +20,7 @@ async function liveInvoiceRequest<T>(path: string, init?: RequestInit): Promise<
     return data
   } catch (error) {
     if (error instanceof ApiError) throw error
-    throw new ApiError(503, 'Could not reach the local Finance API.')
+    throw new ApiError(503, 'Could not reach the local let jer API.')
   }
 }
 
