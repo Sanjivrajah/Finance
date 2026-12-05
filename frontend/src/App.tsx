@@ -63,7 +63,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   {
     key: 'mission-control',
-    label: 'Mission Control',
+    label: 'Overview',
     icon: 'navMission',
     slice: 'Slice 3',
     summary: 'Morning briefing, the cash Heads up, Needs you queue, and the live Agent activity feed.',
@@ -85,14 +85,14 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     key: 'ledger',
-    label: 'Ledger',
+    label: 'Records',
     icon: 'navLedger',
     slice: 'Slice 2',
     summary: 'Bank CSV upload, 3-way Proof check (Quotation ↔ Invoice ↔ Bank slip), and accountant export.',
   },
   {
     key: 'treasury',
-    label: 'Treasury',
+    label: 'Cashflow',
     icon: 'navTreasury',
     slice: 'Slice 4',
     summary: '14/30/60-day cash runway, safety buffer line, commitment markers, and the With-fixes simulator.',
@@ -104,7 +104,7 @@ const NAV_ITEMS: NavItem[] = [
     slice: 'Slice 6',
     summary: 'What Finance has learned from your decisions — confirm, edit or forget it.',
   },
-  { key: 'audit-policy', label: 'Audit & Policy', icon: 'navAudit', slice: 'Slice 1', summary: '' },
+  { key: 'audit-policy', label: 'Audit & History', icon: 'navAudit', slice: 'Slice 1', summary: '' },
 ]
 
 // Live SSE events that change what the screens show.
