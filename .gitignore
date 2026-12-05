@@ -42,3 +42,6 @@ uploads/
 
 
 *.tsbuildinfo
+
+# Workspace-specific Ask Jer MCP endpoint, generated before local installation
+/plugins/ask-jer/mcp.json
