@@ -4,7 +4,7 @@
 
 ## Project status
 
-This repository starts with documentation. The first implementation milestone is a local Postgres database, a working API health check, and a React shell. Update this README with setup and demo commands as each milestone becomes runnable.
+The local scaffold runs Postgres, the FastAPI health endpoint, and a React shell that checks both services.
 
 ## Build roadmap
 
@@ -25,7 +25,39 @@ Track email, ledger editing, UI refinements, and runtime configuration as separa
 
 ## Local development
 
-The planned stack is Docker Compose and Postgres for local data, Python 3.12+ with `uv` for the FastAPI backend and agents, and Node.js with npm for the React/Vite frontend. Use synthetic demo data and fake providers for local verification without API keys. The scaffold milestone will add the exact commands to install, run, and test the app.
+Install Docker with the Compose plugin, Python 3.12+, `uv`, and Node.js 22.12 or newer. Run the following commands from the repository root.
+
+Start the database and install the Python packages.
+
+```bash
+docker compose -f deploy/docker-compose.yml up -d --wait
+uv sync --locked --all-packages
+(cd backend && uv run alembic upgrade head)
+```
+
+In one terminal, start the API on port 8000.
+
+```bash
+(cd backend && uv run uvicorn backend.app:app --reload)
+```
+
+In a second terminal, start the web app on port 5173.
+
+```bash
+(cd frontend && npm ci && npm run dev)
+```
+
+Open [the web app](http://localhost:5173). Under **Local services**, both API and Postgres should show **Connected**. The [health endpoint](http://localhost:8000/api/health) returns HTTP 503 with a database status of `unavailable` if Postgres cannot be reached.
+
+The default database is the local Compose service. To use another database, export `DATABASE_URL` before running the API and Alembic. Use `backend/.env.example` as a reference for the connection format.
+
+### Verification
+
+```bash
+(cd backend && uv run pytest)
+(cd agents && uv run pytest)
+(cd frontend && npm run lint && npm run build)
+```
 
 ## Contributing
 

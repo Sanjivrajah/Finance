@@ -1,0 +1,5 @@
+[tool.uv.workspace]
+members = ["backend", "agents"]
+
+[tool.uv.sources]
+finance-backend = { workspace = true }
