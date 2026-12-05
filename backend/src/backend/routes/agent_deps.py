@@ -52,7 +52,7 @@ def get_chaser() -> Any:
 
 def get_voice_cfo() -> Any:
     """The Voice CFO (Slice 5): runs the voice model's tools on the same services the screens use."""
-    from susunai_agents.voice_cfo import VoiceCFO
+    from finance_agents.voice_cfo import VoiceCFO
 
     return VoiceCFO.from_settings()
 

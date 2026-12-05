@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [project.entry-points."finance.voice"]
-invoice = "susunai_agents.voice_cfo:VoiceCFO"
+invoice = "finance_agents.voice_cfo:VoiceCFO"
 
 [build-system]
 requires = ["uv_build>=0.11,<0.14"]
