@@ -394,12 +394,20 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
         const res = await simulateInboundEmail('supplier_invoice')
         onToast(`Incoming supplier invoice captured (${res.captured_records.join(', ') || 'filed'})`)
       } else {
-        const target = list?.threads.find((t) => t.follow_up_id != null && t.follow_up_tab === 'ar_overdue')
+        const { threads } = await fetchInboxThreads()
+        const target = threads.find((thread) =>
+          thread.follow_up_id != null
+          && thread.follow_up_tab === 'ar_overdue'
+          && thread.follow_up_status !== 'paid'
+          && thread.follow_up_status !== 'resolved',
+        )
         if (!target?.follow_up_id) {
           onToast('No open customer follow-up to simulate a reply on.')
           return
         }
-        await simulateEmailReply(target.follow_up_id, `Hi team, we will transfer payment for ${target.invoice_ref ?? 'our invoice'} by Friday.`)
+        await simulateEmailReply(target.follow_up_id, `Hi team, we will pay ${target.invoice_ref ?? 'our invoice'} by Friday.`)
+        setTab('all')
+        setSearch('')
         setSelectedId(target.id)
         onToast(`Simulated reply from ${target.peer_name} · AI reply draft ready`)
       }
