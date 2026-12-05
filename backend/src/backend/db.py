@@ -1,6 +1,11 @@
 import os
 
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.orm import DeclarativeBase
+
+
+class Base(DeclarativeBase):
+    """Shared declarative base for Finance models."""
 
 
 def create_database_engine() -> AsyncEngine:
