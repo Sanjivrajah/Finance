@@ -108,17 +108,19 @@ export function KnowledgeScreen({ refreshKey, focus, onChanged, onToast, onOpenA
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([fetchKnowledge(), fetchMemories({ status: 'active' })])
-      .then(([docs, mems]) => {
-        if (cancelled) return
-        setDocCount(docs.counts.active)
-        setMemoryCount(mems.counts.active)
-      })
-      .catch(() => undefined)
+    const load =
+      view === 'memories'
+        ? fetchKnowledge().then((docs) => {
+            if (!cancelled) setDocCount(docs.counts.active)
+          })
+        : fetchMemories({ status: 'active' }).then((mems) => {
+            if (!cancelled) setMemoryCount(mems.counts.active)
+          })
+    load.catch(() => undefined)
     return () => {
       cancelled = true
     }
-  }, [refreshKey])
+  }, [refreshKey, view])
 
   const meta = VIEWS.find((v) => v.key === view)!
   const start = (kind: 'teach' | 'new' | 'upload') => setAction({ kind, nonce: Date.now() })

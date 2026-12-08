@@ -7,6 +7,7 @@ from typing import Literal
 from asyncpg import PostgresError
 from fastapi import Depends, FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -79,12 +80,26 @@ async def health(response: Response) -> Health:
                   orchestrator_engine=cfg.engine, database_connected=ready)
 
 
+class _NonStreamGZipMiddleware:
+    """Compress JSON/API payloads while leaving SSE streams unbuffered."""
+
+    def __init__(self, app, minimum_size: int = 1000) -> None:
+        self.app = app
+        self.gzip = GZipMiddleware(app, minimum_size=minimum_size)
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] == "http" and scope.get("path", "").endswith(("/events/stream", "/invoices/events")):
+            return await self.app(scope, receive, send)
+        return await self.gzip(scope, receive, send)
+
+
 def create_app() -> FastAPI:
     application = FastAPI(title="let jer API", lifespan=lifespan)
     application.add_api_route(
         "/api/health", health, methods=["GET"],
         responses={503: {"model": Health, "description": "Database unavailable"}},
     )
+    application.add_middleware(_NonStreamGZipMiddleware, minimum_size=1000)
     application.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origin_list,
                                allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 

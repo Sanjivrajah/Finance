@@ -20,9 +20,10 @@ async def stream_events(request: Request) -> EventSourceResponse:
     async def generator() -> AsyncIterator[dict[str, str]]:
         queue = event_bus.subscribe()
         try:
-            for item in event_bus.recent(limit=20):
-                if not await stream_session_active(request):
-                    return
+            recent = event_bus.recent(limit=20)
+            if recent and not await stream_session_active(request):
+                return
+            for item in recent:
                 yield {
                     "id": str(item.id),
                     "event": item.type,
@@ -46,4 +47,4 @@ async def stream_events(request: Request) -> EventSourceResponse:
         finally:
             event_bus.unsubscribe(queue)
 
-    return EventSourceResponse(generator())
+    return EventSourceResponse(generator(), headers={"X-Accel-Buffering": "no"})

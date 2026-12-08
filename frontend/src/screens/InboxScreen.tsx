@@ -1,5 +1,5 @@
 import { SentInvoiceEmails } from './InvoiceActivity.tsx'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   aiDraftNewEmail,
   aiDraftThreadReply,
@@ -93,12 +93,21 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
   const [tab, setTab] = useState<InboxTab>('all')
   const [composingInvoice, setComposingInvoice] = useState(false)
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [loadedList, setLoadedList] = useState<{ response: InboxListResponse; refreshKey: number } | null>(null)
   const list = loadedList?.response
   const [mailStatus, setMailStatus] = useState<MailStatus | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [detail, setDetail] = useState<InboxThreadDetail | null>(null)
   const [composing, setComposing] = useState(false)
+  const composingRef = useRef(composing)
+  useEffect(() => {
+    composingRef.current = composing
+  }, [composing])
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search), 250)
+    return () => window.clearTimeout(timer)
+  }, [search])
   const [polling, setPolling] = useState(false)
   const [simMenuOpen, setSimMenuOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -139,12 +148,12 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
 
   useEffect(() => {
     let cancelled = false
-    fetchInboxThreads(tab, search)
+    fetchInboxThreads(tab, debouncedSearch)
       .then((res) => {
         if (cancelled) return
         setLoadedList({ response: res, refreshKey })
         setError(null)
-        if (!composing) {
+        if (!composingRef.current) {
           setSelectedId((cur) => (cur && res.threads.some((t) => t.id === cur) ? cur : res.threads[0]?.id ?? null))
         }
       })
@@ -152,7 +161,7 @@ export function InboxScreen({ refreshKey, onChanged, onToast, onScheduled, onOpe
     return () => {
       cancelled = true
     }
-  }, [tab, search, refreshKey, composing])
+  }, [tab, debouncedSearch, refreshKey])
 
   const activeThreadId = loadedList?.refreshKey === refreshKey && list?.threads.some((thread) => thread.id === selectedId)
     ? selectedId

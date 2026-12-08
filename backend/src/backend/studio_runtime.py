@@ -19,7 +19,8 @@ async def _worker() -> None:
             nonlocal worked
             async with get_session_factory()() as session:
                 did_work = await studio.tick(session)
-                await commit_and_publish(session)
+                if did_work:
+                    await commit_and_publish(session)
                 worked = worked or did_work
 
         try:

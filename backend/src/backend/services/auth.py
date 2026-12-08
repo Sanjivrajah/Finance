@@ -38,6 +38,7 @@ async def session_workspace(token: str | None) -> int | None:
     if not token or len(token) != 43:
         return None
     async with get_database_engine().connect() as conn:
+        conn = await conn.execution_options(isolation_level="AUTOCOMMIT")
         return await conn.scalar(text("""
             SELECT a.workspace_id FROM finance_auth.sessions s JOIN finance_auth.accounts a USING (user_id)
             WHERE s.digest=:digest AND s.expires_at > now()

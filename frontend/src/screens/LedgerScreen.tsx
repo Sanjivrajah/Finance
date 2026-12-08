@@ -79,7 +79,6 @@ export function LedgerScreen({ refreshKey, focus, search = null, onChanged, onTo
         if (cancelled) return
         setData(res)
         setError(null)
-        if (month === null) setMonth(res.month)
       })
       .catch((err: unknown) => !cancelled && setError(err instanceof Error ? err.message : 'Could not load the ledger'))
     return () => {

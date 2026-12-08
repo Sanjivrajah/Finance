@@ -74,7 +74,11 @@ async def invoice_events(request: Request):
         finally:
             event_bus.unsubscribe(queue)
 
-    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 async def run_invoice_delivery() -> None:
@@ -87,7 +91,7 @@ async def run_invoice_delivery() -> None:
             await run_for_workspaces(tick)
         except (SQLAlchemyError, OSError):
             logging.getLogger(__name__).exception("Invoice delivery tick failed")
-        await asyncio.sleep(1)
+        await asyncio.sleep(5)
 
 
 @asynccontextmanager

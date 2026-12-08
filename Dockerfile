@@ -19,4 +19,4 @@ RUN useradd --uid 10001 --user-group --no-create-home finance \
     && install -d -o finance -g finance /app/uploads
 USER finance
 EXPOSE 8000
-CMD ["uvicorn", "backend.app:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "backend.app:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "65", "--proxy-headers", "--forwarded-allow-ips=*"]

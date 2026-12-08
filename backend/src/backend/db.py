@@ -20,12 +20,15 @@ _session_factory: async_sessionmaker[AsyncSession] | None = None
 
 def create_database_engine() -> AsyncEngine:
     settings = get_settings()
+    connect_args = {"timeout": 10, "statement_cache_size": 0, "prepared_statement_cache_size": 0}
     if settings.db_null_pool:
-        return create_async_engine(settings.database_url, poolclass=NullPool, connect_args={"timeout": 2})
+        return create_async_engine(settings.database_url, poolclass=NullPool, connect_args=connect_args)
     return create_async_engine(
         settings.database_url,
-        pool_pre_ping=True,
-        connect_args={"timeout": 2},
+        pool_size=10,
+        max_overflow=10,
+        pool_recycle=300,
+        connect_args=connect_args,
     )
 
 
@@ -84,6 +87,7 @@ async def run_for_workspaces(callback: Callable[[], Awaitable[object]]) -> None:
 def scope_transaction(session, transaction, connection):
     workspace = scoped_workspace()
     if workspace is not None and not transaction.nested:
-        connection.exec_driver_sql("SET LOCAL ROLE let_jer_workspace")
-        connection.execute(text("SELECT set_config('app.workspace_id', :workspace, true)"),
-                           {"workspace": str(workspace)})
+        connection.execute(
+            text("SELECT set_config('role', 'let_jer_workspace', true), set_config('app.workspace_id', :workspace, true)"),
+            {"workspace": str(workspace)},
+        )

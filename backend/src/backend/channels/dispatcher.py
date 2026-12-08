@@ -21,7 +21,7 @@ from backend.services import chaser as chaser_svc
 
 log = logging.getLogger("finance.chaser")
 
-TICK_SECONDS = 1.0
+TICK_SECONDS = 5.0
 
 
 async def tick() -> list[int]:
