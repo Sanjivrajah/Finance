@@ -1299,7 +1299,38 @@ export const deleteCommitment = (id: number) =>
 
 export type OverviewTotals = Omit<DashboardFinances, 'cash_on_hand_sen' | 'cash_subline'>
 export const fetchOverviewTotals = () => request<OverviewTotals>('/api/dashboard/totals')
-export const fetchDashboard = () => request<DashboardSummary>('/api/dashboard/summary')
+
+const DASHBOARD_CACHE_TTL_MS = 15_000
+let cachedDashboard: { data: DashboardSummary; at: number } | null = null
+let dashboardInFlight: Promise<DashboardSummary> | null = null
+
+export function peekDashboardCache(): DashboardSummary | null {
+  return cachedDashboard?.data ?? null
+}
+
+export function invalidateDashboardCache(): void {
+  cachedDashboard = null
+}
+
+export function fetchDashboard(opts: { force?: boolean } = {}): Promise<DashboardSummary> {
+  if (!opts.force && cachedDashboard && Date.now() - cachedDashboard.at < DASHBOARD_CACHE_TTL_MS) {
+    return Promise.resolve(cachedDashboard.data)
+  }
+  if (!opts.force && dashboardInFlight) {
+    return dashboardInFlight
+  }
+  const pending = request<DashboardSummary>('/api/dashboard/summary')
+    .then((data) => {
+      cachedDashboard = { data, at: Date.now() }
+      return data
+    })
+    .finally(() => {
+      if (dashboardInFlight === pending) dashboardInFlight = null
+    })
+  dashboardInFlight = pending
+  return pending
+}
+
 export const fetchActivity = (limit = 60) => request<{ items: ActivityItem[] }>(`/api/dashboard/activity?limit=${limit}`)
 
 // ---------------------------------------------------------------- Slice 6c · Finance controller graphs

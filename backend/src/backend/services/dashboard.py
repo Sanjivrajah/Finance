@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.tenancy import current_workspace
 from backend.core import clock
+from backend.core.cache import dashboard_cache
 from backend.models import Approval, AuditEvent, BankLine, FollowUp, Transaction
 from backend.services import chaser as c
 from backend.services import policy_store, treasury
@@ -128,11 +129,12 @@ async def activity(session: AsyncSession, *, limit: int = 40, workspace_id: int 
     return [activity_view(ev) for ev in (await session.execute(stmt)).scalars()]
 
 
-async def overview_totals(session: AsyncSession, *, now: datetime, workspace_id: int | None = None) -> dict[str, Any]:
-    workspace_id = current_workspace() if workspace_id is None else workspace_id
+async def _overview_totals_row(session: AsyncSession, *, now: datetime, workspace_id: int) -> dict[str, Any]:
     today = c.kl_date(now)
     incoming = Transaction.direction == "in"
     outgoing = Transaction.direction == "out"
+    ar_open = (FollowUp.tab == "ar_overdue") & FollowUp.status.in_(c.OPEN_STATUSES)
+    needs_fu = FollowUp.status.in_(("needs_ok", "over_month"))
     posted = select(
         func.coalesce(func.sum(Transaction.amount_sen).filter(incoming), 0).label("money_in_sen"),
         func.count().filter(incoming).label("money_in_count"),
@@ -143,27 +145,55 @@ async def overview_totals(session: AsyncSession, *, now: datetime, workspace_id:
         Transaction.approval_status.in_(("auto_posted", "approved")), Transaction.date >= today.replace(day=1),
     ).subquery()
     overdue = select(
-        func.coalesce(func.sum(FollowUp.amount_sen), 0).label("owed_sen"),
-        func.count().label("owed_count"),
+        func.coalesce(func.sum(FollowUp.amount_sen).filter(ar_open), 0).label("owed_sen"),
+        func.count().filter(ar_open).label("owed_count"),
+        func.count().filter(needs_fu).label("follow_ups_needing_you"),
     ).where(
-        FollowUp.workspace_id == workspace_id, FollowUp.tab == "ar_overdue", FollowUp.status.in_(c.OPEN_STATUSES),
+        FollowUp.workspace_id == workspace_id,
     ).subquery()
     row = (await session.execute(select(posted, overdue).select_from(posted.join(overdue, true())))).mappings().one()
     return {"month_label": today.strftime("%b"), **{key: int(value) for key, value in row.items()}}
 
 
+async def overview_totals(session: AsyncSession, *, now: datetime, workspace_id: int | None = None) -> dict[str, Any]:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
+    cache_key = f"totals:{c.kl_date(now).isoformat()}"
+    cached = dashboard_cache.get(workspace_id, cache_key)
+    if cached is not None:
+        return cached
+    row = await _overview_totals_row(session, now=now, workspace_id=workspace_id)
+    row.pop("follow_ups_needing_you", None)
+    dashboard_cache.set(workspace_id, cache_key, row)
+    return row
+
+
 async def summary(session: AsyncSession, *, now: datetime | None = None, workspace_id: int | None = None) -> dict[str, Any]:
     workspace_id = current_workspace() if workspace_id is None else workspace_id
     now = now or clock.now()
+    local = now.astimezone(c.KL)
+    cache_key = f"summary:{local:%Y-%m-%d:%H}"
+    cached = dashboard_cache.get(workspace_id, cache_key)
+    if cached is not None:
+        return cached
     ws = await policy_store.get_workspace(session, workspace_id)
     since = now - timedelta(days=WINDOW_DAYS)
 
-    # ---- handled for you: what let jer finished without a decision from you
-    approvals = list(
-        (await session.execute(select(Approval).where(Approval.workspace_id == workspace_id, Approval.created_at >= since))).scalars()
-    )
-    auto = [a for a in approvals if a.status == "auto_posted"]
-    yours = [a for a in approvals if a.status != "auto_posted"]
+    # ---- single combined approvals query covering: 30-day handled rate, open "needs you", and "caught & protected"
+    approval_rows = (
+        await session.execute(
+            select(Approval, Transaction, FollowUp, (Approval.created_at >= since).label("is_recent"))
+            .outerjoin(Transaction, Approval.transaction_id == Transaction.id)
+            .outerjoin(FollowUp, Approval.follow_up_id == FollowUp.id)
+            .where(
+                Approval.workspace_id == workspace_id,
+                or_(Approval.created_at >= since, Approval.status.in_(("pending", "blocked"))),
+            )
+            .order_by(Approval.status.desc(), Approval.created_at.desc(), Approval.id.desc())  # "pending" < "blocked"
+        )
+    ).all()
+
+    auto = [a for a, _, _, is_recent in approval_rows if is_recent and a.status == "auto_posted"]
+    yours = [a for a, _, _, is_recent in approval_rows if is_recent and a.status != "auto_posted"]
     bank_records = list(
         (
             await session.execute(
@@ -200,38 +230,27 @@ async def summary(session: AsyncSession, *, now: datetime | None = None, workspa
     bars = [{"date": (today - timedelta(days=i)).isoformat(), "handled": by_day.get(today - timedelta(days=i), 0)} for i in range(BAR_DAYS - 1, -1, -1)]
     overnight = sum(1 for t in handled_times if t is not None and t >= now - timedelta(hours=24))
 
-    totals = await overview_totals(session, now=now, workspace_id=workspace_id)
+    totals_full = await _overview_totals_row(session, now=now, workspace_id=workspace_id)
+    follow_ups_needing_you = totals_full.pop("follow_ups_needing_you")
+    totals = totals_full
     owed, owed_count = totals["owed_sen"], totals["owed_count"]
 
     # ---- needs you
-    open_rows = (
-        await session.execute(
-            select(Approval, Transaction, FollowUp)
-            .outerjoin(Transaction, Approval.transaction_id == Transaction.id)
-            .outerjoin(FollowUp, Approval.follow_up_id == FollowUp.id)
-            .where(Approval.workspace_id == workspace_id, Approval.status.in_(("pending", "blocked")))
-            .order_by(Approval.status.desc(), Approval.created_at.desc(), Approval.id.desc())  # "pending" < "blocked"
-        )
-    ).all()
+    open_rows = [(a, t, f) for a, t, f, _ in approval_rows if a.status in ("pending", "blocked")]
     blocked_first = sorted(open_rows, key=lambda r: (0 if r[0].status == "blocked" else 1))
     needs = [needs_item(a, t, f, now) for a, t, f in blocked_first]
 
     # ---- caught & protected (agentic impact)
-    caught_rows = (
-        await session.execute(
-            select(Approval, Transaction)
-            .outerjoin(Transaction, Approval.transaction_id == Transaction.id)
-            .where(
-                Approval.workspace_id == workspace_id,
-                or_(Approval.created_at >= since, Approval.status == "blocked"),
-                or_(
-                    Approval.tier == "red",
-                    Approval.status == "blocked",
-                    Approval.action_type.in_(("confirm_duplicate", "pick_amount", "request_credit_note")),
-                ),
-            )
+    caught_rows = [
+        (a, t)
+        for a, t, _, is_recent in approval_rows
+        if (is_recent or a.status == "blocked")
+        and (
+            a.tier == "red"
+            or a.status == "blocked"
+            or a.action_type in ("confirm_duplicate", "pick_amount", "request_credit_note")
         )
-    ).all()
+    ]
     caught_count = len(caught_rows)
     caught_protected_sen = sum(
         int((a.payload_json or {}).get("amount_sen") or 0) or (t.amount_sen if t else 0)
@@ -239,24 +258,27 @@ async def summary(session: AsyncSession, *, now: datetime | None = None, workspa
     )
 
     hu = await treasury.heads_up(session, now=now, workspace_id=workspace_id)
-    local = now.astimezone(c.KL)
 
     day_ago = now - timedelta(hours=24)
-    activity_count = int(
-        (
-            await session.execute(
-                select(func.count()).select_from(AuditEvent).where(
-                    AuditEvent.workspace_id == workspace_id, AuditEvent.created_at >= day_ago, NOT_A_TRANSCRIPT_LINE
-                )
+    activity_rows = (
+        await session.execute(
+            select(
+                AuditEvent,
+                func.count().filter(AuditEvent.created_at >= day_ago).over().label("recent_count"),
             )
-        ).scalar_one()
-    )
+            .where(AuditEvent.workspace_id == workspace_id, NOT_A_TRANSCRIPT_LINE)
+            .order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc())
+            .limit(12)
+        )
+    ).all()
+    activity_items = [activity_view(ev) for ev, _ in activity_rows]
+    activity_count = int(activity_rows[0][1]) if activity_rows else 0
     n_need = len(needs)
     headline = (
         f"Your finance team handled {overnight} thing{'s' if overnight != 1 else ''} since yesterday. "
         + (f"Only {n_need} need{'s' if n_need == 1 else ''} you." if n_need else "Nothing needs you.")
     )
-    return {
+    result = {
         "date_label": f"{local:%A}, {local.day} {local:%B}",
         "greeting": f"{greeting(now)}, {ws.owner_name if ws else 'Chuan Zhe'}.",
         "headline": headline,
@@ -308,9 +330,11 @@ async def summary(session: AsyncSession, *, now: datetime | None = None, workspa
         },
         "needs_you": needs[:5],
         "needs_you_total": n_need,
-        "follow_ups_needing_you": await c.needs_you_count(session, workspace_id),
-        "activity": await activity(session, limit=12, workspace_id=workspace_id),
+        "follow_ups_needing_you": follow_ups_needing_you,
+        "activity": activity_items,
         "activity_count": activity_count,
         # Slice 4: the Treasury Sentinel's 30-day runway (deterministic numbers; see services/treasury.py)
         "heads_up": {**hu, "owed_sen": owed},
     }
+    dashboard_cache.set(workspace_id, cache_key, result)
+    return result

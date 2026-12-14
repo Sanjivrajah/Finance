@@ -28,12 +28,12 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.tenancy import current_workspace
 from backend.core import clock
-from backend.models import AuditEvent, BankLine, Commitment, Document, FollowUp, Transaction
+from backend.models import Approval, AuditEvent, BankLine, Commitment, Document, FollowUp, Transaction
 from backend.services import chaser as c
 from backend.services import policy_store
 from backend.services.audit import queue_event, record_step
@@ -316,14 +316,35 @@ def _accounts_label(accounts: list[Account]) -> str:
     return " + ".join(names) if len(names) > 1 else accounts[0].label
 
 
-async def load_cash(session: AsyncSession, today: date, workspace_id: int | None = None) -> CashPosition:
-    workspace_id = current_workspace() if workspace_id is None else workspace_id
+async def _load_bank_rows(
+    session: AsyncSession, today: date, workspace_id: int
+) -> list[tuple[BankLine, str | None]]:
     stmt = (
-        select(BankLine)
+        select(BankLine, Transaction.type)
+        .outerjoin(Transaction, BankLine.matched_transaction_id == Transaction.id)
         .where(BankLine.workspace_id == workspace_id, BankLine.date <= today)
         .order_by(BankLine.date, BankLine.time.nulls_first(), BankLine.id)
     )
-    lines = list((await session.execute(stmt)).scalars())
+    return [(line, tx_type) for line, tx_type in (await session.execute(stmt)).all()]
+
+
+async def load_cash(
+    session: AsyncSession,
+    today: date,
+    workspace_id: int | None = None,
+    *,
+    bank_rows: list[tuple[BankLine, str | None]] | None = None,
+) -> CashPosition:
+    workspace_id = current_workspace() if workspace_id is None else workspace_id
+    if bank_rows is None:
+        stmt = (
+            select(BankLine)
+            .where(BankLine.workspace_id == workspace_id, BankLine.date <= today)
+            .order_by(BankLine.date, BankLine.time.nulls_first(), BankLine.id)
+        )
+        lines = list((await session.execute(stmt)).scalars())
+    else:
+        lines = [line for line, _ in bank_rows]
     accounts, totals, known, as_of = _compute_bank_accounts(lines)
     if not known:
         return CashPosition(cash_sen=0, as_of=as_of, accounts=[], eod={}, known=False)
@@ -344,14 +365,19 @@ async def load_received(
     """Customer invoices you marked as paid after the statement's last line, with no bank line yet: you saw the
     money, the statement doesn't show it yet. Once the bank line is imported the Auditor matches it instead."""
     workspace_id = current_workspace() if workspace_id is None else workspace_id
-    paid_in_bank = select(BankLine.matched_transaction_id).where(BankLine.matched_transaction_id.is_not(None))
+    paid_in_bank = exists(
+        select(1).where(
+            BankLine.workspace_id == workspace_id,
+            BankLine.matched_transaction_id == Transaction.id,
+        )
+    )
     stmt = select(Transaction).where(
         Transaction.workspace_id == workspace_id,
         Transaction.type == "invoice",
         Transaction.direction == "in",
         Transaction.paid_at.is_not(None),
         Transaction.approval_status.notin_(("rejected", "merged")),
-        Transaction.id.notin_(paid_in_bank),
+        ~paid_in_bank,
     )
     out: list[dict[str, Any]] = []
     for txn in (await session.execute(stmt.order_by(Transaction.paid_at))).scalars():
@@ -373,31 +399,49 @@ def _channel(description: str) -> str:
     return "Transfers"
 
 
-async def load_sales(session: AsyncSession, today: date, workspace_id: int | None = None) -> SalesRate:
+async def load_sales(
+    session: AsyncSession,
+    today: date,
+    workspace_id: int | None = None,
+    *,
+    bank_rows: list[tuple[BankLine, str | None]] | None = None,
+) -> SalesRate:
     """Trailing average of real money in (deposits, QR, GrabFood), excluding customer-invoice payments."""
     workspace_id = current_workspace() if workspace_id is None else workspace_id
-    bounds = (
-        await session.execute(
-            select(BankLine.date).where(BankLine.workspace_id == workspace_id, BankLine.date <= today).order_by(BankLine.date)
+    if bank_rows is not None:
+        if not bank_rows:
+            return SalesRate(0, 0, 0, None, None, 0, [])
+        end = bank_rows[-1][0].date
+        start = max(bank_rows[0][0].date, end - timedelta(days=SALES_WINDOW_DAYS - 1))
+        inflow_rows = [
+            (line, tx_type)
+            for line, tx_type in bank_rows
+            if line.direction == "in" and start <= line.date <= end
+        ]
+    else:
+        bounds = (
+            await session.execute(
+                select(BankLine.date).where(BankLine.workspace_id == workspace_id, BankLine.date <= today).order_by(BankLine.date)
+            )
+        ).scalars().all()
+        if not bounds:
+            return SalesRate(0, 0, 0, None, None, 0, [])
+        end = bounds[-1]
+        start = max(bounds[0], end - timedelta(days=SALES_WINDOW_DAYS - 1))
+        stmt = (
+            select(BankLine, Transaction.type)
+            .outerjoin(Transaction, BankLine.matched_transaction_id == Transaction.id)
+            .where(
+                BankLine.workspace_id == workspace_id,
+                BankLine.direction == "in",
+                BankLine.date >= start,
+                BankLine.date <= end,
+            )
         )
-    ).scalars().all()
-    if not bounds:
-        return SalesRate(0, 0, 0, None, None, 0, [])
-    end = bounds[-1]
-    start = max(bounds[0], end - timedelta(days=SALES_WINDOW_DAYS - 1))
-    stmt = (
-        select(BankLine, Transaction.type)
-        .outerjoin(Transaction, BankLine.matched_transaction_id == Transaction.id)
-        .where(
-            BankLine.workspace_id == workspace_id,
-            BankLine.direction == "in",
-            BankLine.date >= start,
-            BankLine.date <= end,
-        )
-    )
+        inflow_rows = list((await session.execute(stmt)).all())
     total = lines = 0
     channels: list[str] = []
-    for line, tx_type in (await session.execute(stmt)).all():
+    for line, tx_type in inflow_rows:
         if tx_type == "invoice":  # a customer paying an invoice is counted under customer invoices, not sales
             continue
         total += line.amount_sen
@@ -486,8 +530,19 @@ async def load_ar(session: AsyncSession, today: date, workspace_id: int | None =
                     txn=txn, disputed=disputed)  # fmt: skip
         )
     # Customer invoices with no follow-up (not due yet, or the Chaser hasn't picked them up): same habit rule.
-    has_fu = select(FollowUp.transaction_id).where(FollowUp.transaction_id.is_not(None), FollowUp.tab == "ar_overdue")
-    paid_in_bank = select(BankLine.matched_transaction_id).where(BankLine.matched_transaction_id.is_not(None))
+    has_fu = exists(
+        select(1).where(
+            FollowUp.workspace_id == workspace_id,
+            FollowUp.transaction_id == Transaction.id,
+            FollowUp.tab == "ar_overdue",
+        )
+    )
+    paid_in_bank = exists(
+        select(1).where(
+            BankLine.workspace_id == workspace_id,
+            BankLine.matched_transaction_id == Transaction.id,
+        )
+    )
     rows = (
         await session.execute(
             select(Transaction, Document)
@@ -499,8 +554,8 @@ async def load_ar(session: AsyncSession, today: date, workspace_id: int | None =
                 Transaction.due_date.is_not(None),
                 Transaction.paid_at.is_(None),
                 Transaction.approval_status.notin_(("rejected", "merged")),
-                Transaction.id.notin_(has_fu),
-                Transaction.id.notin_(paid_in_bank),
+                ~has_fu,
+                ~paid_in_bank,
             )
             .order_by(Transaction.due_date, Transaction.id)
         )
@@ -517,7 +572,12 @@ async def load_ar(session: AsyncSession, today: date, workspace_id: int | None =
 async def load_bills(session: AsyncSession, today: date, workspace_id: int | None = None) -> list[Bill]:
     """Supplier bills not yet seen in the bank. Held-back (red) bills aren't counted until you decide."""
     workspace_id = current_workspace() if workspace_id is None else workspace_id
-    paid_in_bank = select(BankLine.matched_transaction_id).where(BankLine.matched_transaction_id.is_not(None))
+    paid_in_bank = exists(
+        select(1).where(
+            BankLine.workspace_id == workspace_id,
+            BankLine.matched_transaction_id == Transaction.id,
+        )
+    )
     stmt = (
         select(Transaction)
         .where(
@@ -526,7 +586,7 @@ async def load_bills(session: AsyncSession, today: date, workspace_id: int | Non
             Transaction.direction == "out",
             Transaction.paid_at.is_(None),
             Transaction.approval_status.notin_(("rejected", "merged", "blocked")),
-            Transaction.id.notin_(paid_in_bank),
+            ~paid_in_bank,
         )
         .order_by(Transaction.date, Transaction.id)
     )
@@ -558,11 +618,12 @@ async def load_inputs(session: AsyncSession, *, now: datetime | None = None, wor
     now = now or clock.now()
     today = c.kl_date(now)
     ws = await policy_store.get_workspace(session, workspace_id)
+    bank_rows = await _load_bank_rows(session, today, workspace_id)
     return Inputs(
         today=today,
         buffer_sen=ws.safety_buffer_sen if ws else 3_000_000,
-        cash=await load_cash(session, today, workspace_id),
-        sales=await load_sales(session, today, workspace_id),
+        cash=await load_cash(session, today, workspace_id, bank_rows=bank_rows),
+        sales=await load_sales(session, today, workspace_id, bank_rows=bank_rows),
         ar=await load_ar(session, today, workspace_id),
         bills=await load_bills(session, today, workspace_id),
         commitments=[commitment_spec(r) for r in await list_commitments(session, workspace_id)],
@@ -1167,15 +1228,36 @@ async def gap_chase_state(session: AsyncSession, fc: Forecast, workspace_id: int
         .limit(50)
     )
     chased = {int((ev.details_json or {}).get("follow_up_id") or 0) for ev in (await session.execute(stmt)).scalars()}
-    out: dict[int, str] = {}
-    for fu_id in fc.suggested:
-        if fu_id not in chased:
-            continue
-        fu = await session.get(FollowUp, fu_id)
-        if fu is None or fu.status in c.CLOSED_STATUSES or await c.pending_approval(session, fu) is not None:
-            continue
-        out[fu_id] = "sending" if fu.send_after is not None else "sent"
-    return out
+    candidate_ids = [fu_id for fu_id in fc.suggested if fu_id in chased]
+    if not candidate_ids:
+        return {}
+    open_fus = list(
+        (
+            await session.execute(
+                select(FollowUp).where(
+                    FollowUp.workspace_id == workspace_id,
+                    FollowUp.id.in_(candidate_ids),
+                    FollowUp.status.notin_(c.CLOSED_STATUSES),
+                )
+            )
+        ).scalars()
+    )
+    if not open_fus:
+        return {}
+    open_ids = [fu.id for fu in open_fus]
+    pending_ids = set(
+        (
+            await session.execute(
+                select(Approval.follow_up_id).where(
+                    Approval.workspace_id == workspace_id,
+                    Approval.follow_up_id.in_(open_ids),
+                    Approval.action_type.in_(c.MESSAGE_ACTIONS),
+                    Approval.status.in_(("pending", "blocked")),
+                )
+            )
+        ).scalars()
+    )
+    return {fu.id: ("sending" if fu.send_after is not None else "sent") for fu in open_fus if fu.id not in pending_ids}
 
 
 async def heads_up(session: AsyncSession, *, now: datetime | None = None, workspace_id: int | None = None) -> dict[str, Any]:

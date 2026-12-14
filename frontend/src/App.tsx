@@ -7,6 +7,7 @@ import { EASE_EXPO, SPRING_SNAPPY } from './components/motionCurves.ts'
 import {
   fetchCaptureStatus,
   type InjectResult,
+  invalidateDashboardCache,
   resetDemo,
   fetchWorkspace,
   GRAPH_PULSE_EVENT,
@@ -352,8 +353,9 @@ export default function App() {
   const refreshTimer = useRef<number | undefined>(undefined)
 
   const bump = useCallback(() => {
+    invalidateDashboardCache()
     window.clearTimeout(refreshTimer.current)
-    refreshTimer.current = window.setTimeout(() => setRefreshKey((k) => k + 1), 200)
+    refreshTimer.current = window.setTimeout(() => setRefreshKey((k) => k + 1), 400)
   }, [])
 
   const fireOutcome = useCallback((kind: ToastOutcomeKind) => {
@@ -382,12 +384,24 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([fetchCaptureStatus(), fetchWorkspace()])
-      .then(([h, w]) => {
+    fetchCaptureStatus()
+      .then((h) => {
         if (cancelled) return
         setHealth(h)
-        setWorkspace(w)
         setApiError(h.setup_error)
+      })
+      .catch((err: unknown) => !cancelled && setApiError(err instanceof Error ? err.message : 'Could not load status'))
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    fetchWorkspace()
+      .then((w) => {
+        if (cancelled) return
+        setWorkspace(w)
       })
       .catch((err: unknown) => !cancelled && setApiError(err instanceof Error ? err.message : 'Could not load workspace'))
     return () => {

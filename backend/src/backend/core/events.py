@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from backend.core.cache import dashboard_cache
 from backend.tenancy import current_workspace
 
 
@@ -55,7 +56,9 @@ class EventBus:
             data=data or {},
         )
         if history:
-            self._history.append((current_workspace(), event))
+            workspace = current_workspace()
+            self._history.append((workspace, event))
+            dashboard_cache.invalidate(workspace)
         for queue, workspace in list(self._subscribers.items()):
             if workspace != current_workspace():
                 continue

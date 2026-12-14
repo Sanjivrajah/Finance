@@ -73,7 +73,10 @@ class Document(Base):
 
 class Transaction(Base):
     __tablename__ = "transactions"
-    __table_args__ = (UniqueConstraint("workspace_id", "record_code"),)
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "record_code"),
+        Index("ix_transactions_ws_date", "workspace_id", "date"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspace_settings.id"), index=True)
@@ -114,6 +117,10 @@ class PolicyRule(Base):
 
 class Approval(Base):
     __tablename__ = "approvals"
+    __table_args__ = (
+        Index("ix_approvals_ws_created_at", "workspace_id", "created_at"),
+        Index("ix_approvals_ws_status", "workspace_id", "status"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspace_settings.id"), index=True)
@@ -142,6 +149,7 @@ class AuditEvent(Base):
     """Append-only step timeline (UPDATE/DELETE blocked by a DB trigger)."""
 
     __tablename__ = "audit_events"
+    __table_args__ = (Index("ix_audit_events_ws_created_at", "workspace_id", "created_at"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspace_settings.id"), index=True)
@@ -162,6 +170,7 @@ class BankLine(Base):
     """One imported bank statement row (Slice 2). ``fingerprint`` makes re-imports idempotent."""
 
     __tablename__ = "bank_lines"
+    __table_args__ = (Index("ix_bank_lines_ws_date", "workspace_id", "date"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspace_settings.id"), index=True)

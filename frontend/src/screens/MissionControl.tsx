@@ -5,8 +5,7 @@ import { EASE_EXPO } from '../components/motionCurves.ts'
 import {
   fetchActivity,
   fetchDashboard,
-  fetchOverviewTotals,
-  type OverviewTotals,
+  peekDashboardCache,
   formatDate,
   formatRM,
   formatTime,
@@ -81,15 +80,7 @@ export function MissionControl(props: Props) {
   const { refreshKey, tab } = props
   const [studioFindings, setStudioFindings] = useState<AttentionFinding[]>([])
   const [studioUnavailable, setStudioUnavailable] = useState(false)
-  const [data, setData] = useState<DashboardSummary | null>(null)
-  const [totals, setTotals] = useState<OverviewTotals | null>(null)
-  useEffect(() => {
-    let active = true
-    fetchOverviewTotals().then((result) => {
-      if (active) setTotals(result)
-    }).catch(() => undefined) // The full summary also supplies these figures.
-    return () => { active = false }
-  }, [])
+  const [data, setData] = useState<DashboardSummary | null>(() => peekDashboardCache())
   const [feed, setFeed] = useState<ActivityItem[]>([])
   const [feedFilter, setFeedFilter] = useState<FeedFilter>('all')
   const [error, setError] = useState<string | null>(null)
@@ -150,7 +141,7 @@ export function MissionControl(props: Props) {
   }
   const decidedTotal = Math.max(1, decisions.length)
   const hu = data?.heads_up
-  const fin = data?.finances ?? totals
+  const fin = data?.finances
   const impact = data?.agent_impact
 
   return (

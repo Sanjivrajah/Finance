@@ -436,6 +436,9 @@ async def _truncate_demo_tables(session: AsyncSession) -> None:
 
 async def reset_demo(session: AsyncSession) -> dict[str, int]:
     """Wipe and re-seed the demo workspace. Safe to run repeatedly."""
+    from backend.core.cache import dashboard_cache
+
+    dashboard_cache.invalidate()
     await session.execute(text("LOCK TABLE finance_auth.accounts IN ACCESS EXCLUSIVE MODE"))
     if await session.scalar(text("SELECT EXISTS (SELECT FROM finance_auth.accounts)")):
         raise RuntimeError("Demo reset requires a database without registered accounts.")
