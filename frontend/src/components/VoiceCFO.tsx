@@ -630,7 +630,9 @@ export function VoiceCFO(props: Props) {
       }
       if (!res.card) {
         const built = answerFromToolResult(res)
-        if (built) setAnswer(built)
+        if (built) {
+          setAnswer((prev) => (prev?.kind === 'chart' && built.kind !== 'chart' ? prev : built))
+        }
       }
     },
     [showDoneBanner],

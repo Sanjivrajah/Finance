@@ -13,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.ask_jer import authorization
+from backend.core.sql_timing import SqlTimingMiddleware
 from backend.workspace_access import WorkspaceAccess
 from backend.routes import auth
 from backend.config import get_settings
@@ -112,6 +113,7 @@ def create_app() -> FastAPI:
     application.include_router(auth.router)
     application.include_router(authorization.router)
     application.add_middleware(WorkspaceAccess)
+    application.add_middleware(SqlTimingMiddleware)
     register_capture_routes(application)
     register_telegram_routes(application)
     register_email_intake(application)

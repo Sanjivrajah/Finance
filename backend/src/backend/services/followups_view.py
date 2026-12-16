@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.tenancy import current_workspace
@@ -136,14 +136,88 @@ def status_text(
     return title, detail, "green"
 
 
-async def _context(session: AsyncSession, fu: FollowUp) -> dict[str, Any]:
-    txn = await c.txn_of(session, fu)
+async def _contexts(session: AsyncSession, fus: list[FollowUp]) -> dict[int, dict[str, Any]]:
+    """Batch-load transactions and relevant approvals for a set of follow-ups in O(1) queries."""
+    if not fus:
+        return {}
+    fu_ids = [fu.id for fu in fus]
+    txn_ids = list({fu.transaction_id for fu in fus if fu.transaction_id is not None})
+
+    txns_by_id: dict[int, Transaction] = {}
+    if txn_ids:
+        txns = (await session.execute(select(Transaction).where(Transaction.id.in_(txn_ids)))).scalars()
+        txns_by_id = {t.id: t for t in txns}
+
+    pending_by_fu: dict[int, Approval] = {}
+    scheduled_by_fu: dict[int, Approval] = {}
+    failed_by_fu: dict[int, Approval] = {}
+    approvals_stmt = (
+        select(Approval)
+        .where(
+            Approval.follow_up_id.in_(fu_ids),
+            or_(
+                and_(
+                    Approval.action_type.in_(c.MESSAGE_ACTIONS),
+                    Approval.status.in_(("pending", "blocked")),
+                ),
+                and_(
+                    Approval.status == "approved",
+                    Approval.payload_json["send_state"].astext.in_(("scheduled", "failed")),
+                ),
+            ),
+        )
+        .order_by(Approval.id.desc())
+    )
+    for approval in (await session.execute(approvals_stmt)).scalars():
+        fid = approval.follow_up_id
+        if fid is None:
+            continue
+        if approval.status in ("pending", "blocked") and approval.action_type in c.MESSAGE_ACTIONS:
+            pending_by_fu.setdefault(fid, approval)
+        elif approval.status == "approved":
+            send_state = (approval.payload_json or {}).get("send_state")
+            if send_state == "scheduled":
+                scheduled_by_fu.setdefault(fid, approval)
+            elif send_state == "failed":
+                failed_by_fu.setdefault(fid, approval)
+
     return {
-        "txn": txn,
-        "approval": await c.pending_approval(session, fu),
-        "scheduled": await c.approval_in_state(session, fu, "scheduled") if fu.send_after else None,
-        "failed": await c.approval_in_state(session, fu, "failed"),
+        fu.id: {
+            "txn": txns_by_id.get(fu.transaction_id) if fu.transaction_id else None,
+            "approval": pending_by_fu.get(fu.id),
+            "scheduled": scheduled_by_fu.get(fu.id) if fu.send_after else None,
+            "failed": failed_by_fu.get(fu.id),
+        }
+        for fu in fus
     }
+
+
+async def _context(session: AsyncSession, fu: FollowUp) -> dict[str, Any]:
+    return (await _contexts(session, [fu]))[fu.id]
+
+
+async def rows_by_ids(
+    session: AsyncSession,
+    ids: list[int],
+    *,
+    now: datetime | None = None,
+    workspace_id: int | None = None,
+) -> dict[int, dict[str, Any]]:
+    """Batch-load follow-up row views by ID in O(1) queries."""
+    unique_ids = list(dict.fromkeys(ids))
+    if not unique_ids:
+        return {}
+    from backend.core import clock
+
+    now = now or clock.now()
+    stmt = select(FollowUp).where(FollowUp.id.in_(unique_ids))
+    if workspace_id is not None:
+        stmt = stmt.where(FollowUp.workspace_id == workspace_id)
+    fus = list((await session.execute(stmt)).scalars())
+    if not fus:
+        return {}
+    ctxs = await _contexts(session, fus)
+    return {fu.id: row_view(fu, ctxs[fu.id], now) for fu in fus}
 
 
 def row_view(fu: FollowUp, ctx: dict[str, Any], now: datetime) -> dict[str, Any]:
@@ -192,9 +266,14 @@ async def _rows(session: AsyncSession, workspace_id: int, tab: str | None = None
 async def tab_counts(session: AsyncSession, workspace_id: int | None = None) -> dict[str, int]:
     workspace_id = current_workspace() if workspace_id is None else workspace_id
     out = {t: 0 for t in c.TABS}
-    for fu in await _rows(session, workspace_id):
-        if fu.status in c.OPEN_STATUSES:
-            out[fu.tab] += 1
+    stmt = (
+        select(FollowUp.tab, func.count(FollowUp.id))
+        .where(FollowUp.workspace_id == workspace_id, FollowUp.status.in_(c.OPEN_STATUSES))
+        .group_by(FollowUp.tab)
+    )
+    for tab, count in (await session.execute(stmt)).all():
+        if tab in out:
+            out[tab] = int(count)
     return out
 
 
@@ -214,11 +293,15 @@ async def list_tab(
     open_rows: list[dict[str, Any]] = []
     closed_rows: list[dict[str, Any]] = []
     month_start = _month_start(now)
-    for fu in fus:
-        row = row_view(fu, await _context(session, fu), now)
+    relevant_fus = [
+        fu for fu in fus if fu.status in c.OPEN_STATUSES or (fu.closed_at and fu.closed_at >= month_start)
+    ]
+    ctxs = await _contexts(session, relevant_fus)
+    for fu in relevant_fus:
+        row = row_view(fu, ctxs[fu.id], now)
         if fu.status in c.OPEN_STATUSES:
             open_rows.append(row)
-        elif fu.closed_at and fu.closed_at >= month_start:
+        else:
             closed_rows.append(row)
 
     groups = []

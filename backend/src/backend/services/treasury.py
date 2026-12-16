@@ -1116,12 +1116,7 @@ def _candidate_view(a: ArItem, fc: Forecast, rows: dict[int, dict[str, Any]]) ->
 async def _follow_up_rows(session: AsyncSession, ids: list[int], now: datetime) -> dict[int, dict[str, Any]]:
     from backend.services import followups_view  # local: followups_view is a read-side helper
 
-    out: dict[int, dict[str, Any]] = {}
-    for fu_id in ids:
-        fu = await session.get(FollowUp, fu_id)
-        if fu is not None:
-            out[fu_id] = followups_view.row_view(fu, await followups_view._context(session, fu), now)
-    return out
+    return await followups_view.rows_by_ids(session, ids, now=now)
 
 
 async def runway_view(session: AsyncSession, fc: Forecast, *, now: datetime | None = None) -> dict[str, Any]:

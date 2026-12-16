@@ -32,6 +32,7 @@ delegating): the transcript endpoint returns its ``control_intent`` and the app 
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from dataclasses import dataclass, field
@@ -102,14 +103,16 @@ def _fn(name: str, description: str, properties: dict[str, Any] | None = None, r
 TOOLS: list[dict[str, Any]] = [
     _fn(
         "get_summary",
-        "Morning briefing from Mission Control: what let jer handled, what needs the owner, money owed and the cash "
-        "heads-up. Use for 'how are we doing', 'anything I should know', 'apa cerita hari ni'.",
+        "Overall daily briefing from Mission Control: what let jer handled, what needs the owner, and open follow-ups. "
+        "Use for general status ('how are we doing', 'anything I should know', 'apa cerita hari ni'). "
+        "Do NOT use for cash flow, cashflow, liquidity, balance over time, or runway questions — use get_cash_runway for those.",
     ),
     _fn(
         "get_cash_runway",
-        "The cash forecast: cash today, the lowest point and when, what causes it (e.g. payroll), the shortfall versus "
-        "the safety buffer, and which overdue invoices close the gap. Use for any cash / payroll / gaji / runway / "
-        "buffer question. Read the amounts exactly as returned.",
+        "Cash flow and liquidity forecast (renders the cashflow graph): cash today, daily balance trend, the lowest "
+        "point and when, what causes any dip (e.g. payroll), the shortfall versus the safety buffer, and which overdue "
+        "invoices close the gap. Use for ANY question about cashflow, cash flow, cash, liquidity, payroll / gaji, "
+        "runway, buffer, or whether money is enough. Read the amounts exactly as returned.",
         {"days": {"type": "integer", "enum": [14, 30, 60], "description": "Forecast horizon in days (default 30)."}},
     ),
     _fn(
@@ -247,7 +250,7 @@ Numbers & Currency — the most important rule:
   convert or estimate. If no tool gave you a number, don't say one. Prefer reading the tool's "say" text.
 
 Tools:
-- Cash, payroll (gaji), runway, buffer, "can we make payroll" → get_cash_runway.
+- Cash, cashflow / cash flow, liquidity, payroll (gaji), runway, buffer, "can we make payroll" → get_cash_runway.
 - "How are we doing", briefing → get_summary. "What needs me", approvals → list_approvals.
 - Emails, inbox, "any new emails", "did [customer/supplier] reply" → check_emails.
 - Agreed terms, prices, contacts, SOPs, "what did we agree with…", "what are our terms with…" → search_company_knowledge.
@@ -1937,17 +1940,135 @@ class VoiceCFO:
 
     # ------------------------------------------------------------------ the offline brain (fake mode / typed fallback)
 
+    async def _model_turn(
+        self, session: AsyncSession, sid: str, text: str, *, now: datetime
+    ) -> tuple[list[ToolResult], str]:
+        """Route a typed Ask Jer turn through OpenAI tool calling so any phrasing works without regex keywords."""
+        from openai import AsyncOpenAI
+        from backend.models import AuditEvent
+        from finance_agents.grounding import ungrounded
+        from finance_agents.models import supports_reasoning
+
+        settings = get_settings()
+        company, owner, today, names = await self._call_context(session, now)
+        prompt = instructions(company=company, owner=owner, today=today) + (
+            "\nYou are Ask Jer in the web chat. Use the owner's language. "
+            "Always look up business facts using tools rather than guessing. "
+            "For any question about cashflow, cash flow, liquidity, money left, or payroll coverage, call get_cash_runway. "
+            "Available counterparty names: " + ", ".join(names)
+        )
+        detail = AuditEvent.details_json
+        recent = list(
+            await session.scalars(
+                select(AuditEvent)
+                .where(
+                    AuditEvent.workspace_id == self.workspace_id,
+                    detail["session_id"].astext == sid,
+                    detail["kind"].astext == vsvc.LINE,
+                )
+                .order_by(AuditEvent.id.desc())
+                .limit(12)
+            )
+        )
+        history = [
+            {"role": str(e.details_json.get("role", "user")), "content": str(e.summary or "")}
+            for e in reversed(recent)
+            if e.details_json and e.details_json.get("role") in ("user", "assistant") and e.summary
+        ]
+        if not history or history[-1] != {"role": "user", "content": text}:
+            history.append({"role": "user", "content": text})
+        messages: list[dict[str, Any]] = [{"role": "system", "content": prompt}, *history]
+        functions = [
+            {"type": "function", "function": {k: v for k, v in t.items() if k != "type"}}
+            for t in TOOLS
+            if t["name"] not in CONTROL_TOOLS
+        ]
+        results: list[ToolResult] = []
+        evidence = [m["content"] for m in history if m["role"] == "assistant"]
+        extra_kwargs: dict[str, Any] = {}
+        if supports_reasoning(settings.openai_model_default):
+            extra_kwargs["reasoning_effort"] = "none"
+        async with AsyncOpenAI(api_key=settings.openai_api_key, timeout=25, max_retries=1) as client:
+            for _ in range(3):
+                response = await client.chat.completions.create(
+                    model=settings.openai_model_default,
+                    messages=messages,
+                    tools=functions,
+                    parallel_tool_calls=False,
+                    **extra_kwargs,
+                )
+                msg = response.choices[0].message
+                if not msg.tool_calls:
+                    fallback = " ".join(r.say for r in results) or FakeVoiceCFO.HELP
+                    reply = (msg.content or "").strip() or fallback
+                    has_done = any(r.status == "done" for r in results)
+                    if ungrounded(reply, evidence) or (not has_done and vsvc.claims_completion(reply)):
+                        return results, fallback
+                    return results, reply
+                messages.append(msg.model_dump(exclude_none=True))
+                for call in msg.tool_calls:
+                    name = call.function.name
+                    if name in CONTROL_TOOLS:
+                        return results, "Click the card button or reply yes, no, or undo to make that decision."
+                    try:
+                        args = json.loads(call.function.arguments or "{}")
+                        if not isinstance(args, dict):
+                            args = {}
+                    except json.JSONDecodeError:
+                        args = {}
+                    result = await self.call(session, sid, name, args, call_id=call.id, now=now)
+                    results.append(result)
+                    if result.status == "confirm":
+                        return results, result.say
+                    if name not in READ_TOOLS or result.status != "ok":
+                        return results, result.say
+                    output = json.dumps(result.output(), default=str, ensure_ascii=False)
+                    evidence.append(output)
+                    evidence.append(result.say)
+                    messages.append({"role": "tool", "tool_call_id": call.id, "content": output})
+        return results, (" ".join(r.say for r in results) or FakeVoiceCFO.HELP)
+
     async def turn(self, session: AsyncSession, sid: str, text: str, *, now: datetime | None = None) -> dict[str, Any]:
-        """One typed (or transcribed) turn handled by :class:`FakeVoiceCFO`: same tools, same audit, no model."""
+        """One typed (or transcribed) turn: uses OpenAI tool calling when configured, else FakeVoiceCFO."""
         now = now or clock.now()
         await vsvc.require_session(session, sid)
         await vsvc.add_line(session, sid, role="user", text_=text, source="typed", workspace_id=self.workspace_id)
         await commit_and_publish(session)
         open_card = await vsvc.get_confirmation(session, sid, None, now=now)
-        calls = self.brain.plan(text, names=await self.known_names(session), pending=bool(open_card and open_card.state == "pending"))
-        results = [await self.call(session, sid, name, args, now=now) for name, args in calls]
-        reply = " ".join(r.say for r in results) or FakeVoiceCFO.HELP
-        _ev, unknown = await vsvc.add_line(session, sid, role="assistant", text_=reply, source="fake", workspace_id=self.workspace_id)
+        pending = bool(open_card and open_card.state == "pending")
+        settings = get_settings()
+
+        # Short control intents ("yes", "no", "undo") are handled deterministically regardless of provider.
+        norm = " ".join(text.lower().replace("’", "'").split())
+        control_call: str | None = None
+        if self.brain._UNDO.search(norm):
+            control_call = "undo_last_send"
+        elif pending and is_negative(norm):
+            control_call = "cancel_action"
+        elif pending and is_affirmative(norm) and len(norm.split()) <= SHORT_ANSWER_WORDS:
+            control_call = "confirm_action"
+
+        results: list[ToolResult]
+        reply: str
+        source = "fake"
+        if control_call:
+            results = [await self.call(session, sid, control_call, {}, now=now)]
+            reply = " ".join(r.say for r in results) or FakeVoiceCFO.HELP
+        elif settings.model_provider != "fake" and settings.openai_api_key.strip():
+            try:
+                results, reply = await self._model_turn(session, sid, text, now=now)
+                source = "typed"
+            except Exception as exc:
+                log.warning("VoiceCFO model turn failed, falling back to FakeVoiceCFO: %s", exc)
+                calls = self.brain.plan(text, names=await self.known_names(session), pending=pending)
+                results = [await self.call(session, sid, name, args, now=now) for name, args in calls]
+                reply = " ".join(r.say for r in results) or FakeVoiceCFO.HELP
+        else:
+            calls = self.brain.plan(text, names=await self.known_names(session), pending=pending)
+            results = [await self.call(session, sid, name, args, now=now) for name, args in calls]
+            reply = " ".join(r.say for r in results) or FakeVoiceCFO.HELP
+
+        _ev, unknown = await vsvc.add_line(session, sid, role="assistant", text_=reply, source=source, workspace_id=self.workspace_id)
         await commit_and_publish(session)
         cards = [r.card for r in results if r.card]
         return {"reply": reply, "results": [r.view() for r in results], "card": cards[-1] if cards else None,
@@ -1967,7 +2088,7 @@ class FakeVoiceCFO:
 
     _UNDO = re.compile(r"\b(undo|batal|tarik balik|stop (it|that|the send)|don'?t send|jangan hantar)\b")
     _SUMMARY = re.compile(r"\b(summary|briefing|how are we|how'?s (business|things)|how we doing|apa cerita|ringkasan|update me|anything i need)\b")
-    _CASH = re.compile(r"\b(cash|runway|payroll|gaji|duit|tunai|buffer|baki|forecast|aliran tunai|short|money left|cukup)\b")
+    _CASH = re.compile(r"\b(cash\s*flow|cashflow|cash|runway|payroll|gaji|duit|tunai|buffer|baki|forecast|aliran tunai|short|money left|cukup)\b")
     _APPROVALS = re.compile(r"\b(what needs (me|my)|needs my (ok|approval)|waiting for me|approvals?|perlu (saya|kelulusan)|tunggu saya|pending)\b")
     _EMAILS = re.compile(r"\b(emails?|e-mails?|emel|inbox|peti masuk|any (new )?repl(y|ies)|did .+ repl(y|ied)|balas(an)?)\b")
     _GAP = re.compile(r"\b((send|hantar) (both|all|the) (reminders?|peringatan)|both reminders|close the gap|tutup (gap|jurang))\b")

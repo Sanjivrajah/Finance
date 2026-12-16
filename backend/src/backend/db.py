@@ -7,6 +7,7 @@ from sqlalchemy.orm import DeclarativeBase, Session
 from sqlalchemy.pool import NullPool
 
 from backend.config import get_settings
+from backend.core.sql_timing import attach_sql_timing
 from backend.tenancy import scoped_workspace, workspace_scope
 
 
@@ -34,6 +35,8 @@ def create_database_engine() -> AsyncEngine:
 
 def set_database_engine(engine: AsyncEngine | None) -> None:
     global _engine, _session_factory
+    if engine is not None:
+        attach_sql_timing(engine.sync_engine)
     _engine = engine
     _session_factory = None
 
